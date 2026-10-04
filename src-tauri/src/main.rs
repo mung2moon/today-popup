@@ -42,6 +42,18 @@ async fn news(state: State<'_, AppState>) -> Result<Vec<news::News>, ()> {
 }
 
 #[tauri::command]
+async fn weather(state: State<'_, AppState>) -> Result<Option<extra::Weather>, ()> {
+    let place = state.cfg.weather.clone();
+    Ok(tauri::async_runtime::spawn_blocking(move || extra::weather(&place)).await.ok().flatten())
+}
+
+#[tauri::command]
+async fn picks(state: State<'_, AppState>) -> Result<Vec<extra::Pick>, ()> {
+    let feeds = state.cfg.picks.clone();
+    Ok(tauri::async_runtime::spawn_blocking(move || extra::picks(&feeds)).await.unwrap_or_default())
+}
+
+#[tauri::command]
 fn open_link(link: String) {
     news::open(&link);
 }
