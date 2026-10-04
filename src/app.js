@@ -5,7 +5,6 @@ const more = $('more');
 
 const OPEN_W = 1180;              // 패널 1120 + 그림자 여유
 const HIDDEN = [440, 64];         // 숨었을 때 창 크기: 알약이 내려올 자리만
-const SHOW_PROJECTS = 8;
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
@@ -58,20 +57,26 @@ function render(t) {
     li.addEventListener('pointerdown', () => {
       item.done = !item.done;
       li.classList.toggle('done', item.done);
-      invoke('set_check', { id: item.id, done: item.done });
+      invoke('set_check', { id: item.id, done: item.done, date: item.date, project: item.project, text: item.text });
       summary(t);
     });
     todos.append(li);
   }
   if (!t.todos.length) todos.innerHTML = '<div class="empty">WORKLOG 에 "다음에 할 것" 이 없습니다.</div>';
-  const fade = () => todos.classList.toggle('fade', todos.scrollTop + todos.clientHeight < todos.scrollHeight - 4);
-  todos.onscroll = fade;
-  requestAnimationFrame(fade);
+  scrollFade(todos);
 
-  $('projects').innerHTML = t.projects.slice(0, SHOW_PROJECTS)
-    .map((p) => `<li>${esc(p.name)} <span class="s ${p.kind}">${esc(p.label)}</span></li>`).join('');
+  const projects = $('projects');
+  projects.innerHTML = t.projects.map((p) => `<li>${esc(p.name)} <span class="s ${p.kind}">${esc(p.label)}</span></li>`).join('');
+  scrollFade(projects);
 
   summary(t);
+}
+
+// 목록이 넘치면 끝을 흐리게 해서 스크롤된다는 걸 알린다
+function scrollFade(list) {
+  const fade = () => list.classList.toggle('fade', list.scrollTop + list.clientHeight < list.scrollHeight - 4);
+  list.onscroll = fade;
+  requestAnimationFrame(fade);
 }
 
 function summary(t) {
@@ -216,7 +221,7 @@ $('grabber').addEventListener('click', () => (expanded ? collapse() : expand()))
 
 // 열린 창에서 아래로 굴리면 펼치고, 위로 굴리면 접는다. 할 일 목록 안에서는 목록이 먼저 스크롤된다
 stage.addEventListener('wheel', (e) => {
-  const list = e.target.closest('#todos');
+  const list = e.target.closest('#todos, #projects');
   if (list && list.scrollHeight > list.clientHeight) {
     const atEnd = e.deltaY > 0 ? list.scrollTop + list.clientHeight >= list.scrollHeight - 2 : list.scrollTop <= 0;
     if (!atEnd) return;
@@ -274,7 +279,24 @@ setInterval(refreshPicks, 60 * 60_000);
 refreshWeather();
 refreshNews();
 refreshPicks();
-refresh().then(async () => {
+// 켤 때와 잠금을 풀 때: 화면 가운데 인사 → 위에서 패널이 내려온다
+let welcoming = false;
+async function welcome() {
+  if (welcoming) return;
+  welcoming = true;
+  expanded = false;
+  stage.classList.remove('expanded');
+  stage.classList.add('hidden');
+  more.hidden = true;
+  refresh();                                    // 자리를 비운 사이 바뀐 WORKLOG 반영
   await intro($('name').textContent);
-  await open();                                 // 인사가 끝나면 위에서 내려온다
-});
+  await open();
+  welcoming = false;
+}
+
+window.__TAURI__.event?.listen('unlock', welcome);
+
+// 인터넷이 다시 연결되면 바로 새로 받는다 (켤 때 끊겨 있었어도 시간·할 일은 그대로 보인다)
+window.addEventListener('online', () => { refreshNews(); refreshWeather(); refreshPicks(); });
+
+refresh().then(welcome);

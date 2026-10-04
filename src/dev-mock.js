@@ -14,9 +14,9 @@ if (!window.__TAURI__) {
         { id: '5', project: 'fado-cage', text: '판 두께 맞춰 도면 다시 뽑기', done: false },
       ],
       projects: [
-        ['desk-clock', '진행 중', 'active'], ['fado-cage', '판 결제 완료', 'active'], ['flix-drone', '진행 중', 'active'],
-        ['today-popup', '레이아웃', 'active'], ['tray', '설계 끝', 'active'], ['sand-toy', '기획', 'plan'],
-        ['kakao-adblock', '동작 확인', 'done'], ['oled-video', '완료', 'done'],
+        ['desk-clock', '진행 중', 'active'], ['fado-cage', '배송 대기', 'wait'], ['flix-drone', '진행 중', 'active'],
+        ['today-popup', '진행 중', 'active'], ['sand-toy', '계획 중', 'plan'], ['tray', '배송 대기', 'wait'],
+        ['kakao-adblock', '완료됨', 'done'], ['oled-video', '완료됨', 'done'],
       ].map(([name, label, kind]) => ({ name, label, kind })),
     },
     weather: { place: '천안', temp: 16.4, high: 24, low: 14, code: 51, is_day: false },

@@ -5,8 +5,12 @@
 //! 자식 창이라 작업표시줄·Alt+Tab 에도 나오지 않는다.
 //!
 //! "항상 맨 아래 창 + Win+D 때 topmost" 방식은 Win11(26200)에서 Win+D 뒤에 보이지 않아 버렸다.
+use std::sync::OnceLock;
+
 use windows::core::w;
-use windows::Win32::Foundation::{HWND, POINT};
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
+use windows::Win32::System::RemoteDesktop::{WTSRegisterSessionNotification, NOTIFY_FOR_THIS_SESSION};
+use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
 use windows::Win32::Graphics::Gdi::ScreenToClient;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
@@ -29,4 +33,27 @@ pub fn place(hwnd: HWND, x: i32, y: i32, w: i32, h: i32) {
         }
         let _ = SetWindowPos(hwnd, Some(HWND_TOP), pt.x, pt.y, w, h, SWP_NOACTIVATE);
     }
+}
+
+// --- 잠금 해제 ---------------------------------------------------------------
+
+static UNLOCK: OnceLock<Box<dyn Fn() + Send + Sync>> = OnceLock::new();
+const WTS_SESSION_UNLOCK: usize = 0x8;
+
+/// 잠금을 풀 때마다 `f` 를 부른다 (WM_WTSSESSION_CHANGE)
+pub fn on_unlock(hwnd: HWND, f: impl Fn() + Send + Sync + 'static) {
+    let _ = UNLOCK.set(Box::new(f));
+    unsafe {
+        let _ = SetWindowSubclass(hwnd, Some(session_proc), 2, 0);
+        let _ = WTSRegisterSessionNotification(hwnd, NOTIFY_FOR_THIS_SESSION);
+    }
+}
+
+unsafe extern "system" fn session_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM, _id: usize, _data: usize) -> LRESULT {
+    if msg == WM_WTSSESSION_CHANGE && wp.0 == WTS_SESSION_UNLOCK {
+        if let Some(f) = UNLOCK.get() {
+            f();
+        }
+    }
+    DefSubclassProc(hwnd, msg, wp, lp)
 }

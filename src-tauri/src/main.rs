@@ -5,17 +5,16 @@ mod desktop;
 mod extra;
 mod news;
 
-use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
-use tauri::{Manager, State, WebviewWindow};
+use tauri::{Emitter, Manager, State, WebviewWindow};
 use windows::Win32::Foundation::HWND;
 
 struct AppState {
     cfg: data::Config,
     checks_path: PathBuf,
-    checks: Mutex<BTreeSet<String>>,
+    checks: Mutex<data::Checks>,
 }
 
 #[tauri::command]
@@ -23,11 +22,12 @@ fn today(state: State<AppState>) -> data::Today {
     data::today(&state.cfg, &state.checks.lock().unwrap())
 }
 
+/// 체크하면 날짜·프로젝트·글을 같이 남긴다. /lightsout 이 읽어서 WORKLOG 에 반영한다
 #[tauri::command]
-fn set_check(state: State<AppState>, id: String, done: bool) {
+fn set_check(state: State<AppState>, id: String, done: bool, date: String, project: Option<String>, text: String) {
     let mut checks = state.checks.lock().unwrap();
     if done {
-        checks.insert(id);
+        checks.insert(id, data::Checked { date, project, text });
     } else {
         checks.remove(&id);
     }
@@ -84,6 +84,11 @@ fn main() {
             win.show()?;
             // show() 가 창 스타일을 다시 쓰므로 그 뒤에 붙인다
             desktop::attach(HWND(win.hwnd()?.0 as _));
+            // 잠금을 풀 때마다 화면에 알려 인사부터 다시 보여준다
+            let handle = app.handle().clone();
+            desktop::on_unlock(HWND(win.hwnd()?.0 as _), move || {
+                let _ = handle.emit("unlock", ());
+            });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![today, set_check, place, news, weather, picks, open_link])

@@ -1,6 +1,6 @@
 //! 위젯에 보여줄 데이터: 설정, WORKLOG 의 "다음에 할 것", 프로젝트 상태, 체크 상태.
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -69,6 +69,8 @@ pub fn load_config(dir: &Path) -> Config {
 #[derive(Serialize)]
 pub struct Todo {
     pub id: String,
+    /// 이 할 일이 적힌 기록의 날짜 줄
+    pub date: String,
     /// 어느 프로젝트의 할 일인지. 알 수 없으면 None
     pub project: Option<String>,
     pub text: String,
@@ -79,7 +81,7 @@ pub struct Todo {
 pub struct Project {
     pub name: String,
     pub label: String,
-    /// active | plan | done | idle
+    /// plan | active | wait | done
     pub kind: &'static str,
 }
 
@@ -92,7 +94,7 @@ pub struct Today {
     pub projects: Vec<Project>,
 }
 
-pub fn today(cfg: &Config, checks: &BTreeSet<String>) -> Today {
+pub fn today(cfg: &Config, checks: &Checks) -> Today {
     let projects = projects(&cfg.projects_dir);
     let names: Vec<String> = projects.iter().map(|p| p.name.clone()).collect();
     let text = fs::read_to_string(&cfg.worklog).unwrap_or_default();
@@ -102,7 +104,7 @@ pub fn today(cfg: &Config, checks: &BTreeSet<String>) -> Today {
         .into_iter()
         .map(|(date, project, text)| {
             let id = todo_id(&date, &text);
-            Todo { done: checks.contains(&id), id, project, text }
+            Todo { done: checks.contains_key(&id), id, date, project, text }
         })
         .collect();
     Today { name: cfg.name.clone(), date, todos, projects }
@@ -156,7 +158,8 @@ pub fn parse_entries(text: &str, projects: &[String]) -> Vec<Entry> {
         }
         let Some(section_project) = &in_todo else { continue };
         // 맨 앞 항목만. 들여쓴 줄은 세부 내용이라 위젯에는 안 띄운다
-        if let Some(item) = list_item(line) {
+        // 끝낸 표시(~~취소선~~)가 된 할 일은 뺀다
+        if let Some(item) = list_item(line).filter(|i| !i.starts_with("~~")) {
             let (tagged, text) = match item.strip_prefix('[').and_then(|r| r.split_once(']')) {
                 Some((p, rest)) if is_project(p) => (Some(p.to_string()), rest.trim()),
                 _ => (None, item),
@@ -240,51 +243,61 @@ pub fn projects(dir: &Path) -> Vec<Project> {
         .flatten()
         .filter_map(|e| {
             let readme = fs::read_to_string(e.path().join("README.md")).ok()?;
-            let label = status_of(readme.lines().nth(2)?)?;
-            Some(Project { name: e.file_name().to_string_lossy().into(), kind: kind_of(&label), label: shorten(&label, 12) })
+            let (kind, label) = kind_of(&status_of(readme.lines().nth(2)?)?);
+            Some(Project { name: e.file_name().to_string_lossy().into(), kind, label: label.into() })
         })
         .collect();
-    let rank = |k: &str| ["active", "plan", "done", "idle"].iter().position(|x| *x == k).unwrap_or(9);
+    let rank = |k: &str| ["wait", "active", "plan", "done"].iter().position(|x| *x == k).unwrap_or(9);
     list.sort_by(|a, b| rank(a.kind).cmp(&rank(b.kind)).then(a.name.cmp(&b.name)));
     list
 }
 
+/// "상태:" 뒤의 글 전체
 fn status_of(line: &str) -> Option<String> {
     let s = line.trim_start_matches('>').replace("**", "");
     let rest = s[s.find("상태:")? + "상태:".len()..].trim();
-    let end = ["—", " - ", "(", ",", "·"].iter().filter_map(|p| rest.find(p)).min().unwrap_or(rest.len());
-    let label = rest[..end].trim();
-    (!label.is_empty()).then(|| label.to_string())
+    (!rest.is_empty()).then(|| rest.to_string())
 }
 
-fn kind_of(label: &str) -> &'static str {
-    if label.contains("사용 안 함") || label.contains("보관") {
-        "idle"
-    } else if label.starts_with("완료") || label.starts_with("동작 확인") {
-        "done"
-    } else if label.starts_with("기획") || label.contains("초안") {
-        "plan"
+/// 상태 글을 네 가지로 나눈다: (kind, 보여줄 말)
+fn kind_of(status: &str) -> (&'static str, &'static str) {
+    let has = |words: &[&str]| words.iter().any(|w| status.contains(w));
+    // "주문 완료" 처럼 완료가 섞여 있어도 아직 물건을 기다리는 중이면 배송 대기
+    if has(&["주문", "결제", "배송", "도착 예상"]) {
+        ("wait", "배송 대기")
+    } else if has(&["완료", "동작 확인", "사용 안 함", "보관"]) {
+        ("done", "완료됨")
+    } else if has(&["기획", "계획"]) {
+        ("plan", "계획 중")
     } else {
-        "active"
-    }
-}
-
-fn shorten(s: &str, n: usize) -> String {
-    if s.chars().count() <= n {
-        s.to_string()
-    } else {
-        s.chars().take(n - 1).collect::<String>() + "…"
+        ("active", "진행 중")
     }
 }
 
 // --- 체크 상태 --------------------------------------------------------------
 
-pub fn load_checks(path: &Path) -> BTreeSet<String> {
-    fs::read_to_string(path).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+/// 체크한 할 일. /lightsout 이 이 파일을 읽어 WORKLOG 에 반영하므로 글을 그대로 남긴다
+#[derive(Serialize, Deserialize, Clone, Default)]
+pub struct Checked {
+    pub date: String,
+    pub project: Option<String>,
+    pub text: String,
 }
 
-pub fn save_checks(path: &Path, checks: &BTreeSet<String>) {
-    let _ = fs::write(path, serde_json::to_string(checks).unwrap_or_default());
+pub type Checks = BTreeMap<String, Checked>;
+
+pub fn load_checks(path: &Path) -> Checks {
+    let text = fs::read_to_string(path).unwrap_or_default();
+    if let Ok(map) = serde_json::from_str(&text) {
+        return map;
+    }
+    // 예전 형식(id 목록)
+    let ids: Vec<String> = serde_json::from_str(&text).unwrap_or_default();
+    ids.into_iter().map(|id| (id, Checked::default())).collect()
+}
+
+pub fn save_checks(path: &Path, checks: &Checks) {
+    let _ = fs::write(path, serde_json::to_string_pretty(checks).unwrap_or_default());
 }
 
 #[cfg(test)]
@@ -314,7 +327,7 @@ mod tests {
 
     #[test]
     fn tagged_items_and_project_sections() {
-        let text = "## 2026-10-04 (일)\n\n### a\n### b\n\n### 다음에 할 것\n- [a] 하나\n- [b] 둘\n- 셋\n\n### b — 다음에 할 것\n- 넷\n";
+        let text = "## 2026-10-04 (일)\n\n### a\n### b\n\n### 다음에 할 것\n- [a] 하나\n- ~~[a] 끝낸 것~~\n- [b] 둘\n- 셋\n\n### b — 다음에 할 것\n- 넷\n";
         assert_eq!(
             todos(text, &["a", "b"]),
             vec![(p("a"), "하나".into()), (p("b"), "둘".into()), (None, "셋".into()), (p("b"), "넷".into())]
@@ -323,10 +336,13 @@ mod tests {
 
     #[test]
     fn status_line_variants() {
-        assert_eq!(status_of("> **상태: 진행 중** — [`desk-monitor`]").as_deref(), Some("진행 중"));
-        assert_eq!(status_of("상태: 판 결제 완료(Beeplastic, 10/17)").as_deref(), Some("판 결제 완료"));
-        assert_eq!(kind_of("사용 안 함"), "idle");
-        assert_eq!(kind_of("판 결제 완료"), "active");
+        let k = |line: &str| kind_of(&status_of(line).unwrap()).1;
+        assert_eq!(k("> **상태: 진행 중** — [`desk-monitor`]"), "진행 중");
+        assert_eq!(k("상태: 판 결제 완료(Beeplastic, 10/17~22 도착 예상)"), "배송 대기");
+        assert_eq!(k("> **상태: 설계 끝, 스테인리스 받침 주문 완료 (2026-09-26)**"), "배송 대기");
+        assert_eq!(k("> **상태: 사용 안 함 (보관용)**"), "완료됨");
+        assert_eq!(k("> **상태: 기획** — 부품 구매 전"), "계획 중");
+        assert_eq!(k("> **상태: 초안 완성 — 사진 대기 중**"), "진행 중");
     }
 }
 
@@ -338,7 +354,7 @@ mod real {
     fn print_real_todos() {
         let cfg = super::Config::default();
         for t in super::today(&cfg, &Default::default()).todos {
-            println!("[{}] {}", t.project.unwrap_or_default(), t.text);
+            println!("{} {} [{}] {}", t.id, t.date, t.project.unwrap_or_default(), t.text);
         }
     }
 }
