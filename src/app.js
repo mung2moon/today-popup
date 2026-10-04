@@ -234,7 +234,8 @@ stage.addEventListener('wheel', (e) => {
 async function intro(name) {
   const box = $('intro');
   const g = nextGreeting();
-  $('introTitle').textContent = g === 'Still up' ? `Still up, ${name}?` : `${g}, ${name}`;
+  $('introGreet').textContent = `${g},`;
+  $('introName').textContent = g === 'Still up' ? `${name}?` : name;
   $('introSub').textContent = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
   await place(screen.width, screen.height);     // 화면 전체를 비우고 가운데에
   await wait(30);
