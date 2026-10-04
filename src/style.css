@@ -207,52 +207,17 @@ button { font: inherit; cursor: default; }
 .intro[hidden] { display: none; }
 .intro h1 {
   font-family: 'Outfit', sans-serif; font-weight: 300;
-  font-size: 88px; line-height: 1.1; letter-spacing: -0.03em;
-  filter: drop-shadow(0 2px 18px rgba(0,0,0,.28));
+  font-size: 88px; line-height: 1; letter-spacing: -0.03em; color: #fff;
+  text-shadow: 0 2px 24px rgba(0,0,0,.25);
 }
-/* 단어마다: 흐릿하게 아래에서 → 선명하게. 글자 위로 빛이 한 번 지나간다 */
-.intro .w {
-  display: inline-block; margin: 0 .12em;
-  color: transparent;
-  /* 배경이 글자보다 3배 넓다. 위치를 0~100% 안에서만 움직여야 글자 전체가 늘 덮인다 */
-  background: linear-gradient(100deg, #fff 0 40%, #ffeec8 48%, #fff 52%, #fff 60% 100%) 100% 0 / 300% 100% no-repeat;
-  -webkit-background-clip: text; background-clip: text;
-  opacity: 0; transform: translateY(18px); filter: blur(10px);
-}
-.intro.in .w {
-  opacity: 1; transform: none; filter: blur(0);
-  transition: opacity .8s var(--ease-out), transform 1s var(--ease-out), filter .9s var(--ease-out);
-  transition-delay: calc(var(--i) * 90ms);
-  animation: sheen 1.6s var(--ease-out) calc(.5s + var(--i) * 90ms) both;
-}
-@keyframes sheen { from { background-position: 100% 0; } to { background-position: 0% 0; } }
-
-/* 가운데서 양옆으로 퍼지는 얇은 선 */
-.intro .rule {
-  display: block; width: 160px; height: 1px; margin: 24px auto 0;
-  background: linear-gradient(90deg, transparent, rgba(255,255,255,.9), transparent);
-  transform: scaleX(0);
-}
-.intro.in .rule { transform: scaleX(1); transition: transform 1.2s var(--ease-out) .35s; }
-
-.intro p {
-  margin-top: 16px; display: flex; gap: 10px; align-items: center; justify-content: center;
-  font-family: 'Outfit', sans-serif; font-size: 22px; color: rgba(255,255,255,.92);
-  filter: drop-shadow(0 1px 10px rgba(0,0,0,.3));
-  opacity: 0; transform: translateY(10px);
-}
-.intro p svg { width: 24px; height: 24px; stroke: #fff; stroke-width: 1.6; fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.intro p .dot { opacity: .6; }
-.intro.in p { opacity: 1; transform: none; transition: opacity .8s var(--ease-out) .55s, transform 1s var(--ease-out) .55s; }
-
-.intro.out .w, .intro.out p, .intro.out .rule {
-  opacity: 0; transform: translateY(-12px); filter: blur(6px);
-  transition: opacity .6s var(--ease-in), transform .6s var(--ease-in), filter .6s var(--ease-in);
-  transition-delay: 0s; animation: none;
-}
+.intro p { margin-top: 16px; font-family: 'Outfit', sans-serif; font-size: 22px; color: rgba(255,255,255,.9); text-shadow: 0 1px 12px rgba(0,0,0,.3); }
+.intro h1, .intro p { opacity: 0; transform: translateY(16px) scale(.98); }
+.intro.in h1, .intro.in p { opacity: 1; transform: none; transition: opacity .9s var(--ease-out), transform 1.1s var(--ease-out); }
+.intro.in p { transition-delay: .15s; }
+.intro.out h1, .intro.out p { opacity: 0; transform: translateY(-12px) scale(1.01); transition: opacity .6s var(--ease-in), transform .6s var(--ease-in); }
 
 @media (prefers-reduced-motion: reduce) {
   .panel, .hidden .panel, .more, .expanded .more { transform: none !important; transition: opacity .2s ease !important; }
   .reveal, .hotzone:hover .reveal { transform: none; transition: none; }
-  .intro .w, .intro p, .intro .rule { transform: none !important; filter: none !important; animation: none !important; }
+  .intro h1, .intro p { transform: none !important; }
 }
