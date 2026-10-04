@@ -3,22 +3,38 @@
 <head>
 <meta charset="utf-8">
 <title>today</title>
-<style>
-  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; font-family: 'Pretendard Variable', system-ui, sans-serif; }
-  .box {
-    margin: 18px auto 0; width: 600px; height: 200px; border-radius: 34px;
-    background: rgba(255,255,255,.55); backdrop-filter: blur(28px);
-    border: 1px solid rgba(255,255,255,.75); display: grid; place-items: center;
-    font-size: 22px; transition: background .2s;
-  }
-  .box:hover { background: rgba(190,215,255,.75); }
-</style>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div class="box" id="b">spike · 클릭 <span id="n">0</span></div>
-  <script>
-    let n = 0;
-    document.getElementById('b').addEventListener('pointerdown', () => { document.getElementById('n').textContent = ++n; });
-  </script>
+<div class="stage hidden" id="stage">
+  <div class="panel-wrap" id="wrap">
+    <section class="panel">
+      <div class="hello">
+        <div class="greet"><span id="greet">Hello</span>, <b id="name"></b> 🙂</div>
+        <div class="clock" id="clock"></div>
+        <div class="date" id="date"></div>
+        <div class="headline" id="headline"></div>
+      </div>
+
+      <div class="card todo">
+        <div class="card-head"><h2>다음에 할 것</h2><span class="chip" id="age"></span></div>
+        <ul id="todos"></ul>
+      </div>
+
+      <div class="card projects">
+        <div class="card-head"><h2>프로젝트</h2><span class="chip" id="pcount"></span></div>
+        <ul id="projects"></ul>
+      </div>
+
+      <div class="news" id="news" hidden></div>
+    </section>
+    <button class="tuck" id="tuck"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M1 7l4-4 4 4" stroke="#fff" stroke-width="1.6" fill="none"/></svg>숨기기</button>
+  </div>
+
+  <div class="hotzone"><button class="reveal" id="reveal"><span class="dot" id="left">0</span>오늘 할 일</button></div>
+</div>
+<script src="app.js"></script>
 </body>
 </html>

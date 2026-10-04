@@ -1,25 +1,66 @@
 #![windows_subsystem = "windows"]
 
+mod data;
 mod desktop;
 
-use tauri::{Manager, PhysicalPosition};
+use std::collections::BTreeSet;
+use std::path::PathBuf;
+use std::sync::Mutex;
+
+use tauri::{Manager, State, WebviewWindow};
 use windows::Win32::Foundation::HWND;
+
+struct AppState {
+    cfg: data::Config,
+    checks_path: PathBuf,
+    checks: Mutex<BTreeSet<String>>,
+}
+
+#[tauri::command]
+fn today(state: State<AppState>) -> data::Today {
+    data::today(&state.cfg, &state.checks.lock().unwrap())
+}
+
+#[tauri::command]
+fn set_check(state: State<AppState>, id: String, done: bool) {
+    let mut checks = state.checks.lock().unwrap();
+    if done {
+        checks.insert(id);
+    } else {
+        checks.remove(&id);
+    }
+    data::save_checks(&state.checks_path, &checks);
+}
+
+/// 창을 주 모니터 위쪽 가운데에 둔다. 크기는 논리 픽셀(CSS px).
+/// 숨김 상태에서는 작게 줄여 바탕화면 클릭을 덜 가로챈다.
+#[tauri::command]
+fn place(window: WebviewWindow, width: f64, height: f64) -> Result<(), String> {
+    let mon = window.primary_monitor().map_err(|e| e.to_string())?.ok_or("모니터 없음")?;
+    let k = mon.scale_factor();
+    let (w, h) = ((width * k).round() as i32, (height * k).round() as i32);
+    let x = mon.position().x + (mon.size().width as i32 - w) / 2;
+    let hwnd = window.hwnd().map_err(|e| e.to_string())?;
+    desktop::place(HWND(hwnd.0 as _), x, mon.position().y, w, h);
+    Ok(())
+}
 
 fn main() {
     tauri::Builder::default()
         .setup(|app| {
+            let dir = app.path().app_config_dir()?;
+            let cfg = data::load_config(&dir);
+            let checks_path = dir.join("checks.json");
+            let checks = Mutex::new(data::load_checks(&checks_path));
+            app.manage(AppState { cfg, checks_path, checks });
+
             let win = app.get_webview_window("main").unwrap();
-            // 주 모니터 위쪽 가운데
-            if let Some(mon) = win.primary_monitor()? {
-                let size = win.outer_size()?;
-                let x = mon.position().x + (mon.size().width as i32 - size.width as i32) / 2;
-                win.set_position(PhysicalPosition::new(x, mon.position().y))?;
-            }
             win.show()?;
             // show() 가 창 스타일을 다시 쓰므로 그 뒤에 붙인다
             desktop::attach(HWND(win.hwnd()?.0 as _));
             Ok(())
         })
+        .invoke_handler(tauri::generate_handler![today, set_check, place])
         .run(tauri::generate_context!())
         .expect("tauri 실행 실패");
 }
