@@ -2,6 +2,7 @@
 
 mod data;
 mod desktop;
+mod news;
 
 use std::collections::BTreeSet;
 use std::path::PathBuf;
@@ -32,6 +33,18 @@ fn set_check(state: State<AppState>, id: String, done: bool) {
     data::save_checks(&state.checks_path, &checks);
 }
 
+/// 네트워크가 느려도 화면이 멈추지 않게 별도 스레드에서 가져온다
+#[tauri::command]
+async fn news(state: State<'_, AppState>) -> Result<Vec<news::News>, ()> {
+    let queries = state.cfg.news.clone();
+    Ok(tauri::async_runtime::spawn_blocking(move || news::fetch(&queries)).await.unwrap_or_default())
+}
+
+#[tauri::command]
+fn open_link(link: String) {
+    news::open(&link);
+}
+
 /// 창을 주 모니터 위쪽 가운데에 둔다. 크기는 논리 픽셀(CSS px).
 /// 숨김 상태에서는 작게 줄여 바탕화면 클릭을 덜 가로챈다.
 #[tauri::command]
@@ -60,7 +73,7 @@ fn main() {
             desktop::attach(HWND(win.hwnd()?.0 as _));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![today, set_check, place])
+        .invoke_handler(tauri::generate_handler![today, set_check, place, news, open_link])
         .run(tauri::generate_context!())
         .expect("tauri 실행 실패");
 }

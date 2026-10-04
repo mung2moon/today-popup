@@ -1,6 +1,6 @@
 # today-popup
 
-> **상태: 화면·데이터 연결 끝, 뉴스·시작프로그램 등록 전** (2026-10-04)
+> **상태: 시작프로그램 등록 끝, 실제 로그인 확인 대기** (2026-10-04)
 
 바탕화면 위쪽 가운데에 붙어 있는 "오늘" 위젯. 바탕화면의 일부처럼 동작한다.
 `C:\dev\WORKLOG.md` 의 가장 최근 **"다음에 할 것"**, 프로젝트 상태, 시각, 뉴스를 보여준다.
@@ -22,7 +22,8 @@
 | `src-tauri/src/desktop.rs` | 창을 바탕화면의 자식으로 붙이고 위치·크기를 정한다 |
 | `src-tauri/src/data.rs` | 설정, WORKLOG 파싱, 프로젝트 상태, 체크 저장 |
 | `mockup/` | 밝은 유리 테마 목업 (Branja 레퍼런스) |
-| `today.ps1`, `today.vbs`, `install.bat` | 이전 판 (WinForms 팝업). 새 판이 확인되면 지운다 |
+| `src-tauri/src/news.rs` | Google News RSS, 링크 열기 |
+| `install.bat` / `uninstall.bat` | 배포용 exe 빌드 + 시작프로그램 바로가기 / 제거 |
 
 ## 설정
 
@@ -38,6 +39,13 @@ npm install
 cd src-tauri && cargo build      # 디버그
 npm run tauri build               # 배포용 exe
 ```
+
+## 자원
+
+배포용 exe 10 MB, 메모리 약 150 MB (WebView2 131 + 본체 16).
+GPU 가속을 켜면 GPU 프로세스만 240 MB 를 써서 `--disable-gpu` 로 껐다.
+`backdrop-filter` 는 투명 창 뒤 바탕화면을 흐리게 하지 못해서 뺐다.
+**검증 안 됨:** GPU 를 끈 상태에서 숨김·열기 모션이 끊기지 않는지 (정지 화면으로만 확인)
 
 ## spike 결과 (2026-10-04, Windows 11 26200)
 

@@ -72,6 +72,26 @@ function tick() {
   $('greet').textContent = h < 5 || h >= 18 ? 'Good Evening' : h < 12 ? 'Good Morning' : 'Good Afternoon';
 }
 
+// 뉴스: 칸마다 한 건. 하나도 못 받으면(오프라인) 띠를 숨긴다
+function renderNews(items) {
+  const box = $('news');
+  box.hidden = !items.length;
+  box.innerHTML = `<div class="label">오늘의 뉴스<small>30분마다 새로</small></div>`
+    + items.map((n, i) => `<a href="#" data-i="${i}"><em>${esc(n.label)}${n.source ? ' · ' + esc(n.source) : ''}</em>${esc(n.title)}</a>`).join('');
+  box.querySelectorAll('a').forEach((a) => a.addEventListener('click', (e) => {
+    e.preventDefault();
+    invoke('open_link', { link: items[a.dataset.i].link });
+  }));
+  if (!stage.classList.contains('hidden')) invoke('place', { width: OPEN_W, height: openHeight() });
+}
+
+async function refreshNews() {
+  let items = [];
+  try { items = await invoke('news'); } catch {}
+  renderNews(items);
+  if (!items.length) setTimeout(refreshNews, 60_000);   // 로그인 직후엔 네트워크가 아직 없을 수 있다
+}
+
 // --- 열기·숨기기 -------------------------------------------------------------
 
 const openHeight = () => $('wrap').offsetHeight + 18 + 50; // 위 여백 + 그림자·숨기기 버튼
@@ -99,4 +119,6 @@ async function refresh() { render(await invoke('today')); }
 tick();
 setInterval(tick, 10_000);
 setInterval(refresh, 60_000);                   // WORKLOG·README 가 바뀌면 1분 안에 반영
+setInterval(refreshNews, 30 * 60_000);
 refresh().then(() => setTimeout(open, 400));    // 켜질 때 위에서 내려온다
+refreshNews();

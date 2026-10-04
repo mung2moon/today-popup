@@ -31,7 +31,7 @@ body {
   border-radius: 34px;
   background: var(--glass);
   border: 1px solid var(--glass-edge);
-  backdrop-filter: blur(28px) saturate(170%);
+  /* backdrop-filter 는 투명 창 뒤의 바탕화면을 못 본다. 효과 없이 GPU 메모리만 써서 뺐다 */
   box-shadow: 0 30px 60px -20px rgba(30, 32, 40, .35), inset 0 1px 0 rgba(255,255,255,.8);
   display: grid;
   grid-template-columns: 260px 1fr 300px;
@@ -110,6 +110,8 @@ body {
 .news .label small { font-weight: 400; font-size: 11px; color: var(--ink-3); margin-top: 2px; }
 .news a { display: block; padding: 12px 14px; border-radius: 16px; background: var(--card); color: inherit; text-decoration: none; font-size: 13px; line-height: 1.4; transition: transform .12s ease-out; }
 .news a:active { transform: scale(.98); }
+.news a { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.news a:hover { background: #fff; }
 .news a em { display: block; font-style: normal; font-size: 11px; color: var(--ink-3); margin-bottom: 4px; }
 
 /* 숨기기 버튼 */
@@ -146,5 +148,5 @@ body {
   .reveal, .hotzone:hover .reveal { transform: none; transition: none; }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .panel { background: #f4f4f2; backdrop-filter: none; }
+  .panel { background: #f4f4f2; }
 }
