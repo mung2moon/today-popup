@@ -53,7 +53,9 @@ npm run tauri build               # 배포용 exe
 - **테마:** 잠금을 풀 때마다 다음 테마로 바뀐다 (`src/themes/`). 화면 구성은 하나이고 테마마다 색·글꼴·레이아웃이 다르다
   - `glass` 밝은 유리 (Branja 레퍼런스): 둥근 반투명 판, 흰 카드
   - `orchard` 라임+라벤더 (Orchard 레퍼런스): 각진 색 블록 세 칸, 세리프 숫자, 고정폭 대문자 라벨, 뉴스는 색 블록 타일
-  - 미리보기: `.claude/launch.json` 의 `today-popup` 서버에서 `?theme=orchard`
+  - `amireole` 검정+샴페인 골드 (Amiréole 레퍼런스): 얇은 금색 큰 시계, 둥근 금색 체크, 세로 캡슐 사진 카드, 세로 뉴스 목록
+  - 하나로 고정: `config.json` 에 `"theme": "orchard"` 처럼 적는다 (지우면 다시 순환)
+  - 미리보기: `.claude/launch.json` 의 `today-popup` 서버에서 `?theme=amireole`
 - 레이아웃 기준: 8px 격자 (Material 3), 겹친 모서리 반지름 = 바깥 - 여백 (Apple HIG), 보조 글자 대비 4.5:1·누르는 곳 24px 이상 (WCAG 2.2)
 
 ## 자원과 모션

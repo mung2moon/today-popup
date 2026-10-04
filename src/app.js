@@ -35,8 +35,11 @@ function nextGreeting() {
 
 const CHECK = '<span class="box"><svg viewBox="0 0 14 14"><path d="M2.5 7.5l3 3 6-7"/></svg></span>';
 
+let pinnedTheme = null;
+
 function render(t) {
   $('name').textContent = t.name;
+  pinnedTheme = t.theme || null;
 
   const todos = $('todos');
   todos.innerHTML = '';
@@ -233,9 +236,9 @@ stage.addEventListener('wheel', (e) => {
 // --- 테마 -------------------------------------------------------------------
 
 // 잠금을 풀 때마다 다음 테마로. 주소에 ?theme=이름 을 붙이면 그 테마로 고정 (미리보기용)
-const THEMES = ['glass', 'orchard'];
+const THEMES = ['glass', 'orchard', 'amireole'];
 function nextTheme() {
-  const fixed = new URLSearchParams(location.search).get('theme');
+  const fixed = new URLSearchParams(location.search).get('theme') || pinnedTheme;
   if (fixed) return fixed;
   let i = 0;
   try { i = Number(localStorage.getItem('theme-i') || 0); localStorage.setItem('theme-i', i + 1); } catch {}

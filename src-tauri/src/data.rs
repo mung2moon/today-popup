@@ -15,6 +15,8 @@ pub struct Config {
     pub news: Vec<NewsQuery>,
     pub weather: crate::extra::Place,
     pub picks: Vec<crate::extra::Feed>,
+    /// 테마를 하나로 고정할 때 이름 (glass · orchard · amireole). 비우면 잠금 해제마다 순환
+    pub theme: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -46,6 +48,7 @@ impl Default for Config {
                 crate::extra::Feed { source: "Yanko Design".into(), url: "https://www.yankodesign.com/feed/".into() },
                 crate::extra::Feed { source: "designboom".into(), url: "https://www.designboom.com/design/feed/".into() },
             ],
+            theme: None,
         }
     }
 }
@@ -88,6 +91,7 @@ pub struct Project {
 #[derive(Serialize)]
 pub struct Today {
     pub name: String,
+    pub theme: Option<String>,
     /// WORKLOG 맨 위 기록의 날짜 줄, 예: "2026-09-25 (금)"
     pub date: Option<String>,
     pub todos: Vec<Todo>,
@@ -107,7 +111,7 @@ pub fn today(cfg: &Config, checks: &Checks) -> Today {
             Todo { done: checks.contains_key(&id), id, date, project, text }
         })
         .collect();
-    Today { name: cfg.name.clone(), date, todos, projects }
+    Today { name: cfg.name.clone(), theme: cfg.theme.clone(), date, todos, projects }
 }
 
 // --- WORKLOG ---------------------------------------------------------------
