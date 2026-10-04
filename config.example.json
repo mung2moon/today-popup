@@ -1,0 +1,38 @@
+{
+  "name": "Jimin",
+  "worklog": "C:\\dev\\WORKLOG.md",
+  "projects_dir": "C:\\dev",
+  "news": [
+    {
+      "label": "World",
+      "query": "@world"
+    },
+    {
+      "label": "Design",
+      "query": "(furniture OR \"product design\") (site:dezeen.com OR site:designboom.com OR site:core77.com OR site:yankodesign.com) when:7d"
+    },
+    {
+      "label": "Making",
+      "query": "\"Bambu Lab\" OR \"Prusa\" OR \"3D printer\" launch when:7d"
+    }
+  ],
+  "weather": {
+    "name": "천안",
+    "lat": 36.815,
+    "lon": 127.114
+  },
+  "picks": [
+    {
+      "source": "Dezeen",
+      "url": "https://www.dezeen.com/design/furniture/feed/"
+    },
+    {
+      "source": "Yanko Design",
+      "url": "https://www.yankodesign.com/feed/"
+    },
+    {
+      "source": "designboom",
+      "url": "https://www.designboom.com/design/feed/"
+    }
+  ]
+}

@@ -1,0 +1,97 @@
+#![windows_subsystem = "windows"]
+
+mod data;
+mod desktop;
+mod extra;
+mod news;
+
+use std::path::PathBuf;
+use std::sync::Mutex;
+
+use tauri::{Emitter, Manager, State, WebviewWindow};
+use windows::Win32::Foundation::HWND;
+
+struct AppState {
+    cfg: data::Config,
+    checks_path: PathBuf,
+    checks: Mutex<data::Checks>,
+}
+
+#[tauri::command]
+fn today(state: State<AppState>) -> data::Today {
+    data::today(&state.cfg, &state.checks.lock().unwrap())
+}
+
+/// 체크하면 날짜·프로젝트·글을 같이 남긴다. /lightsout 이 읽어서 WORKLOG 에 반영한다
+#[tauri::command]
+fn set_check(state: State<AppState>, id: String, done: bool, date: String, project: Option<String>, text: String) {
+    let mut checks = state.checks.lock().unwrap();
+    if done {
+        checks.insert(id, data::Checked { date, project, text });
+    } else {
+        checks.remove(&id);
+    }
+    data::save_checks(&state.checks_path, &checks);
+}
+
+/// 네트워크가 느려도 화면이 멈추지 않게 별도 스레드에서 가져온다
+#[tauri::command]
+async fn news(state: State<'_, AppState>) -> Result<Vec<news::News>, ()> {
+    let queries = state.cfg.news.clone();
+    Ok(tauri::async_runtime::spawn_blocking(move || news::fetch(&queries)).await.unwrap_or_default())
+}
+
+#[tauri::command]
+async fn weather(state: State<'_, AppState>) -> Result<Option<extra::Weather>, ()> {
+    let place = state.cfg.weather.clone();
+    Ok(tauri::async_runtime::spawn_blocking(move || extra::weather(&place)).await.ok().flatten())
+}
+
+#[tauri::command]
+async fn picks(state: State<'_, AppState>) -> Result<Vec<extra::Pick>, ()> {
+    let feeds = state.cfg.picks.clone();
+    Ok(tauri::async_runtime::spawn_blocking(move || extra::picks(&feeds)).await.unwrap_or_default())
+}
+
+#[tauri::command]
+fn open_link(link: String) {
+    news::open(&link);
+}
+
+/// 창을 주 모니터 위쪽 가운데에 둔다. 크기는 논리 픽셀(CSS px).
+/// 숨김 상태에서는 작게 줄여 바탕화면 클릭을 덜 가로챈다.
+#[tauri::command]
+fn place(window: WebviewWindow, width: f64, height: f64) -> Result<(), String> {
+    let mon = window.primary_monitor().map_err(|e| e.to_string())?.ok_or("모니터 없음")?;
+    let k = mon.scale_factor();
+    let (w, h) = ((width * k).round() as i32, (height * k).round() as i32);
+    let x = mon.position().x + (mon.size().width as i32 - w) / 2;
+    let hwnd = window.hwnd().map_err(|e| e.to_string())?;
+    desktop::place(HWND(hwnd.0 as _), x, mon.position().y, w, h);
+    Ok(())
+}
+
+fn main() {
+    tauri::Builder::default()
+        .setup(|app| {
+            let dir = app.path().app_config_dir()?;
+            let cfg = data::load_config(&dir);
+            let checks_path = dir.join("checks.json");
+            let checks = Mutex::new(data::load_checks(&checks_path));
+            app.manage(AppState { cfg, checks_path, checks });
+
+            let win = app.get_webview_window("main").unwrap();
+            win.show()?;
+            // show() 가 창 스타일을 다시 쓰므로 그 뒤에 붙인다
+            desktop::attach(HWND(win.hwnd()?.0 as _));
+            // 잠금을 풀 때마다 화면에 알려 인사부터 다시 보여준다
+            let handle = app.handle().clone();
+            desktop::on_unlock(HWND(win.hwnd()?.0 as _), move || {
+                let _ = handle.emit("unlock", ());
+            });
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![today, set_check, place, news, weather, picks, open_link])
+        .run(tauri::generate_context!())
+        .expect("tauri 실행 실패");
+}
