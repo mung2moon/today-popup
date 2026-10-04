@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>today</title>
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; font-family: 'Pretendard Variable', system-ui, sans-serif; }
+  .box {
+    margin: 18px auto 0; width: 600px; height: 200px; border-radius: 34px;
+    background: rgba(255,255,255,.55); backdrop-filter: blur(28px);
+    border: 1px solid rgba(255,255,255,.75); display: grid; place-items: center;
+    font-size: 22px; transition: background .2s;
+  }
+  .box:hover { background: rgba(190,215,255,.75); }
+</style>
+</head>
+<body>
+  <div class="box" id="b">spike · 클릭 <span id="n">0</span></div>
+  <script>
+    let n = 0;
+    document.getElementById('b').addEventListener('pointerdown', () => { document.getElementById('n').textContent = ++n; });
+  </script>
+</body>
+</html>
