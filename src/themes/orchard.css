@@ -1,0 +1,123 @@
+/*
+ * Orchard: 라임 + 라벤더, 각진 색 블록 격자.
+ * 레퍼런스: 세리프 큰 숫자, 고정폭 대문자 라벨, 이름에 라임 형광펜, 색 블록끼리 빈틈없이 붙인다.
+ * 레이아웃도 밝은 유리와 다르게: 세 칸이 하나의 판으로 붙고, 남은 할 일 개수를 큰 숫자로 보여준다.
+ */
+@font-face { font-family: 'Instrument Serif'; font-style: normal; font-display: block; src: url(../fonts/InstrumentSerif.woff2) format('woff2'); }
+@font-face { font-family: 'Instrument Serif'; font-style: italic; font-display: block; src: url(../fonts/InstrumentSerif-Italic.woff2) format('woff2'); }
+@font-face { font-family: 'Plex Mono'; font-weight: 400; font-display: block; src: url(../fonts/PlexMono.woff2) format('woff2'); }
+@font-face { font-family: 'Plex Mono'; font-weight: 500; font-display: block; src: url(../fonts/PlexMono-Medium.woff2) format('woff2'); }
+
+[data-theme="orchard"] {
+  --o-cream: #f3f1ea;
+  --o-lav: #c9b8f5;
+  --o-lime: #dcf35b;
+  --o-green: #1f3b2d;
+  --o-ink: #111214;
+  --o-line: rgba(17, 18, 20, .14);
+  --serif: 'Instrument Serif', 'Pretendard Variable', serif;
+  --mono: 'Plex Mono', 'Pretendard Variable', monospace;
+}
+
+/* 고정폭 대문자 라벨 */
+[data-theme="orchard"] .label,
+[data-theme="orchard"] .card h2::after,
+[data-theme="orchard"] .date,
+[data-theme="orchard"] .count small,
+[data-theme="orchard"] .tile em {
+  font-family: var(--mono); font-size: 11px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase;
+}
+
+/* --- 판: 둥근 유리 대신 각진 블록 ----------------------------------------- */
+[data-theme="orchard"] .glass {
+  padding: 0; border-radius: 4px; border: 0; overflow: hidden;
+  background: var(--o-cream);
+  box-shadow: 0 24px 48px -18px rgba(0,0,0,.45);
+}
+[data-theme="orchard"] .panel { grid-template-columns: 300px 1fr 300px; gap: 0; }
+
+/* 왼쪽 라벤더: 인사·시각·날씨·남은 개수 */
+[data-theme="orchard"] .hello { background: var(--o-lav); padding: 24px; }
+[data-theme="orchard"] .greet { font-family: var(--serif); font-size: 30px; line-height: 1.1; color: var(--o-ink); }
+[data-theme="orchard"] .greet b {
+  font-style: italic; font-weight: 400; background: var(--o-lime); padding: 0 6px; margin-left: -2px;
+}
+[data-theme="orchard"] .clock {
+  font-family: var(--serif); font-weight: 400; font-size: 104px; line-height: .9; letter-spacing: -0.02em; margin-top: 20px;
+}
+[data-theme="orchard"] .clock .c { color: rgba(17,18,20,.45); }
+[data-theme="orchard"] .date { margin-top: 12px; color: rgba(17,18,20,.7); }
+[data-theme="orchard"] .weather {
+  align-self: flex-start; margin-top: 16px; min-height: 0; gap: 8px; padding: 6px 10px;
+  background: var(--o-ink); color: var(--o-lime);
+}
+[data-theme="orchard"] .weather svg { width: 18px; height: 18px; stroke: var(--o-lime); }
+[data-theme="orchard"] .weather .temp { font-family: var(--mono); font-size: 13px; letter-spacing: 0; }
+[data-theme="orchard"] .weather .desc { font-family: var(--mono); font-size: 12px; color: var(--o-lime); }
+[data-theme="orchard"] .weather .desc br { display: none; }
+[data-theme="orchard"] .weather .hl::before { content: ' · '; opacity: .6; }
+[data-theme="orchard"] .headline { display: none; }
+[data-theme="orchard"] .count { display: flex; align-items: baseline; gap: 10px; margin-top: auto; padding-top: 24px; }
+[data-theme="orchard"] .count b { font-family: var(--serif); font-weight: 400; font-size: 64px; line-height: .9; }
+[data-theme="orchard"] .count small { color: rgba(17,18,20,.7); }
+
+/* 카드: 그림자·둥근 모서리 없이 판에 붙는다 */
+[data-theme="orchard"] .card { border-radius: 0; box-shadow: none; padding: 16px 20px; background: transparent; }
+[data-theme="orchard"] .card h2 { font-size: 0; padding: 4px 0 12px; }
+[data-theme="orchard"] .card h2::after { content: attr(data-en); color: rgba(17,18,20,.6); }
+
+/* 가운데 할 일: 크림 바탕에 가는 줄 */
+[data-theme="orchard"] .todo li { border-radius: 0; border-bottom: 1px solid var(--o-line); padding: 10px 4px; }
+[data-theme="orchard"] .todo li:hover { background: rgba(17,18,20,.04); }
+[data-theme="orchard"] .todo li.group { border: 0; padding: 16px 4px 6px; font-family: var(--mono); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: rgba(17,18,20,.5); }
+[data-theme="orchard"] .box { border-radius: 0; border-color: var(--o-ink); }
+[data-theme="orchard"] .box svg { stroke: var(--o-ink); }
+[data-theme="orchard"] .todo li.done .box { background: var(--o-lime); border-color: var(--o-ink); }
+[data-theme="orchard"] .todo li.done .t { color: rgba(17,18,20,.4); text-decoration: line-through; text-decoration-color: rgba(17,18,20,.3); }
+
+/* 오른쪽 진한 초록: 프로젝트 */
+[data-theme="orchard"] .projects { background: var(--o-green); color: var(--o-cream); }
+[data-theme="orchard"] .projects h2::after { color: var(--o-lime); }
+[data-theme="orchard"] .projects li { border-radius: 0; border-bottom: 1px solid rgba(243,241,234,.12); padding: 6px 0; }
+[data-theme="orchard"] .projects li:hover { background: rgba(243,241,234,.06); }
+[data-theme="orchard"] .projects .s { border-radius: 0; font-size: 11px; padding: 2px 8px; }
+[data-theme="orchard"] .s.active { background: var(--o-lime); color: var(--o-ink); }
+[data-theme="orchard"] .s.wait { background: var(--o-lav); color: var(--o-ink); }
+[data-theme="orchard"] .s.plan { background: transparent; color: var(--o-cream); box-shadow: inset 0 0 0 1px rgba(243,241,234,.5); }
+[data-theme="orchard"] .s.done { background: rgba(243,241,234,.12); color: rgba(243,241,234,.7); }
+
+/* --- 손잡이 ----------------------------------------------------------- */
+[data-theme="orchard"] .tuck { border-radius: 0; background: var(--o-ink); color: var(--o-lime); font-family: var(--mono); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; }
+[data-theme="orchard"] .tuck path { stroke: var(--o-lime); }
+[data-theme="orchard"] .grabber::before { border-radius: 0; height: 4px; background: rgba(17,18,20,.55); }
+[data-theme="orchard"] .reveal { border-radius: 0; background: var(--o-lime); color: var(--o-ink); font-family: var(--mono); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; }
+[data-theme="orchard"] .reveal .dot { border-radius: 0; background: var(--o-ink); color: var(--o-lime); }
+
+/* --- 펼친 영역: 픽은 흰 칸, 뉴스는 세 가지 색 블록 ------------------------ */
+[data-theme="orchard"] .more { gap: 0; }
+[data-theme="orchard"] .picks, [data-theme="orchard"] .news { gap: 0; }
+[data-theme="orchard"] .tile { border-radius: 0; box-shadow: none; background: transparent; }
+[data-theme="orchard"] .tile em { color: rgba(17,18,20,.55); margin-bottom: 8px; }
+[data-theme="orchard"] .pick { padding: 16px; border-right: 1px solid var(--o-line); border-bottom: 1px solid var(--o-line); }
+[data-theme="orchard"] .pick:last-child { border-right: 0; }
+[data-theme="orchard"] .pick .img { border-radius: 0; }
+[data-theme="orchard"] .pick h3 { font-family: var(--serif); font-weight: 400; font-size: 21px; line-height: 1.15; letter-spacing: 0; }
+[data-theme="orchard"] .news .tile { min-height: 132px; padding: 18px 20px; font-family: var(--serif); font-size: 22px; line-height: 1.15; }
+[data-theme="orchard"] .news .tile span { -webkit-line-clamp: 3; }
+[data-theme="orchard"] .news .tile:nth-child(1) { background: var(--o-lime); }
+[data-theme="orchard"] .news .tile:nth-child(2) { background: var(--o-lav); }
+[data-theme="orchard"] .news .tile:nth-child(3) { background: var(--o-green); color: var(--o-cream); }
+[data-theme="orchard"] .news .tile:nth-child(3) em { color: var(--o-lime); }
+
+/* --- 인사: 세리프, 이름은 라임 형광펜 ------------------------------------- */
+[data-theme="orchard"] .intro h1 { font-family: var(--serif); font-weight: 400; font-size: 112px; letter-spacing: -0.01em; }
+[data-theme="orchard"] .intro .n {
+  font-style: italic; color: var(--o-ink); background: var(--o-lime); padding: 0 .14em; text-shadow: none;
+  box-shadow: 0 10px 30px -8px rgba(0,0,0,.45);
+}
+[data-theme="orchard"] .intro .line { display: none; }
+[data-theme="orchard"] .intro p {
+  width: fit-content; margin: 28px auto 0; padding: 6px 12px;
+  background: var(--o-ink); color: var(--o-lime); text-shadow: none;
+  font-family: var(--mono); font-size: 13px; letter-spacing: .14em; text-transform: uppercase;
+}

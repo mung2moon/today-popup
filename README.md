@@ -23,6 +23,7 @@
 | `src-tauri/src/data.rs` | 설정, WORKLOG 파싱, 프로젝트 상태, 체크 저장 |
 | `mockup/` | 밝은 유리 테마 목업 (Branja 레퍼런스) |
 | `src-tauri/src/extra.rs` | 날씨 (Open-Meteo, 키 없음), 가구·제품 픽 (Dezeen·Yanko Design·designboom RSS 의 이미지·요약) |
+| `src/themes/*.css` | 테마별 색·글꼴·레이아웃 (기본 `style.css` 가 밝은 유리) |
 | `src/dev-mock.js` | 일반 브라우저로 열면 예시 데이터로 화면을 띄운다 (`.claude/launch.json` 의 `today-popup`) |
 | `src-tauri/src/news.rs` | Google News RSS (미국판 영어: World 섹션 맨 위, 디자인 매체, 3D 프린터 출시), 링크 열기 |
 | `install.bat` / `uninstall.bat` | 배포용 exe 빌드 + 시작프로그램 바로가기 / 제거 |
@@ -49,6 +50,10 @@ npm run tauri build               # 배포용 exe
 - **아래로 스크롤 (또는 손잡이 클릭):** 가구·제품 픽 3개 + 뉴스 3개 (World · Cars · Making) 가 펼쳐진다. 위로 스크롤하면 접힌다
 - **프로젝트 상태:** README 3번째 줄을 4가지로 나눈다 — 배송 대기(주문·결제·배송) · 진행 중 · 계획 중(기획·계획) · 완료됨(완료·동작 확인·보관)
 - **인터넷 없이 켜져도** 시간·할 일·프로젝트는 그대로 보인다 (글꼴도 앱 안에 있다). 뉴스·날씨·픽은 연결되면 바로 다시 받는다
+- **테마:** 잠금을 풀 때마다 다음 테마로 바뀐다 (`src/themes/`). 화면 구성은 하나이고 테마마다 색·글꼴·레이아웃이 다르다
+  - `glass` 밝은 유리 (Branja 레퍼런스): 둥근 반투명 판, 흰 카드
+  - `orchard` 라임+라벤더 (Orchard 레퍼런스): 각진 색 블록 세 칸, 세리프 숫자, 고정폭 대문자 라벨, 뉴스는 색 블록 타일
+  - 미리보기: `.claude/launch.json` 의 `today-popup` 서버에서 `?theme=orchard`
 - 레이아웃 기준: 8px 격자 (Material 3), 겹친 모서리 반지름 = 바깥 - 여백 (Apple HIG), 보조 글자 대비 4.5:1·누르는 곳 24px 이상 (WCAG 2.2)
 
 ## 자원과 모션

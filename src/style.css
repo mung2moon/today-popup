@@ -75,7 +75,8 @@ button { font: inherit; cursor: default; }
   font-size: 72px; line-height: 1; letter-spacing: -0.04em;
   margin-top: 16px; font-variant-numeric: tabular-nums;
 }
-.clock span { color: var(--ink-3); }
+.clock .c { color: var(--ink-3); }
+.count { display: none; }        /* 다른 테마에서 쓴다 */
 .date { font-family: 'Outfit', sans-serif; font-size: 17px; color: var(--ink-2); margin-top: 8px; }
 .weather { display: flex; align-items: center; gap: 8px; margin-top: 16px; min-height: 32px; }
 .weather[hidden] { display: none; }

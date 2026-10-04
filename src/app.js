@@ -82,13 +82,14 @@ function scrollFade(list) {
 function summary(t) {
   const left = t.todos.filter((x) => !x.done).length;
   $('left').textContent = left;
+  $('countNum').textContent = left;
   $('headline').innerHTML = !t.todos.length ? '오늘은<br>정해진 일이 없어요.'
     : left ? `오늘 할 일<br>${left}가지가 남았어요.` : '다 끝냈어요.<br>잘하셨어요.';
 }
 
 function tick() {
   const d = new Date();
-  $('clock').innerHTML = `${pad(d.getHours())}<span>:</span>${pad(d.getMinutes())}`;
+  $('clock').innerHTML = `<span class="h">${pad(d.getHours())}</span><span class="c">:</span><span class="m">${pad(d.getMinutes())}</span>`;
   $('date').textContent = d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'long' });
   $('greet').textContent = { morning: 'Good Morning', afternoon: 'Good Afternoon', evening: 'Good Evening', night: 'Good Evening' }[partOfDay(d.getHours())];
 }
@@ -128,7 +129,7 @@ function renderWeather(w) {
   const [icon, word] = sky(w.code, w.is_day);
   box.innerHTML = `<svg viewBox="0 0 24 24">${ICON[icon]}</svg>`
     + `<span class="temp">${Math.round(w.temp)}°</span>`
-    + `<span class="desc">${word}<br>${Math.round(w.high)}° / ${Math.round(w.low)}°</span>`;
+    + `<span class="desc">${word}<br><span class="hl">${Math.round(w.high)}° / ${Math.round(w.low)}°</span></span>`;
 }
 
 // --- 그리기: 확장 영역 ---------------------------------------------------------
@@ -229,6 +230,18 @@ stage.addEventListener('wheel', (e) => {
   if (e.deltaY > 0) expand(); else if (e.deltaY < 0) collapse();
 }, { passive: true });
 
+// --- 테마 -------------------------------------------------------------------
+
+// 잠금을 풀 때마다 다음 테마로. 주소에 ?theme=이름 을 붙이면 그 테마로 고정 (미리보기용)
+const THEMES = ['glass', 'orchard'];
+function nextTheme() {
+  const fixed = new URLSearchParams(location.search).get('theme');
+  if (fixed) return fixed;
+  let i = 0;
+  try { i = Number(localStorage.getItem('theme-i') || 0); localStorage.setItem('theme-i', i + 1); } catch {}
+  return THEMES[i % THEMES.length];
+}
+
 // --- 처음 켤 때 인사 ----------------------------------------------------------
 
 async function intro(name, delay) {
@@ -293,6 +306,7 @@ async function welcome(delay = 300) {
   stage.classList.remove('expanded');
   stage.classList.add('hidden');
   more.hidden = true;
+  document.documentElement.dataset.theme = nextTheme();   // 패널이 숨어 있을 때 바꾼다
   refresh();                                    // 자리를 비운 사이 바뀐 WORKLOG 반영
   await intro($('name').textContent, delay);
   await open();
