@@ -13,6 +13,8 @@ pub struct Config {
     pub worklog: PathBuf,
     pub projects_dir: PathBuf,
     pub news: Vec<NewsQuery>,
+    pub weather: crate::extra::Place,
+    pub picks: Vec<crate::extra::Feed>,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -22,7 +24,7 @@ pub struct NewsQuery {
     pub query: String,
 }
 
-const DESIGN_QUERY: &str = "(furniture OR \"product design\") (site:dezeen.com OR site:designboom.com OR site:core77.com OR site:yankodesign.com) when:7d";
+const CARS_QUERY: &str = "(\"concept car\" OR \"world premiere\" OR unveiled) (site:motor1.com OR site:carscoops.com OR site:topgear.com OR site:caranddriver.com OR site:autocar.co.uk) when:7d";
 const MAKING_QUERY: &str = "\"Bambu Lab\" OR \"Prusa\" OR \"3D printer\" launch when:7d";
 
 impl Default for Config {
@@ -35,8 +37,14 @@ impl Default for Config {
             projects_dir: dev.to_path_buf(),
             news: vec![
                 NewsQuery { label: "World".into(), query: "@world".into() },
-                NewsQuery { label: "Design".into(), query: DESIGN_QUERY.into() },
+                NewsQuery { label: "Cars".into(), query: CARS_QUERY.into() },
                 NewsQuery { label: "Making".into(), query: MAKING_QUERY.into() },
+            ],
+            weather: crate::extra::Place { name: "천안".into(), lat: 36.815, lon: 127.114 },
+            picks: vec![
+                crate::extra::Feed { source: "Dezeen".into(), url: "https://www.dezeen.com/design/furniture/feed/".into() },
+                crate::extra::Feed { source: "Yanko Design".into(), url: "https://www.yankodesign.com/feed/".into() },
+                crate::extra::Feed { source: "designboom".into(), url: "https://www.designboom.com/design/feed/".into() },
             ],
         }
     }

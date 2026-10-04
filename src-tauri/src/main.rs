@@ -2,6 +2,7 @@
 
 mod data;
 mod desktop;
+mod extra;
 mod news;
 
 use std::collections::BTreeSet;
@@ -73,7 +74,7 @@ fn main() {
             desktop::attach(HWND(win.hwnd()?.0 as _));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![today, set_check, place, news, open_link])
+        .invoke_handler(tauri::generate_handler![today, set_check, place, news, weather, picks, open_link])
         .run(tauri::generate_context!())
         .expect("tauri 실행 실패");
 }

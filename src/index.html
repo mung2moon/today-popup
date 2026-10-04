@@ -8,33 +8,33 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div class="intro" id="intro" hidden><div><h1 id="introTitle"></h1><p id="introSub"></p></div></div>
+
 <div class="stage hidden" id="stage">
   <div class="panel-wrap" id="wrap">
-    <section class="panel">
+    <section class="panel glass">
       <div class="hello">
-        <div class="greet"><span id="greet">Hello</span>, <b id="name"></b> 🙂</div>
+        <div class="greet"><span id="greet">Hello</span>, <b id="name"></b></div>
         <div class="clock" id="clock"></div>
         <div class="date" id="date"></div>
+        <div class="weather" id="weather" hidden></div>
         <div class="headline" id="headline"></div>
       </div>
-
-      <div class="card todo">
-        <div class="card-head"><h2>다음에 할 것</h2></div>
-        <ul id="todos"></ul>
-      </div>
-
-      <div class="card projects">
-        <div class="card-head"><h2>프로젝트</h2></div>
-        <ul id="projects"></ul>
-      </div>
-
-      <div class="news" id="news" hidden></div>
+      <div class="card todo"><h2>다음에 할 것</h2><ul id="todos"></ul></div>
+      <div class="card projects"><h2>프로젝트</h2><ul id="projects"></ul></div>
     </section>
     <button class="tuck" id="tuck"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M1 7l4-4 4 4" stroke="#fff" stroke-width="1.6" fill="none"/></svg>숨기기</button>
   </div>
 
+  <button class="grabber" id="grabber" aria-label="더 보기"></button>
+  <div class="more glass" id="more" hidden>
+    <div class="picks" id="picks"></div>
+    <div class="news" id="news"></div>
+  </div>
+
   <div class="hotzone"><button class="reveal" id="reveal"><span class="dot" id="left">0</span>오늘 할 일</button></div>
 </div>
+<script src="dev-mock.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
