@@ -121,7 +121,18 @@ function sky(code, isDay) {
   return ['cloud', '흐림'];
 }
 
+let lastWeather = null;
+
+// 인사 아랫줄: 날짜 · 날씨 (날씨를 아직 못 받았으면 날짜만, 받는 대로 채운다)
+function introSub() {
+  const date = esc(new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }));
+  const w = lastWeather && sky(lastWeather.code, lastWeather.is_day);
+  $('introSub').innerHTML = date + (w ? `<span class="dot">·</span><svg viewBox="0 0 24 24">${ICON[w[0]]}</svg>${Math.round(lastWeather.temp)}°` : '');
+}
+
 function renderWeather(w) {
+  if (w) lastWeather = w;
+  if (w && !$('intro').hidden) introSub();
   const box = $('weather');
   box.hidden = !w;
   if (!w) return;
@@ -234,14 +245,16 @@ stage.addEventListener('wheel', (e) => {
 async function intro(name) {
   const box = $('intro');
   const g = nextGreeting();
-  $('introTitle').textContent = g === 'Still up' ? `Still up, ${name}?` : `${g}, ${name}`;
-  $('introSub').textContent = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  await Promise.race([weatherReady, wait(700)]);   // 켤 때는 날씨를 잠깐 기다려 본다
+  const title = g === 'Still up' ? `Still up, ${name}?` : `${g}, ${name}`;
+  $('introTitle').innerHTML = title.split(' ').map((w, i) => `<span class="w" style="--i:${i}">${esc(w)}</span>`).join('');
+  introSub();
   await place(screen.width, screen.height);     // 화면 전체를 비우고 가운데에
   await wait(30);
   box.hidden = false;
   await frame();
   box.classList.add('in');
-  await wait(2200);
+  await wait(2600);
   box.classList.add('out');
   await wait(650);
   box.hidden = true;
@@ -276,7 +289,7 @@ setInterval(refresh, 60_000);                   // WORKLOG·README 가 바뀌면
 setInterval(refreshNews, 30 * 60_000);
 setInterval(refreshWeather, 30 * 60_000);
 setInterval(refreshPicks, 60 * 60_000);
-refreshWeather();
+const weatherReady = refreshWeather();
 refreshNews();
 refreshPicks();
 // 켤 때와 잠금을 풀 때: 화면 가운데 인사 → 위에서 패널이 내려온다
