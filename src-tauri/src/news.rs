@@ -17,10 +17,13 @@ pub fn fetch(queries: &[NewsQuery]) -> Vec<News> {
 }
 
 fn fetch_one(q: &NewsQuery) -> Option<News> {
-    let url = if q.query.trim().is_empty() {
-        "https://news.google.com/rss?hl=ko&gl=KR&ceid=KR:ko".to_string()
+    // 외국 뉴스만: 미국판 영어 피드
+    const LOCALE: &str = "hl=en-US&gl=US&ceid=US:en";
+    let url = if q.query.trim() == "@world" {
+        // 세계 섹션 맨 위 = 구글이 고른 가장 큰 뉴스
+        format!("https://news.google.com/rss/headlines/section/topic/WORLD?{LOCALE}")
     } else {
-        format!("https://news.google.com/rss/search?q={}&hl=ko&gl=KR&ceid=KR:ko", encode(&q.query))
+        format!("https://news.google.com/rss/search?q={}&{LOCALE}", encode(&q.query))
     };
     let body = ureq::get(&url).timeout(Duration::from_secs(10)).call().ok()?.into_string().ok()?;
     let item = between(&body, "<item>", "</item>")?;

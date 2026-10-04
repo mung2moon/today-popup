@@ -18,9 +18,12 @@ pub struct Config {
 #[derive(Serialize, Deserialize, Clone)]
 pub struct NewsQuery {
     pub label: String,
-    /// 비어 있으면 한국 주요 뉴스
+    /// Google News 검색어. "@world" 는 세계 섹션 맨 위 기사
     pub query: String,
 }
+
+const DESIGN_QUERY: &str = "(furniture OR \"product design\") (site:dezeen.com OR site:designboom.com OR site:core77.com OR site:yankodesign.com) when:7d";
+const MAKING_QUERY: &str = "\"Bambu Lab\" OR \"Prusa\" OR \"3D printer\" launch when:7d";
 
 impl Default for Config {
     fn default() -> Self {
@@ -31,9 +34,9 @@ impl Default for Config {
             worklog: dev.join("WORKLOG.md"),
             projects_dir: dev.to_path_buf(),
             news: vec![
-                NewsQuery { label: "한국 주요".into(), query: "".into() },
-                NewsQuery { label: "가구·제품 디자인".into(), query: "가구 디자인 OR 제품 디자인 when:7d".into() },
-                NewsQuery { label: "3D 프린팅·메이킹".into(), query: "밤부랩 OR \"Bambu Lab\" OR 3D프린터 when:7d".into() },
+                NewsQuery { label: "World".into(), query: "@world".into() },
+                NewsQuery { label: "Design".into(), query: DESIGN_QUERY.into() },
+                NewsQuery { label: "Making".into(), query: MAKING_QUERY.into() },
             ],
         }
     }
@@ -122,12 +125,9 @@ pub fn parse_worklog(text: &str) -> (Option<String>, Vec<String>) {
         if !in_todo || t.is_empty() {
             continue;
         }
+        // 맨 앞 항목만 보여준다. 들여쓴 줄은 세부 내용이라 위젯에는 안 띄운다
         if let Some(item) = list_item(line) {
             items.push(item.to_string());
-        } else if let Some(last) = items.last_mut() {
-            // 들여쓴 이어지는 줄·하위 항목은 앞 항목에 붙인다
-            last.push(' ');
-            last.push_str(t.trim_start_matches("- "));
         }
     }
     (date, items)
@@ -222,7 +222,7 @@ mod tests {
         let text = "# 작업 로그\n\n---\n\n## 2026-09-25 (금)\n\n### fado-cage\n- 무시\n\n### 다음에 할 것\n- **A** 확인\n  이어지는 줄\n- B\n\n---\n\n## 2026-09-19 (토)\n\n### 다음에 할 것\n- 옛날 것\n";
         let (date, items) = parse_worklog(text);
         assert_eq!(date.as_deref(), Some("2026-09-25 (금)"));
-        assert_eq!(items, vec!["**A** 확인 이어지는 줄", "B"]);
+        assert_eq!(items, vec!["**A** 확인", "B"]);
     }
 
     #[test]

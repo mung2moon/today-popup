@@ -22,7 +22,7 @@
 | `src-tauri/src/desktop.rs` | 창을 바탕화면의 자식으로 붙이고 위치·크기를 정한다 |
 | `src-tauri/src/data.rs` | 설정, WORKLOG 파싱, 프로젝트 상태, 체크 저장 |
 | `mockup/` | 밝은 유리 테마 목업 (Branja 레퍼런스) |
-| `src-tauri/src/news.rs` | Google News RSS, 링크 열기 |
+| `src-tauri/src/news.rs` | Google News RSS (미국판 영어: World 섹션 맨 위, 디자인 매체, 3D 프린터 출시), 링크 열기 |
 | `install.bat` / `uninstall.bat` | 배포용 exe 빌드 + 시작프로그램 바로가기 / 제거 |
 
 ## 설정
@@ -40,12 +40,23 @@ cd src-tauri && cargo build      # 디버그
 npm run tauri build               # 배포용 exe
 ```
 
-## 자원
+## 자원과 모션
 
-배포용 exe 10 MB, 메모리 약 150 MB (WebView2 131 + 본체 16).
-GPU 가속을 켜면 GPU 프로세스만 240 MB 를 써서 `--disable-gpu` 로 껐다.
+배포용 exe 10 MB, 메모리 약 340 MB (대부분 WebView2 GPU 프로세스).
+숨김·열기 모션을 프레임 간격으로 재서 정했다 (2026-10-04, 120Hz 모니터):
+
+| 설정 | 평균 프레임 | 33 ms 넘는 프레임 | 메모리 |
+|---|---|---|---|
+| GPU 끔 + `filter: blur` 모션 | 약 40 fps | 모션마다 7~11개 | 약 150 MB |
+| GPU 끔, blur 뺌 | 50~65 fps | 0~4개 | 약 150 MB |
+| **GPU 켬, blur 뺌 (채택)** | **약 105 fps** | **0개** | 약 340 MB |
+
 `backdrop-filter` 는 투명 창 뒤 바탕화면을 흐리게 하지 못해서 뺐다.
-**검증 안 됨:** GPU 를 끈 상태에서 숨김·열기 모션이 끊기지 않는지 (정지 화면으로만 확인)
+
+## 할 일 목록 규칙
+
+위젯은 "다음에 할 것" 의 **맨 앞 줄만** 보여준다. 들여쓴 하위 줄(세부 내용)은 숨긴다.
+그래서 WORKLOG 는 `- 짧은 한 줄 ~하기` + 들여쓴 세부 내용으로 쓴다 (`/lightsout` 명령에 반영).
 
 ## spike 결과 (2026-10-04, Windows 11 26200)
 

@@ -36,20 +36,6 @@ function render(t) {
   requestAnimationFrame(fade);
   if (!t.todos.length) todos.innerHTML = '<div class="empty">WORKLOG 에 "다음에 할 것" 이 없습니다.</div>';
 
-  // 기록 날짜와 며칠 전인지. 일주일 넘게 묵었으면 빨갛게
-  const age = $('age');
-  if (t.date) {
-    const d = new Date(t.date.slice(0, 10) + 'T00:00');
-    const today = new Date(); today.setHours(0, 0, 0, 0);
-    const days = Math.round((today - d) / 864e5);
-    const ago = days === 0 ? '오늘' : days === 1 ? '어제' : `${days}일 전`;
-    age.textContent = `${d.getMonth() + 1}월 ${d.getDate()}일 기록 · ${ago}`;
-    age.classList.toggle('stale', days >= 7);
-  } else {
-    age.textContent = 'WORKLOG 없음';
-  }
-
-  $('pcount').textContent = `${t.projects.length}개`;
   $('projects').innerHTML = t.projects.slice(0, SHOW_PROJECTS)
     .map((p) => `<li>${esc(p.name)} <span class="s ${p.kind}">${esc(p.label)}</span></li>`).join('');
 
@@ -76,8 +62,7 @@ function tick() {
 function renderNews(items) {
   const box = $('news');
   box.hidden = !items.length;
-  box.innerHTML = `<div class="label">오늘의 뉴스<small>30분마다 새로</small></div>`
-    + items.map((n, i) => `<a href="#" data-i="${i}"><em>${esc(n.label)}${n.source ? ' · ' + esc(n.source) : ''}</em>${esc(n.title)}</a>`).join('');
+  box.innerHTML = items.map((n, i) => `<a href="#" data-i="${i}"><em>${esc(n.label)}${n.source ? ' · ' + esc(n.source) : ''}</em>${esc(n.title)}</a>`).join('');
   box.querySelectorAll('a').forEach((a) => a.addEventListener('click', (e) => {
     e.preventDefault();
     invoke('open_link', { link: items[a.dataset.i].link });

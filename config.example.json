@@ -1,10 +1,19 @@
 {
-  "name": "Jimin",
-  "worklog": "C:\dev\WORKLOG.md",
-  "projects_dir": "C:\dev",
-  "news": [
-    { "label": "한국 주요", "query": "" },
-    { "label": "가구·제품 디자인", "query": "가구 디자인 OR 제품 디자인 when:7d" },
-    { "label": "3D 프린팅·메이킹", "query": "밤부랩 OR \"Bambu Lab\" OR 3D프린터 when:7d" }
-  ]
+    "name":  "Jimin",
+    "worklog":  "C:\\dev\\WORKLOG.md",
+    "projects_dir":  "C:\\dev",
+    "news":  [
+                 {
+                     "label":  "World",
+                     "query":  "@world"
+                 },
+                 {
+                     "label":  "Design",
+                     "query":  "(furniture OR \"product design\") (site:dezeen.com OR site:designboom.com OR site:core77.com OR site:yankodesign.com) when:7d"
+                 },
+                 {
+                     "label":  "Making",
+                     "query":  "\"Bambu Lab\" OR \"Prusa\" OR \"3D printer\" launch when:7d"
+                 }
+             ]
 }

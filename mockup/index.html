@@ -36,10 +36,12 @@
   .wallpaper {
     position: fixed; inset: 0;
     background:
-      radial-gradient(60% 50% at 20% 30%, #e9e7e1 0%, transparent 70%),
-      radial-gradient(50% 60% at 85% 70%, #9fa6b3 0%, transparent 70%),
-      radial-gradient(40% 40% at 60% 20%, #d7d2c8 0%, transparent 70%),
-      linear-gradient(160deg, #cfcfcb, #a9adb3);
+      radial-gradient(140% 60% at 30% 118%, #5f9a2f 0 45%, transparent 45.3%),
+      radial-gradient(30% 12% at 20% 22%, rgba(255,255,255,.85), transparent 70%),
+      radial-gradient(40% 10% at 70% 15%, rgba(255,255,255,.7), transparent 70%),
+      radial-gradient(25% 8% at 55% 45%, rgba(255,255,255,.75), transparent 70%),
+      linear-gradient(#2f6fe0, #7fb0f2 70%);
+    background-size: cover; background-position: center;
   }
   .icons { position: fixed; left: 18px; top: 18px; display: grid; gap: 22px; }
   .icons div { width: 64px; text-align: center; font-size: 11px; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.5); }
@@ -55,21 +57,20 @@
     border-radius: 34px;
     background: var(--glass);
     border: 1px solid var(--glass-edge);
-    backdrop-filter: blur(28px) saturate(170%);
+    /* 실제 앱처럼 backdrop-filter 없음 (투명 창 뒤 바탕화면은 흐려지지 않는다) */
     box-shadow: 0 30px 60px -20px rgba(30, 32, 40, .35), inset 0 1px 0 rgba(255,255,255,.8);
     display: grid;
     grid-template-columns: 260px 1fr 300px;
     grid-template-rows: auto auto;
     gap: 16px;
     transform-origin: 50% 0;
-    transition: transform .55s var(--ease-out), opacity .4s var(--ease-out), filter .55s var(--ease-out);
+    transition: transform .55s var(--ease-out), opacity .4s var(--ease-out);
   }
   .hidden .panel {
     transform: translateY(calc(-100% - 40px)) scale(.94);
     opacity: 0;
-    filter: blur(12px);
     pointer-events: none;
-    transition: transform .45s var(--ease-in), opacity .45s var(--ease-in), filter .45s var(--ease-in);
+    transition: transform .45s var(--ease-in), opacity .45s var(--ease-in);
   }
 
   /* 인사 + 시각 */
@@ -126,7 +127,7 @@
   .s.idle { background: var(--well); color: var(--ink-3); }
 
   /* 뉴스 */
-  .news { grid-column: 1 / -1; display: grid; grid-template-columns: 120px repeat(3, 1fr); align-items: stretch; gap: 10px; padding: 8px; border-radius: 22px; background: rgba(255,255,255,.35); }
+  .news { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); align-items: stretch; gap: 10px; padding: 8px; border-radius: 22px; background: rgba(255,255,255,.35); }
   .news .label { display: flex; flex-direction: column; justify-content: center; padding-left: 12px; font-size: 13px; font-weight: 600; }
   .news .label small { font-weight: 400; font-size: 11px; color: var(--ink-3); margin-top: 2px; }
   .news a { display: block; padding: 12px 14px; border-radius: 16px; background: var(--card); color: inherit; text-decoration: none; font-size: 13px; line-height: 1.4; transition: transform .12s ease-out; }
@@ -162,6 +163,14 @@
   .hotzone:hover .reveal { transform: translateY(0); transition: transform .5s var(--ease-out); }
   .reveal:active { transform: scale(.95) !important; }
 
+  /* 불투명도 조절 바 (목업 전용) */
+  .tuner { position: fixed; left: 16px; bottom: 60px; width: 300px; padding: 14px 16px; border-radius: 16px; background: rgba(17,18,20,.86); color: #eee; font-size: 12.5px; display: grid; gap: 10px; z-index: 10; }
+  .tuner label { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; align-items: center; }
+  .tuner input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: #fff; }
+  .tuner output { font: 600 13px 'Cascadia Code', Consolas, monospace; color: #fff; }
+  .tuner .file { display: flex; gap: 8px; align-items: center; color: #aaa; }
+  .tuner .file input { font-size: 11px; color: #aaa; width: 100%; }
+
   /* 목업 안내 */
   .note { position: fixed; right: 16px; bottom: 60px; max-width: 280px; padding: 12px 14px; border-radius: 14px; background: rgba(17,18,20,.82); color: #e9e9ea; font-size: 12px; line-height: 1.55; }
   .note b { color: #fff; }
@@ -191,18 +200,18 @@
       </div>
 
       <div class="card todo">
-        <div class="card-head"><h2>다음에 할 것</h2><span class="chip stale">9월 25일 기록 · 9일 전</span></div>
+        <div class="card-head"><h2>다음에 할 것</h2></div>
         <ul id="todo">
-          <li><span class="box"><svg viewBox="0 0 14 14"><path d="M2.5 7.5l3 3 6-7"/></svg></span><span class="t"><b>Beeplastic 답장 확인</b> — 가격, 색 사진, 필름 한 면/양면, 한국 배송비·납기</span></li>
-          <li><span class="box"><svg viewBox="0 0 14 14"><path d="M2.5 7.5l3 3 6-7"/></svg></span><span class="t">2순위: 아코박스 3T 녹색·주황이 <b>투명 색판인지</b> Q&amp;A 로 확인</span></li>
-          <li><span class="box"><svg viewBox="0 0 14 14"><path d="M2.5 7.5l3 3 6-7"/></svg></span><span class="t">(선택) JLCCNC 금속 견적 — <code>plates_1.5mm.zip</code></span></li>
-          <li><span class="box"><svg viewBox="0 0 14 14"><path d="M2.5 7.5l3 3 6-7"/></svg></span><span class="t">판 주문 때 함께: M4 나사봉 4, Ø6 스페이서 32, 캡너트 8</span></li>
-          <li><span class="box"><svg viewBox="0 0 14 14"><path d="M2.5 7.5l3 3 6-7"/></svg></span><span class="t">재질이 정해지면 <code>sketch.T</code> 맞추고 도면·모델 재생성</span></li>
+          <li><span class="box"><svg viewBox="0 0 14 14"><path d="M2.5 7.5l3 3 6-7"/></svg></span><span class="t">Beeplastic 답장 확인하기</span></li>
+          <li><span class="box"><svg viewBox="0 0 14 14"><path d="M2.5 7.5l3 3 6-7"/></svg></span><span class="t">아코박스 투명 색판인지 확인하기</span></li>
+          <li><span class="box"><svg viewBox="0 0 14 14"><path d="M2.5 7.5l3 3 6-7"/></svg></span><span class="t">JLCCNC 금속 견적 받기 (선택)</span></li>
+          <li><span class="box"><svg viewBox="0 0 14 14"><path d="M2.5 7.5l3 3 6-7"/></svg></span><span class="t">나사봉·스페이서·캡너트 주문하기</span></li>
+          <li><span class="box"><svg viewBox="0 0 14 14"><path d="M2.5 7.5l3 3 6-7"/></svg></span><span class="t">판 두께 맞춰 도면 다시 뽑기</span></li>
         </ul>
       </div>
 
       <div class="card projects">
-        <div class="card-head"><h2>프로젝트</h2><span class="chip">15개</span></div>
+        <div class="card-head"><h2>프로젝트</h2></div>
         <ul>
           <li>fado-cage <span class="s active">판 배송 대기</span></li>
           <li>flix-drone <span class="s active">IMU 배선</span></li>
@@ -216,10 +225,9 @@
       </div>
 
       <div class="news">
-        <div class="label">오늘의 뉴스<small>한국 · 디자인 · 메이킹</small></div>
-        <a href="#"><em>한국 주요 · 예시</em>오늘의 한국 주요 뉴스 제목이 한두 줄로 들어갑니다</a>
-        <a href="#"><em>가구·제품 디자인 · 예시</em>요즘 주목받는 가구·제품 디자인 소식이 들어갑니다</a>
-        <a href="#"><em>3D 프린팅·메이킹 · 예시</em>밤부랩 신제품 같은 메이킹 소식이 들어갑니다</a>
+        <a href="#"><em>World · 예시</em>Headline of the biggest world story goes here</a>
+        <a href="#"><em>Design · 예시</em>Furniture or product design story from Dezeen or Core77</a>
+        <a href="#"><em>Making · 예시</em>Bambu Lab launches a new printer, for example</a>
       </div>
     </section>
     <button class="tuck" id="tuck"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M1 7l4-4 4 4" stroke="#fff" stroke-width="1.6" fill="none"/></svg>숨기기</button>
@@ -228,13 +236,28 @@
   <div class="hotzone"><button class="reveal" id="reveal"><span class="dot">5</span>오늘 할 일</button></div>
 </div>
 
-<div class="note"><b>목업</b> — 실제 WORKLOG·README 내용입니다. 뉴스는 자리만 잡은 예시입니다.<br>패널에 마우스를 올리면 아래에 <b>숨기기</b>가 나오고, 숨긴 뒤 화면 위쪽 가운데로 가면 <b>오늘 할 일</b> 버튼이 내려옵니다.</div>
+<div class="tuner">
+  <label>패널 배경 불투명도 <output id="alphaOut"></output><input type="range" id="alpha" min="0" max="100" step="1"></label>
+  <div class="file">바탕화면 사진 <input type="file" id="wp" accept="image/*"></div>
+</div>
+
+<div class="note"><b>목업</b> — 왼쪽 아래 바로 패널 배경 불투명도를 맞추고, <b>값(%)을 알려주세요.</b> 실제 바탕화면 사진을 고르면 그 위에서 볼 수 있습니다.</div>
 
 <script>
   const stage = document.getElementById('stage');
   document.getElementById('tuck').onclick = () => stage.classList.add('hidden');
   document.getElementById('reveal').onclick = () => stage.classList.remove('hidden');
   document.querySelectorAll('#todo li').forEach(li => li.addEventListener('pointerdown', () => li.classList.toggle('done')));
+
+  // 불투명도 조절 (목업 전용)
+  const alpha = document.getElementById('alpha'), alphaOut = document.getElementById('alphaOut');
+  const setAlpha = v => { document.documentElement.style.setProperty('--glass', `rgba(255,255,255,${v / 100})`); alphaOut.textContent = v + '%'; };
+  alpha.value = 55; setAlpha(55);
+  alpha.oninput = () => setAlpha(alpha.value);
+  document.getElementById('wp').onchange = e => {
+    const f = e.target.files[0]; if (!f) return;
+    document.querySelector('.wallpaper').style.background = `center / cover no-repeat url(${URL.createObjectURL(f)})`;
+  };
 
   const pad = n => String(n).padStart(2, '0');
   function tick() {
