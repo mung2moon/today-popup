@@ -231,7 +231,7 @@ stage.addEventListener('wheel', (e) => {
 
 // --- 처음 켤 때 인사 ----------------------------------------------------------
 
-async function intro(name) {
+async function intro(name, delay) {
   const box = $('intro');
   const g = nextGreeting();
   $('introGreet').textContent = `${g},`;
@@ -240,7 +240,11 @@ async function intro(name) {
   await place(screen.width, screen.height);     // 화면 전체를 비우고 가운데에
   await wait(30);
   box.hidden = false;
-  await frame();
+  // 창이 커지고 글꼴이 읽혀 실제로 화면에 그려진 뒤에 시작해야 올라오는 게 보인다.
+  // 잠금을 풀 때는 윈도우의 잠금 화면이 걷히는 동안 기다린다
+  await document.fonts.ready;
+  await wait(delay);
+  await frame(); await frame();
   box.classList.add('in');
   await wait(2200);
   box.classList.add('out');
@@ -282,7 +286,7 @@ refreshNews();
 refreshPicks();
 // 켤 때와 잠금을 풀 때: 화면 가운데 인사 → 위에서 패널이 내려온다
 let welcoming = false;
-async function welcome() {
+async function welcome(delay = 300) {
   if (welcoming) return;
   welcoming = true;
   expanded = false;
@@ -290,14 +294,14 @@ async function welcome() {
   stage.classList.add('hidden');
   more.hidden = true;
   refresh();                                    // 자리를 비운 사이 바뀐 WORKLOG 반영
-  await intro($('name').textContent);
+  await intro($('name').textContent, delay);
   await open();
   welcoming = false;
 }
 
-window.__TAURI__.event?.listen('unlock', welcome);
+window.__TAURI__.event?.listen('unlock', () => welcome(900));
 
 // 인터넷이 다시 연결되면 바로 새로 받는다 (켤 때 끊겨 있었어도 시간·할 일은 그대로 보인다)
 window.addEventListener('online', () => { refreshNews(); refreshWeather(); refreshPicks(); });
 
-refresh().then(welcome);
+refresh().then(() => welcome());
