@@ -15,7 +15,7 @@ pub struct Config {
     pub news: Vec<NewsQuery>,
     pub weather: crate::extra::Place,
     pub picks: Vec<crate::extra::Feed>,
-    /// 테마를 하나로 고정할 때 이름 (glass · orchard · amireole). 비우면 잠금 해제마다 순환
+    /// 테마를 하나로 고정할 때 이름 (glass · orchard · …). 비우면 잠금 해제마다 순환
     pub theme: Option<String>,
 }
 
