@@ -6,11 +6,12 @@ if (!window.__TAURI__) {
     today: {
       name: 'Jimin', date: '2026-09-25 (금)',
       todos: [
-        { id: '1', text: 'Beeplastic 답장 확인하기', done: false },
-        { id: '2', text: '아코박스 투명 색판인지 확인하기', done: false },
-        { id: '3', text: 'JLCCNC 금속 견적 받기 (선택)', done: true },
-        { id: '4', text: '나사봉·스페이서·캡너트 주문하기', done: false },
-        { id: '5', text: '판 두께 맞춰 도면 다시 뽑기', done: false },
+        { id: '1', project: 'fado-cage', text: 'Beeplastic 답장 확인하기', done: false },
+        { id: '2', project: 'fado-cage', text: '아코박스 투명 색판인지 확인하기', done: false },
+        { id: '3', project: 'fado-cage', text: 'JLCCNC 금속 견적 받기 (선택)', done: true },
+        { id: '4', project: 'desk-clock', text: 'JLCPCB 결제하기', done: false },
+        { id: '6', project: 'fado-cage', text: '나사봉·스페이서·캡너트 주문하기', done: false },
+        { id: '5', project: 'fado-cage', text: '판 두께 맞춰 도면 다시 뽑기', done: false },
       ],
       projects: [
         ['desk-clock', '진행 중', 'active'], ['fado-cage', '판 결제 완료', 'active'], ['flix-drone', '진행 중', 'active'],

@@ -93,6 +93,8 @@ button { font: inherit; cursor: default; }
   transition: background .2s, transform .12s ease-out;
 }
 .todo li:hover { background: var(--well); }
+.todo li.group { min-height: 0; padding: 12px 12px 4px; font-size: 12px; font-weight: 600; color: var(--ink-3); pointer-events: none; }
+.todo li.group:first-child { padding-top: 0; }
 .todo li:active { transform: scale(.985); }
 .box {
   width: 24px; height: 24px; border-radius: 8px; flex: none;

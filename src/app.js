@@ -41,7 +41,17 @@ function render(t) {
 
   const todos = $('todos');
   todos.innerHTML = '';
+  // 여러 프로젝트가 섞여 있으면 프로젝트 이름으로 묶는다
+  const groups = new Set(t.todos.map((x) => x.project)).size > 1;
+  let last;
   for (const item of t.todos) {
+    if (groups && item.project !== last) {
+      const g = document.createElement('li');
+      g.className = 'group';
+      g.textContent = item.project || '기타';
+      todos.append(g);
+      last = item.project;
+    }
     const li = document.createElement('li');
     li.className = item.done ? 'done' : '';
     li.innerHTML = `${CHECK}<span class="t">${md(item.text)}</span>`;

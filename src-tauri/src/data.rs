@@ -69,6 +69,8 @@ pub fn load_config(dir: &Path) -> Config {
 #[derive(Serialize)]
 pub struct Todo {
     pub id: String,
+    /// 어느 프로젝트의 할 일인지. 알 수 없으면 None
+    pub project: Option<String>,
     pub text: String,
     pub done: bool,
 }
@@ -91,54 +93,118 @@ pub struct Today {
 }
 
 pub fn today(cfg: &Config, checks: &BTreeSet<String>) -> Today {
-    let (date, items) = fs::read_to_string(&cfg.worklog).map(|t| parse_worklog(&t)).unwrap_or((None, vec![]));
-    let todos = items
+    let projects = projects(&cfg.projects_dir);
+    let names: Vec<String> = projects.iter().map(|p| p.name.clone()).collect();
+    let text = fs::read_to_string(&cfg.worklog).unwrap_or_default();
+    let entries = parse_entries(&text, &names);
+    let date = entries.first().map(|e| e.date.clone());
+    let todos = collect_todos(&entries, LOOKBACK_DAYS)
         .into_iter()
-        .map(|text| {
-            let id = todo_id(date.as_deref().unwrap_or(""), &text);
-            Todo { done: checks.contains(&id), id, text }
+        .map(|(date, project, text)| {
+            let id = todo_id(&date, &text);
+            Todo { done: checks.contains(&id), id, project, text }
         })
         .collect();
-    Today { name: cfg.name.clone(), date, todos, projects: projects(&cfg.projects_dir) }
+    Today { name: cfg.name.clone(), date, todos, projects }
 }
 
 // --- WORKLOG ---------------------------------------------------------------
 
-/// 첫 `## 날짜` 기록 안의 `### 다음에 할 것` 항목들을 꺼낸다 (최신 기록이 맨 위).
-pub fn parse_worklog(text: &str) -> (Option<String>, Vec<String>) {
-    let mut date = None;
-    let mut in_todo = false;
-    let mut items: Vec<String> = vec![];
+/// 맨 위 기록 날짜에서 이만큼 전까지의 기록만 본다. 그보다 오래된 할 일은 묵은 것으로 본다
+const LOOKBACK_DAYS: i64 = 21;
+
+pub struct Entry {
+    /// "2026-09-25 (금)"
+    pub date: String,
+    /// (프로젝트, 할 일). 프로젝트를 알 수 없으면 None
+    pub todos: Vec<(Option<String>, String)>,
+}
+
+/// WORKLOG 의 날짜별 기록을 위에서부터(최신부터) 읽는다.
+///
+/// 할 일의 프로젝트는 이렇게 정한다:
+/// 1. 항목 앞의 `[프로젝트]` 표시
+/// 2. `### 프로젝트 — 다음에 할 것` 절이면 그 프로젝트
+/// 3. 그날 기록에 프로젝트 절이 하나뿐이면 그 프로젝트
+pub fn parse_entries(text: &str, projects: &[String]) -> Vec<Entry> {
+    struct Raw {
+        date: String,
+        sections: Vec<String>,
+        todos: Vec<(Option<String>, String)>,
+    }
+    let is_project = |name: &str| projects.iter().any(|p| p == name);
+    let mut raws: Vec<Raw> = vec![];
+    // 지금 "다음에 할 것" 절 안이면 Some(그 절이 정한 프로젝트)
+    let mut in_todo: Option<Option<String>> = None;
     for line in text.lines() {
         if let Some(rest) = line.strip_prefix("## ") {
-            if date.is_some() {
-                break; // 두 번째 기록에 닿으면 끝
-            }
+            in_todo = None;
             if rest.as_bytes().get(4) == Some(&b'-') {
-                date = Some(rest.trim().to_string());
+                raws.push(Raw { date: rest.trim().to_string(), sections: vec![], todos: vec![] });
             }
             continue;
         }
-        if date.is_none() {
-            continue;
-        }
-        if line.starts_with("---") {
-            break;
-        }
+        let Some(raw) = raws.last_mut() else { continue };
         if let Some(h) = line.strip_prefix("### ") {
-            in_todo = h.trim() == "다음에 할 것";
+            let h = h.trim();
+            let head = h.split([' ', '—']).next().unwrap_or("");
+            if is_project(head) && !raw.sections.iter().any(|s| s == head) {
+                raw.sections.push(head.to_string());
+            }
+            in_todo = h.ends_with("다음에 할 것").then(|| is_project(head).then(|| head.to_string()));
             continue;
         }
-        let t = line.trim();
-        if !in_todo || t.is_empty() {
-            continue;
-        }
-        // 맨 앞 항목만 보여준다. 들여쓴 줄은 세부 내용이라 위젯에는 안 띄운다
+        let Some(section_project) = &in_todo else { continue };
+        // 맨 앞 항목만. 들여쓴 줄은 세부 내용이라 위젯에는 안 띄운다
         if let Some(item) = list_item(line) {
-            items.push(item.to_string());
+            let (tagged, text) = match item.strip_prefix('[').and_then(|r| r.split_once(']')) {
+                Some((p, rest)) if is_project(p) => (Some(p.to_string()), rest.trim()),
+                _ => (None, item),
+            };
+            raw.todos.push((tagged.or_else(|| section_project.clone()), text.to_string()));
         }
     }
-    (date, items)
+    raws.into_iter()
+        .map(|r| {
+            let only = (r.sections.len() == 1).then(|| r.sections[0].clone());
+            let todos = r.todos.into_iter().map(|(p, t)| (p.or_else(|| only.clone()), t)).collect();
+            Entry { date: r.date, todos }
+        })
+        .collect()
+}
+
+/// 프로젝트마다 가장 최근 기록의 할 일만 모은다. 프로젝트를 모르는 할 일은 맨 위 기록 것만.
+/// 반환: (기록 날짜, 프로젝트, 할 일)
+pub fn collect_todos(entries: &[Entry], lookback: i64) -> Vec<(String, Option<String>, String)> {
+    let Some(newest) = entries.first().and_then(|e| day_number(&e.date)) else { return vec![] };
+    let mut seen: Vec<Option<String>> = vec![];
+    let mut out = vec![];
+    for (i, e) in entries.iter().enumerate() {
+        if day_number(&e.date).map_or(true, |d| newest - d > lookback) {
+            break;
+        }
+        let mut here: Vec<Option<String>> = vec![];
+        for (p, t) in &e.todos {
+            if seen.contains(p) || (p.is_none() && i > 0) {
+                continue;
+            }
+            if !here.contains(p) {
+                here.push(p.clone());
+            }
+            out.push((e.date.clone(), p.clone(), t.clone()));
+        }
+        seen.extend(here);
+    }
+    out
+}
+
+/// "2026-09-25 …" → 날짜끼리 빼서 일 수를 구할 수 있는 수 (그레고리력)
+fn day_number(date: &str) -> Option<i64> {
+    let y: i64 = date.get(0..4)?.parse().ok()?;
+    let m: i64 = date.get(5..7)?.parse().ok()?;
+    let d: i64 = date.get(8..10)?.parse().ok()?;
+    let (y, m) = if m <= 2 { (y - 1, m + 9) } else { (y, m - 3) };
+    Some(365 * y + y / 4 - y / 100 + y / 400 + (153 * m + 2) / 5 + d)
 }
 
 /// 맨 앞에서 시작하는 `- ` 또는 `1. ` 항목이면 그 내용
@@ -225,12 +291,34 @@ pub fn save_checks(path: &Path, checks: &BTreeSet<String>) {
 mod tests {
     use super::*;
 
+    fn todos(text: &str, projects: &[&str]) -> Vec<(Option<String>, String)> {
+        let projects: Vec<String> = projects.iter().map(|s| s.to_string()).collect();
+        collect_todos(&parse_entries(text, &projects), 21).into_iter().map(|(_, p, t)| (p, t)).collect()
+    }
+    fn p(s: &str) -> Option<String> {
+        Some(s.to_string())
+    }
+
     #[test]
-    fn reads_only_the_latest_entry() {
-        let text = "# 작업 로그\n\n---\n\n## 2026-09-25 (금)\n\n### fado-cage\n- 무시\n\n### 다음에 할 것\n- **A** 확인\n  이어지는 줄\n- B\n\n---\n\n## 2026-09-19 (토)\n\n### 다음에 할 것\n- 옛날 것\n";
-        let (date, items) = parse_worklog(text);
-        assert_eq!(date.as_deref(), Some("2026-09-25 (금)"));
-        assert_eq!(items, vec!["**A** 확인", "B"]);
+    fn latest_todos_per_project() {
+        let text = "# 작업 로그\n\n---\n\n\
+## 2026-09-25 (금)\n\n### fado-cage\n- 무시\n\n### 다음에 할 것\n- A 하기\n  - 세부 내용\n- B 하기\n\n---\n\n\
+## 2026-09-19 (토)\n\n### desk-clock\n- x\n\n### 다음에 할 것\n- C 하기\n\n---\n\n\
+## 2026-09-18 (금)\n\n### desk-clock\n### fado-cage\n\n### 다음에 할 것\n- [fado-cage] 옛날 것\n- [desk-clock] 더 옛날 것\n- 모르는 것\n\n---\n\n\
+## 2026-08-01 (토)\n\n### sand-toy\n\n### 다음에 할 것\n- 너무 옛날 것\n";
+        assert_eq!(
+            todos(text, &["fado-cage", "desk-clock", "sand-toy"]),
+            vec![(p("fado-cage"), "A 하기".into()), (p("fado-cage"), "B 하기".into()), (p("desk-clock"), "C 하기".into())]
+        );
+    }
+
+    #[test]
+    fn tagged_items_and_project_sections() {
+        let text = "## 2026-10-04 (일)\n\n### a\n### b\n\n### 다음에 할 것\n- [a] 하나\n- [b] 둘\n- 셋\n\n### b — 다음에 할 것\n- 넷\n";
+        assert_eq!(
+            todos(text, &["a", "b"]),
+            vec![(p("a"), "하나".into()), (p("b"), "둘".into()), (None, "셋".into()), (p("b"), "넷".into())]
+        );
     }
 
     #[test]
@@ -239,5 +327,18 @@ mod tests {
         assert_eq!(status_of("상태: 판 결제 완료(Beeplastic, 10/17)").as_deref(), Some("판 결제 완료"));
         assert_eq!(kind_of("사용 안 함"), "idle");
         assert_eq!(kind_of("판 결제 완료"), "active");
+    }
+}
+
+#[cfg(test)]
+mod real {
+    // 실제 WORKLOG 로 확인: cargo test real -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn print_real_todos() {
+        let cfg = super::Config::default();
+        for t in super::today(&cfg, &Default::default()).todos {
+            println!("[{}] {}", t.project.unwrap_or_default(), t.text);
+        }
     }
 }
