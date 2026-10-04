@@ -109,17 +109,17 @@ const ICON = {
   fog: '<path d="M4 9h16M6 13h12M4 17h16"/>',
 };
 
-// WMO 날씨 코드 → 아이콘·말
+// WMO 날씨 코드 → 아이콘·말 (영어)
 function sky(code, isDay) {
-  if (code === 0) return [isDay ? 'sun' : 'moon', '맑음'];
-  if (code <= 2) return [isDay ? 'partly' : 'cloud', '구름 조금'];
-  if (code === 3) return ['cloud', '흐림'];
-  if (code === 45 || code === 48) return ['fog', '안개'];
-  if (code >= 51 && code <= 57) return ['rain', '이슬비'];
-  if ((code >= 61 && code <= 67) || (code >= 80 && code <= 82)) return ['rain', '비'];
-  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return ['snow', '눈'];
-  if (code >= 95) return ['storm', '뇌우'];
-  return ['cloud', '흐림'];
+  if (code === 0) return [isDay ? 'sun' : 'moon', 'Clear'];
+  if (code <= 2) return [isDay ? 'partly' : 'cloud', 'Partly cloudy'];
+  if (code === 3) return ['cloud', 'Cloudy'];
+  if (code === 45 || code === 48) return ['fog', 'Fog'];
+  if (code >= 51 && code <= 57) return ['rain', 'Drizzle'];
+  if ((code >= 61 && code <= 67) || (code >= 80 && code <= 82)) return ['rain', 'Rain'];
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return ['snow', 'Snow'];
+  if (code >= 95) return ['storm', 'Thunderstorm'];
+  return ['cloud', 'Cloudy'];
 }
 
 function renderWeather(w) {
