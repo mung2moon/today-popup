@@ -177,3 +177,7 @@
 
 /* 맨 위로: 흰 동그라미 */
 [data-theme="spectrum"] .totop { background: #fff; color: #111; }
+
+/* 위로 당겨 접기 글자 */
+[data-theme="spectrum"] .pull-hint { color: var(--s-sub); }
+[data-theme="spectrum"] .armed .pull-hint { background: #fff; color: #111; }

@@ -134,3 +134,7 @@
 
 /* 맨 위로: 각진 라임 칸 */
 [data-theme="orchard"] .totop { border-radius: 0; background: var(--o-lime); color: var(--o-ink); box-shadow: 0 10px 24px -8px rgba(0,0,0,.4); }
+
+/* 위로 당겨 접기 글자 */
+[data-theme="orchard"] .pull-hint { border-radius: 0; font-family: var(--mono); font-weight: 500; letter-spacing: .1em; color: rgba(17,18,20,.6); }
+[data-theme="orchard"] .armed .pull-hint { background: var(--o-ink); color: var(--o-lime); }

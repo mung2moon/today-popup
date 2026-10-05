@@ -375,6 +375,7 @@ function pullBy(dy) {
   pull = Math.max(0, pull + dy);
   more.classList.add('pulling');
   more.style.setProperty('--pull', `${rubber(pull)}px`);
+  more.style.setProperty('--pullp', Math.min(1, pull / PULL_ARM));   // '접기' 글자 진하기
   stage.classList.toggle('armed', pull >= PULL_ARM);
   clearTimeout(pullTimer);
   pullTimer = setTimeout(releasePull, 180);      // 휠이 멈추면 '놓은' 것으로 본다
@@ -386,6 +387,7 @@ function releasePull() {
   stage.classList.remove('armed');
   more.classList.remove('pulling');
   more.style.setProperty('--pull', '0px');       // 제자리로 (스프링 곡선은 CSS 전환)
+  more.style.setProperty('--pullp', 0);
   if (go) collapse();
 }
 

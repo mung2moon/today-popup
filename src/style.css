@@ -162,7 +162,7 @@ button { font: inherit; cursor: default; }
   padding: 3px 9px; border-radius: 99px; background: var(--ink); color: #fff; font-size: 11px; font-weight: 500; white-space: nowrap;
   opacity: 0; transition: opacity .15s; pointer-events: none;
 }
-.grabber:hover::after, .armed .grabber::after { opacity: 1; }
+.grabber:hover::after { opacity: 1; }
 /* 위로 당겨 접기: 기준을 넘으면 손잡이가 진해져 "놓으면 접힌다" 를 알린다 */
 .armed .grabber::before { background: var(--ink); left: 10px; right: 10px; }
 .hidden .grabber { opacity: 0; pointer-events: none; }
@@ -177,6 +177,16 @@ button { font: inherit; cursor: default; }
   will-change: transform, opacity;
 }
 /* 위로 당겨 접기: 판은 그대로, 안쪽 내용만 끌려 내려온다 (놓으면 스프링으로 돌아감) */
+.more { position: relative; }
+/* 내용이 내려오며 생긴 빈 공간 가운데에 '접기'. 당길수록 진해지고, 기준을 넘으면 알약으로 채워진다 */
+.pull-hint {
+  position: absolute; left: 50%; top: calc(var(--pull, 0px) / 2 + 8px); translate: -50% -50%; z-index: 1;
+  padding: 4px 12px; border-radius: 99px; font-size: 12px; font-weight: 600; color: var(--ink-2); white-space: nowrap;
+  opacity: var(--pullp, 0); pointer-events: none;
+  transition: opacity .3s var(--ease-out), top .45s var(--ease-out), background .15s, color .15s;
+}
+.more.pulling .pull-hint { transition: background .15s, color .15s; }
+.armed .pull-hint { background: var(--ink); color: #fff; }
 .more > .news, .more > .pins { transform: translateY(var(--pull, 0px)); transition: transform .45s var(--ease-out); }
 .more.pulling > .news, .more.pulling > .pins { transition: none; }
 .expanded .more { transform: none; opacity: 1; pointer-events: auto; transition: transform .55s var(--ease-out), opacity .4s var(--ease-out); }

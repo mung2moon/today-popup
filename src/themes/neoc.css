@@ -186,3 +186,7 @@
 
 /* 맨 위로: 노란 동그라미 + 굵은 테두리 */
 [data-theme="neoc"] .totop { background: var(--n-yellow); color: var(--n-ink); border: var(--n-line); box-shadow: 4px 4px 0 var(--n-ink); }
+
+/* 위로 당겨 접기 글자 */
+[data-theme="neoc"] .pull-hint { font-family: var(--wide); font-stretch: 125%; font-weight: 900; text-transform: uppercase; color: var(--n-ink); }
+[data-theme="neoc"] .armed .pull-hint { background: var(--n-yellow); color: var(--n-ink); border: 2.5px solid var(--n-ink); box-shadow: 3px 3px 0 var(--n-ink); }
