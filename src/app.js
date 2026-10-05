@@ -36,8 +36,13 @@ function nextGreeting() {
 const CHECK = '<span class="box"><svg viewBox="0 0 14 14"><path d="M2.5 7.5l3 3 6-7"/></svg></span>';
 
 let pinnedTheme = null;
+let lastToday = '';
 
 function render(t) {
+  // 1분마다 다시 받지만, 바뀐 게 없으면 목록을 새로 만들지 않는다 (스크롤 위치·체크 모션 유지)
+  const key = JSON.stringify(t);
+  if (key === lastToday) return;
+  lastToday = key;
   $('name').textContent = t.name;
   pinnedTheme = t.theme || null;
 
@@ -61,6 +66,7 @@ function render(t) {
       item.done = !item.done;
       li.classList.toggle('done', item.done);
       invoke('set_check', { id: item.id, done: item.done, date: item.date, project: item.project, text: item.text });
+      lastToday = '';
       summary(t);
     });
     todos.append(li);
@@ -99,8 +105,12 @@ function summary(t) {
     : left ? `오늘 할 일<br>${left}가지가 남았어요.` : '다 끝냈어요.<br>잘하셨어요.';
 }
 
+let lastMinute = '';
 function tick() {
   const d = new Date();
+  const minute = `${d.getHours()}:${d.getMinutes()}`;
+  if (minute === lastMinute) return;
+  lastMinute = minute;
   $('clock').innerHTML = `<span class="h">${pad(d.getHours())}</span><span class="c">:</span><span class="m">${pad(d.getMinutes())}</span>`;
   $('date').textContent = d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'long' });
   $('greet').textContent = { morning: 'Good Morning', afternoon: 'Good Afternoon', evening: 'Good Evening', night: 'Good Evening' }[partOfDay(d.getHours())];
@@ -146,18 +156,14 @@ function renderWeather(w) {
 
 // --- 그리기: 확장 영역 ---------------------------------------------------------
 
-function linkTiles(box, items) {
-  box.querySelectorAll('a').forEach((a) => a.addEventListener('click', (e) => {
-    e.preventDefault();
-    invoke('open_link', { link: items[a.dataset.i].link });
-  }));
-}
-
 function renderNews(items) {
   const box = $('news');
   box.innerHTML = items.map((n, i) => `<a href="#" class="tile" data-i="${i}">`
     + `<em>${esc(n.label)}${n.source ? ' · ' + esc(n.source) : ''}</em><span>${esc(n.title)}</span></a>`).join('');
-  linkTiles(box, items);
+  box.querySelectorAll('a').forEach((a) => a.addEventListener('click', (e) => {
+    e.preventDefault();
+    invoke('open_link', { link: items[a.dataset.i].link });
+  }));
   fitWindow();
 }
 
@@ -244,10 +250,6 @@ async function loadPins() {
 more.addEventListener('scroll', () => {
   if (more.scrollTop + more.clientHeight > more.scrollHeight - 900) loadPins();
 }, { passive: true });
-
-function applyTheme(name) {
-  document.documentElement.dataset.theme = name;
-}
 
 // --- 창 크기 ----------------------------------------------------------------
 
@@ -401,7 +403,7 @@ async function welcome(delay = 300) {
   stage.classList.remove('expanded');
   stage.classList.add('hidden');
   more.hidden = true;
-  applyTheme(nextTheme());                       // 패널이 숨어 있을 때 바꾼다
+  document.documentElement.dataset.theme = nextTheme();   // 패널이 숨어 있을 때 바꾼다
   refresh();                                    // 자리를 비운 사이 바뀐 WORKLOG 반영
   await intro($('name').textContent, delay);
   await open();

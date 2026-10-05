@@ -14,6 +14,7 @@ pub struct Config {
     pub projects_dir: PathBuf,
     pub news: Vec<NewsQuery>,
     pub weather: crate::extra::Place,
+    /// 핀 보드에 쓰는 디자인 피드 (이름은 예전 설정 파일과 맞추려고 그대로 둔다)
     pub picks: Vec<crate::extra::Feed>,
     /// 테마를 하나로 고정할 때 이름 (glass · orchard · …). 비우면 잠금 해제마다 순환
     pub theme: Option<String>,
@@ -92,8 +93,6 @@ pub struct Project {
 pub struct Today {
     pub name: String,
     pub theme: Option<String>,
-    /// WORKLOG 맨 위 기록의 날짜 줄, 예: "2026-09-25 (금)"
-    pub date: Option<String>,
     pub todos: Vec<Todo>,
     pub projects: Vec<Project>,
 }
@@ -103,7 +102,6 @@ pub fn today(cfg: &Config, checks: &Checks) -> Today {
     let names: Vec<String> = projects.iter().map(|p| p.name.clone()).collect();
     let text = fs::read_to_string(&cfg.worklog).unwrap_or_default();
     let entries = parse_entries(&text, &names);
-    let date = entries.first().map(|e| e.date.clone());
     let todos = collect_todos(&entries, LOOKBACK_DAYS)
         .into_iter()
         .map(|(date, project, text)| {
@@ -111,7 +109,7 @@ pub fn today(cfg: &Config, checks: &Checks) -> Today {
             Todo { done: checks.contains_key(&id), id, date, project, text }
         })
         .collect();
-    Today { name: cfg.name.clone(), theme: cfg.theme.clone(), date, todos, projects }
+    Today { name: cfg.name.clone(), theme: cfg.theme.clone(), todos, projects }
 }
 
 // --- WORKLOG ---------------------------------------------------------------

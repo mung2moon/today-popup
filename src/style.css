@@ -159,6 +159,7 @@ button { font: inherit; cursor: default; }
 
 /* --- 확장 영역: 가구·제품 + 뉴스 ----------------------------------------- */
 .more {
+  max-height: var(--more-max, 480px); overflow-y: auto; scrollbar-width: none;   /* 화면 높이 안에서 스크롤 */
   display: grid; gap: 16px;
   transform-origin: 50% 0;
   transform: translateY(-24px) scale(.98); opacity: 0; pointer-events: none;
@@ -169,7 +170,6 @@ button { font: inherit; cursor: default; }
 .more[hidden], .hidden .more { display: none; }
 
 /* --- 핀 보드 (가구·제품): 이미지 중심 벽돌 쌓기, 스크롤하면 계속 나온다 ----------------- */
-.more { max-height: var(--more-max, 480px); overflow-y: auto; scrollbar-width: none; }
 .pins { display: flex; gap: 16px; align-items: flex-start; }
 .pins .col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
 .pin {
@@ -201,7 +201,6 @@ button { font: inherit; cursor: default; }
 .pin em { display: block; font-style: normal; font-size: 11px; color: var(--ink-3); margin-bottom: 2px; }
 .pin b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 13px; font-weight: 600; line-height: 1.35; }
 @keyframes pin-in { from { opacity: 0; transform: translateY(14px); } }
-.pins-tail { height: 1px; }
 
 .news { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
 .news:empty { display: none; }

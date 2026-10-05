@@ -21,7 +21,6 @@
 | `src/` | 화면 (HTML/CSS/JS) |
 | `src-tauri/src/desktop.rs` | 창을 바탕화면의 자식으로 붙이고 위치·크기를 정한다 |
 | `src-tauri/src/data.rs` | 설정, WORKLOG 파싱, 프로젝트 상태, 체크 저장 |
-| `mockup/` | 밝은 유리 테마 목업 (Branja 레퍼런스) |
 | `src-tauri/src/extra.rs` | 날씨 (Open-Meteo, 키 없음), 가구·제품 핀 보드 (Dezeen·Yanko Design·designboom RSS 의 이미지·제목, 쪽 단위) |
 | `src/themes/*.css` | 테마별 색·글꼴·레이아웃 (기본 `style.css` 가 밝은 유리) |
 | `src/dev-mock.js` | 일반 브라우저로 열면 예시 데이터로 화면을 띄운다 (`.claude/launch.json` 의 `today-popup`) |

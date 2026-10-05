@@ -20,7 +20,6 @@
 }
 
 /* 고정폭 대문자 라벨 */
-[data-theme="orchard"] .label,
 [data-theme="orchard"] .card h2::after,
 [data-theme="orchard"] .date,
 [data-theme="orchard"] .count small,

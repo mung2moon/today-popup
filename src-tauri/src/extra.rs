@@ -2,7 +2,8 @@
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 
-fn get(url: &str) -> Option<String> {
+/// 10초 안에 받은 본문. 실패하면 None (뉴스도 같이 쓴다)
+pub(crate) fn get(url: &str) -> Option<String> {
     ureq::get(url).timeout(Duration::from_secs(10)).call().ok()?.into_string().ok()
 }
 
@@ -17,7 +18,6 @@ pub struct Place {
 
 #[derive(Serialize)]
 pub struct Weather {
-    pub place: String,
     pub temp: f64,
     pub high: f64,
     pub low: f64,
@@ -35,7 +35,6 @@ pub fn weather(p: &Place) -> Option<Weather> {
     let c = &v["current"];
     let d = &v["daily"];
     Some(Weather {
-        place: p.name.clone(),
         temp: c["temperature_2m"].as_f64()?,
         code: c["weather_code"].as_i64()?,
         is_day: c["is_day"].as_i64() == Some(1),
@@ -44,7 +43,7 @@ pub fn weather(p: &Place) -> Option<Weather> {
     })
 }
 
-// --- 가구·제품 픽 ------------------------------------------------------------
+// --- 가구·제품 핀 보드 --------------------------------------------------------
 
 #[derive(Serialize, Deserialize, Clone)]
 pub struct Feed {
@@ -56,7 +55,6 @@ pub struct Feed {
 pub struct Pick {
     pub source: String,
     pub title: String,
-    pub summary: String,
     pub image: String,
     pub link: String,
 }
@@ -94,8 +92,7 @@ fn items_of(body: &str, source: &str) -> Vec<Pick> {
             let image = image_of(item)?.replace("http://", "https://");
             let title = clean(tag(item, "title")?);
             let link = clean(tag(item, "link")?);
-            let summary = shorten(&strip_html(&clean(tag(item, "description").unwrap_or(""))), 110);
-            Some(Pick { source: source.to_string(), title, summary, image, link })
+            Some(Pick { source: source.to_string(), title, image, link })
         })
         .collect()
 }
@@ -133,27 +130,6 @@ fn clean(s: &str) -> String {
         .replace("&#039;", "'").replace("&#8230;", "…").replace("&#8211;", "–").replace("&#8212;", "—").replace("&#038;", "&").replace("&nbsp;", " ")
         .replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'").replace("&amp;", "&")
         .trim().to_string()
-}
-
-fn strip_html(s: &str) -> String {
-    let mut out = String::new();
-    let mut in_tag = false;
-    for c in s.chars() {
-        match c {
-            '<' => in_tag = true,
-            '>' => { in_tag = false; out.push(' ') }
-            _ if !in_tag => out.push(c),
-            _ => {}
-        }
-    }
-    out.split_whitespace().collect::<Vec<_>>().join(" ")
-}
-
-fn shorten(s: &str, n: usize) -> String {
-    if s.chars().count() <= n { return s.to_string() }
-    let cut: String = s.chars().take(n).collect();
-    // 단어 중간에서 자르지 않는다
-    format!("{}…", cut.rsplit_once(' ').map(|(a, _)| a).unwrap_or(&cut))
 }
 
 #[cfg(test)]
