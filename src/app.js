@@ -174,9 +174,16 @@ const PIN_MAX = 2000;                           // 화면 밖 사진은 내려�
 let pinCols = [];
 let pinPage = 0;
 let pinBusy = false;
+let pinGen = 0;                                  // 비울 때마다 1 씩: 비우기 전에 시작한 받기 결과는 버린다
 const pinSeen = new Set();
 
+// 앱 안에서는 큰 사진을 줄여 주는 주소(thumb.localhost)로 받는다. 일반 브라우저 미리보기에선 원래 주소
+const thumb = (url) => (window.__MOCK__ ? url : `http://thumb.localhost/?u=${encodeURIComponent(url)}`);
+
 function setupPins() {
+  pinGen++;
+  pinWatch.disconnect();
+  pinBusy = false;
   const box = $('pins');
   box.innerHTML = '';
   pinCols = Array.from({ length: PIN_COLS }, () => {
@@ -199,7 +206,7 @@ const pinWatch = new IntersectionObserver((entries) => {
       const back = new Image();
       back.decoding = 'async';
       back.referrerPolicy = 'no-referrer';
-      back.src = a.dataset.src;
+      back.src = thumb(a.dataset.src);
       ph.append(back);
     } else if (!isIntersecting && img) {
       img.remove();
@@ -247,24 +254,26 @@ function fillPin(a, p) {
       a.addEventListener('click', (e) => { e.preventDefault(); invoke('open_link', { link: p.link }); });
       res();
     };
-    img.src = p.image;
+    img.src = thumb(p.image);
   });
 }
 
 async function loadPins() {
   if (pinBusy || pinSeen.size >= PIN_MAX) return;
   pinBusy = true;
+  const gen = pinGen;
   const pending = Array.from({ length: 8 }, skeleton);   // 목록을 받는 동안에도 자리를 먼저 보여준다
   fitWindow();
   let items = [];
   try { items = await invoke('pins', { page: pinPage + 1 }); } catch {}
+  if (gen !== pinGen) return;                    // 받는 사이 접혀서 보드를 비웠다
   if (items.length) pinPage++;
   items = items.filter((p) => !pinSeen.has(p.link) && pinSeen.add(p.link));
   const cards = items.map((_, k) => pending[k] || skeleton());
   pending.slice(items.length).forEach((a) => a.remove());    // 못 받았으면 남은 자리를 치운다
   fitWindow();
   await Promise.all(items.map((p, k) => fillPin(cards[k], p)));
-  pinBusy = false;
+  if (gen === pinGen) pinBusy = false;
 }
 
 const totop = $('totop');
@@ -309,6 +318,9 @@ async function hide() {
   await wait(450);                              // 들어가는 모션이 끝난 뒤 창을 줄인다
   if (stage.classList.contains('hidden')) {
     more.hidden = true;
+    more.scrollTop = 0;
+    totop.classList.remove('show');
+    setupPins();
     await place(...HIDDEN);
   }
 }
@@ -333,6 +345,7 @@ async function collapse() {
     more.scrollTop = 0;
     totop.classList.remove('show');
     more.hidden = true;
+    setupPins();                                 // 접으면 핀 보드를 비워 메모리를 돌려준다. 다시 펼치면 첫 쪽부터
     await place(OPEN_W, openHeight());
   }
   busy = false;

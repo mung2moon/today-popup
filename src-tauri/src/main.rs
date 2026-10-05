@@ -4,6 +4,7 @@ mod data;
 mod desktop;
 mod extra;
 mod news;
+mod thumb;
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -83,7 +84,22 @@ fn main() {
     }
 
     tauri::Builder::default()
+        // 핀 사진: http://thumb.localhost/?u=<주소> 로 부르면 줄인 사진을 돌려준다
+        .register_asynchronous_uri_scheme_protocol("thumb", |ctx, request, responder| {
+            let cache = ctx.app_handle().path().app_cache_dir().unwrap_or_default().join("thumbs");
+            let url = request.uri().query().and_then(thumb::url_of);
+            std::thread::spawn(move || {
+                let res = match url.and_then(|u| thumb::serve(&cache, &u)) {
+                    Some((body, mime)) => tauri::http::Response::builder().header("Content-Type", mime).body(body),
+                    None => tauri::http::Response::builder().status(404).body(vec![]),
+                };
+                responder.respond(res.unwrap());
+            });
+        })
         .setup(|app| {
+            if let Ok(cache) = app.path().app_cache_dir() {
+                std::thread::spawn(move || thumb::prune(&cache.join("thumbs")));
+            }
             let dir = app.path().app_config_dir()?;
             let cfg = data::load_config(&dir);
             let checks_path = dir.join("checks.json");

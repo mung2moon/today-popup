@@ -226,13 +226,17 @@ fn list_item(line: &str) -> Option<&str> {
 
 /// 기록 날짜 + 항목 내용으로 만든 id. 새 기록이 생기면 체크가 자연히 초기화된다.
 fn todo_id(date: &str, text: &str) -> String {
-    // FNV-1a: 빌드가 바뀌어도 값이 같아야 하므로 표준 해셔를 쓰지 않는다
+    format!("{:016x}", fnv(&format!("{date} {text}")))
+}
+
+/// FNV-1a: 빌드가 바뀌어도 값이 같아야 하므로 표준 해셔를 쓰지 않는다 (체크 id·사진 캐시 이름)
+pub fn fnv(s: &str) -> u64 {
     let mut h: u64 = 0xcbf29ce484222325;
-    for b in date.bytes().chain([0]).chain(text.bytes()) {
+    for b in s.bytes() {
         h ^= b as u64;
         h = h.wrapping_mul(0x100000001b3);
     }
-    format!("{h:016x}")
+    h
 }
 
 // --- 프로젝트 상태 ----------------------------------------------------------
