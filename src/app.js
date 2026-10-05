@@ -367,7 +367,8 @@ const PULL_SETTLE = 400;                         // ms: 맨 위에 닿고 이만
 const PULL_ARM = 220;                            // px: 이만큼 당기면 '놓으면 접힘'
 let pull = 0;
 let pullTimer;
-const rubber = (x, d = 260, c = 0.55) => (x * d * c) / (d + c * x);   // 멀리 당길수록 덜 따라온다
+// 멀리 당길수록 덜 따라온다. d 는 끌려 내려오는 최대 거리(px): 기준(220)에서 약 45px, 아무리 당겨도 80px 안
+const rubber = (x, d = 80, c = 0.55) => (x * d * c) / (d + c * x);
 
 function pullBy(dy) {
   pull = Math.max(0, pull + dy);
