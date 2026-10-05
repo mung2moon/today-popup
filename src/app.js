@@ -72,6 +72,13 @@ function render(t) {
   projects.innerHTML = t.projects.map((p) => `<li>${esc(p.name)} <span class="s ${p.kind}">${esc(p.label)}</span></li>`).join('');
   scrollFade(projects);
 
+  // 상태별 개수 막대 (테마에 따라 보여준다)
+  const KINDS = [['wait', '배송 대기'], ['active', '진행 중'], ['plan', '계획 중'], ['done', '완료됨']];
+  const n = Object.fromEntries(KINDS.map(([k]) => [k, t.projects.filter((p) => p.kind === k).length]));
+  const max = Math.max(1, ...Object.values(n));
+  $('stats').innerHTML = KINDS.map(([k, label]) =>
+    `<div class="bar ${k}" style="--h:${n[k] / max}"><b>${n[k]}</b><i></i><span>${label}</span></div>`).join('');
+
   summary(t);
 }
 
@@ -86,6 +93,7 @@ function summary(t) {
   const left = t.todos.filter((x) => !x.done).length;
   $('left').textContent = left;
   $('countNum').textContent = left;
+  $('doneNum').textContent = t.todos.length - left;
   $('progressFill').style.width = t.todos.length ? `${(1 - left / t.todos.length) * 100}%` : '0%';
   $('headline').innerHTML = !t.todos.length ? '오늘은<br>정해진 일이 없어요.'
     : left ? `오늘 할 일<br>${left}가지가 남았어요.` : '다 끝냈어요.<br>잘하셨어요.';
@@ -237,7 +245,7 @@ stage.addEventListener('wheel', (e) => {
 // --- 테마 -------------------------------------------------------------------
 
 // 잠금을 풀 때마다 다음 테마로. 주소에 ?theme=이름 을 붙이면 그 테마로 고정 (미리보기용)
-const THEMES = ['glass', 'orchard', 'neoc'];
+const THEMES = ['glass', 'orchard', 'neoc', 'spectrum'];
 function nextTheme() {
   const fixed = new URLSearchParams(location.search).get('theme') || pinnedTheme;
   if (fixed) return fixed;
