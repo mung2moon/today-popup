@@ -411,7 +411,7 @@ stage.addEventListener('wheel', (e) => {
 // --- 테마 -------------------------------------------------------------------
 
 // 잠금을 풀 때마다 다음 테마로. 주소에 ?theme=이름 을 붙이면 그 테마로 고정 (미리보기용)
-const THEMES = ['glass', 'orchard', 'neoc', 'spectrum'];
+const THEMES = ['glass', 'orchard', 'neoc', 'spectrum', 'aurora'];
 function nextTheme() {
   const fixed = new URLSearchParams(location.search).get('theme') || pinnedTheme;
   if (fixed) return fixed;
