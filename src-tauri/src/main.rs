@@ -6,6 +6,22 @@ mod extra;
 mod news;
 mod thumb;
 
+/// 언제 왜 꺼졌는지 남긴다: %LOCALAPPDATA%/dev.mung2moon.today-popup/today-popup.log
+/// (2026-10-06 밤사이 위젯이 크래시 기록 없이 사라져 원인을 알 수 없었다)
+mod log {
+    use std::io::Write;
+
+    pub fn line(msg: &str) {
+        let Ok(base) = std::env::var("LOCALAPPDATA") else { return };
+        let dir = std::path::Path::new(&base).join("dev.mung2moon.today-popup");
+        let _ = std::fs::create_dir_all(&dir);
+        let t = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };
+        if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(dir.join("today-popup.log")) {
+            let _ = writeln!(f, "{:04}-{:02}-{:02} {:02}:{:02}:{:02} {msg}", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond);
+        }
+    }
+}
+
 use std::path::PathBuf;
 use std::sync::Mutex;
 
@@ -137,6 +153,9 @@ fn main() {
         return;
     }
 
+    log::line("시작");
+    std::panic::set_hook(Box::new(|info| log::line(&format!("패닉: {info}"))));
+
     tauri::Builder::default()
         // 핀 사진: http://thumb.localhost/?u=<주소> 로 부르면 줄인 사진을 돌려준다
         .register_asynchronous_uri_scheme_protocol("thumb", |ctx, request, responder| {
@@ -172,6 +191,12 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![today, set_check, place, news, weather, pins, open_link, start_wall])
-        .run(tauri::generate_context!())
-        .expect("tauri 실행 실패");
+        .build(tauri::generate_context!())
+        .expect("tauri 실행 실패")
+        .run(|_, event| match event {
+            tauri::RunEvent::WindowEvent { label, event: tauri::WindowEvent::Destroyed, .. } => log::line(&format!("창 파괴: {label}")),
+            tauri::RunEvent::ExitRequested { code, .. } => log::line(&format!("종료 요청 (code {code:?})")),
+            tauri::RunEvent::Exit => log::line("종료"),
+            _ => {}
+        });
 }
