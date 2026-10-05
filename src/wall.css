@@ -25,23 +25,23 @@ body { font-family: 'Outfit', sans-serif; -webkit-font-smoothing: antialiased; u
   transition: translate 1.2s var(--ease-out);
 }
 .scene:not(.neoc) .d1 { --k: 8; } .scene:not(.neoc) .d2 { --k: 14; } .scene:not(.neoc) .d3 { --k: 22; }
-/* 계속 도는 움직임(.loop)은 transform 만, 계단으로. 배터리일 때 멈춘다.
-   띠·고리처럼 또렷한 것은 몇 초마다 짧게 움직이고 쉰다 (wall.js 박자): 쉬는 동안은 합성할 것이 없다 */
-.battery .loop { animation-play-state: paused; }
+/* 계속 도는 움직임(.loop)은 transform 만 쓴다. 배터리일 때 멈춘다 */
+.battery .loop, .battery .neoc .run { animation-play-state: paused; }
 
 /* =========================================================================
  * 밝은 유리 (Branja): 옅은 회청색, 파스텔 빛덩이, 반투명 흰 유리판, 검정 알약, 커서 주변 은은한 빛
  * ========================================================================= */
 [data-theme="glass"] body { background: linear-gradient(160deg, #eef1f5, #dde2ea 60%, #d3d9e3); }
 .glass .orb { position: absolute; border-radius: 50%; }
-.glass .o1 { width: 62vw; height: 62vw; left: -8vw; top: 38vh; background: radial-gradient(closest-side, rgba(247, 205, 222, .9), transparent); animation: drift1 70s ease-in-out infinite alternate; }
-.glass .o2 { width: 58vw; height: 58vw; right: -14vw; top: 22vh; background: radial-gradient(closest-side, rgba(196, 216, 250, .95), transparent); animation: drift2 85s ease-in-out infinite alternate; }
-.glass .o3 { width: 40vw; height: 40vw; left: 36vw; bottom: -18vh; background: radial-gradient(closest-side, rgba(255, 236, 196, .8), transparent); animation: drift1 95s ease-in-out infinite alternate-reverse; }
-/* 빛덩이는 가장자리가 없어서 2초에 몇 px 씩 계단으로 옮겨도 티가 안 난다. 매 프레임 합성하지 않게 계단으로,
-   확대·축소는 다시 그리게 만들어서 빼고 이동만 */
+.glass .o1 { width: 62vw; height: 62vw; left: -8vw; top: 38vh; background: radial-gradient(closest-side, rgba(247, 205, 222, .9), transparent); animation: drift1 36s ease-in-out infinite alternate; }
+.glass .o2 { width: 58vw; height: 58vw; right: -14vw; top: 22vh; background: radial-gradient(closest-side, rgba(196, 216, 250, .95), transparent); animation: drift2 44s ease-in-out infinite alternate; }
+.glass .o3 { width: 40vw; height: 40vw; left: 36vw; bottom: -18vh; background: radial-gradient(closest-side, rgba(255, 236, 196, .8), transparent); animation: drift1 52s ease-in-out infinite alternate-reverse; }
+/* 빛덩이: 연속으로 부드럽게 떠다닌다. 미리 GPU 층으로 올려 두어 매 프레임 다시 그리지 않고 옮기기만 한다
+   (확대·축소는 층을 다시 그리게 만들어 쓰지 않는다) */
 @keyframes drift1 { to { transform: translate(6vw, -5vh); } }
 @keyframes drift2 { to { transform: translate(-7vw, 6vh); } }
-.glass .orb, .aurora .glow { will-change: transform; animation-timing-function: steps(40) !important; }
+@keyframes drift3 { to { transform: translate(-4vw, -7vh); } }
+.glass .orb, .aurora .glow { will-change: transform; }
 /* 커서 주변이 은은하게 밝다 (빛 하나가 1.2초에 걸쳐 따라온다) */
 .glass .light {
   position: absolute; left: 0; top: 0; width: 900px; height: 900px; margin: -450px 0 0 -450px; border-radius: 50%;
@@ -107,10 +107,12 @@ body { font-family: 'Outfit', sans-serif; -webkit-font-smoothing: antialiased; u
 .spectrum .ring {
   width: 100%; height: 100%; border-radius: 50%;
   background: conic-gradient(from 210deg, #1677ff, #4fc3f7, #e9efe0, #ffd15c, #ff8a00, #ff3b1f, #ff2d00, #1677ff);
-  -webkit-mask: radial-gradient(circle, transparent 54%, #000 55%, #000 70%, transparent 71%);
-  mask: radial-gradient(circle, transparent 54%, #000 55%, #000 70%, transparent 71%);
-  transition: transform 1.6s var(--ease-out); will-change: transform;   /* 몇 초마다 12° 씩 (wall.js 박자) */
+  /* 고리 경계는 몇 px 로 또렷하게 (1% 폭이면 큰 고리에서 26px 쯤 번져 흐려 보였다) */
+  -webkit-mask: radial-gradient(circle closest-side, transparent calc(78% - 2px), #000 78%, #000 calc(100% - 2px), transparent 100%);
+  mask: radial-gradient(circle closest-side, transparent calc(78% - 2px), #000 78%, #000 calc(100% - 2px), transparent 100%);
+  animation: spin 160s linear infinite; will-change: transform;
 }
+@keyframes spin { to { transform: rotate(360deg); } }
 .spectrum .circles {
   position: absolute; right: -16vw; top: -30vw; width: 64vw; height: 64vw; border-radius: 50%;
   background: repeating-radial-gradient(circle, transparent 0 70px, rgba(255,255,255,.08) 71px 72px);
@@ -131,24 +133,9 @@ body { font-family: 'Outfit', sans-serif; -webkit-font-smoothing: antialiased; u
  * ========================================================================= */
 [data-theme="aurora"] body { background: linear-gradient(170deg, #e3eae7, #d3dcd9); }
 .aurora .glow { position: absolute; border-radius: 50%; }
-.aurora .g1 { width: 70vw; height: 70vw; left: -12vw; top: 30vh; background: radial-gradient(closest-side, rgba(52, 150, 112, .75), rgba(52,150,112,.25) 55%, transparent); animation: drift1 80s ease-in-out infinite alternate; }
-.aurora .g2 { width: 64vw; height: 64vw; right: -14vw; top: 26vh; background: radial-gradient(closest-side, rgba(128, 138, 232, .75), rgba(128,138,232,.25) 55%, transparent); animation: drift2 95s ease-in-out infinite alternate; }
-.aurora .strands {
-  position: absolute; inset: 0;
-  background: repeating-linear-gradient(90deg, rgba(255,255,255,.14) 0 1px, transparent 1px 9px);
-  -webkit-mask: radial-gradient(60% 50% at 50% 100%, #000, transparent); mask: radial-gradient(60% 50% at 50% 100%, #000, transparent);
-}
-.aurora .track { position: absolute; left: 12vw; right: 6vw; bottom: 12vh; height: 120px; }
-.aurora .dots { position: absolute; left: 0; right: 0; top: 40px; height: 4px;
-  background: radial-gradient(circle, rgba(255,255,255,.9) 0 1.8px, transparent 2.2px) 0 50% / 14px 4px repeat-x; }
-.aurora .track svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.aurora .track path { fill: none; stroke: rgba(255,255,255,.85); stroke-width: 2; vector-effect: non-scaling-stroke; }
-/* 지금 시각: 하루(0~1) 중 위치에 흰 노드, 해 뜰 무렵(6시)에 빈 고리 */
-.aurora .node { position: absolute; top: 42px; left: calc(var(--t, .5) * 100%); width: 18px; height: 24px; margin: -12px 0 0 -9px; border-radius: 50%;
-  background: #fff; box-shadow: 0 0 18px rgba(255,255,255,.9); transition: left 1s var(--ease-out); }
-.aurora .ring-node { position: absolute; top: 42px; left: 25%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; border: 2.5px solid #fff; }
-.aurora .a-word { position: absolute; right: 6vw; top: 44vh; font-weight: 200; font-size: 15vh; line-height: 1; letter-spacing: -0.03em; color: #fff;
-  text-shadow: 0 4px 40px rgba(20, 60, 50, .25); }
+.aurora .g1 { width: 70vw; height: 70vw; left: -12vw; top: 30vh; background: radial-gradient(closest-side, rgba(52, 150, 112, .75), rgba(52,150,112,.25) 55%, transparent); animation: drift1 38s ease-in-out infinite alternate; }
+.aurora .g2 { width: 64vw; height: 64vw; right: -14vw; top: 26vh; background: radial-gradient(closest-side, rgba(128, 138, 232, .75), rgba(128,138,232,.25) 55%, transparent); animation: drift2 46s ease-in-out infinite alternate; }
+.aurora .g3 { width: 44vw; height: 44vw; left: 34vw; top: -8vh; background: radial-gradient(closest-side, rgba(120, 214, 196, .55), transparent); animation: drift3 54s ease-in-out infinite alternate; }
 
 /* =========================================================================
  * NEO C: 민트 진 콜라주. 망점, 외곽선만 있는 큰 날짜 포스터, 기운 카드 + 테이프, 스티커, 흐르는 검정 띠
@@ -210,9 +197,10 @@ body { font-family: 'Outfit', sans-serif; -webkit-font-smoothing: antialiased; u
 .neoc .run {
   display: flex; white-space: nowrap; width: max-content;
   font-family: 'Archivo Wide', sans-serif; font-stretch: 125%; font-weight: 900; font-size: 24px; color: var(--yellow);
-  will-change: transform;   /* 몇 초마다 단어 하나만큼 미끄러진다 (wall.js 박자) */
+  animation: run 90s linear infinite; will-change: transform;
 }
 .neoc .run span { padding-right: 36px; }
+@keyframes run { to { transform: translateX(-50%); } }
 .neoc .run span:nth-child(3n+2) { color: #fff; }
 
 /* =========================================================================

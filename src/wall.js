@@ -31,7 +31,6 @@ function tick() {
   const d = new Date();
   $('wTime').textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
   $('wDate').textContent = d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
-  root.style.setProperty('--t', ((d.getHours() * 60 + d.getMinutes()) / 1440).toFixed(4));   // Aurora: 하루 중 지금
   const day = d.toDateString();
   if (day !== lastDay) { lastDay = day; dayChanged(d); }
   setTimeout(tick, 60000 - (Date.now() % 60000) + 20);
@@ -62,8 +61,6 @@ function dayChanged(d) {
   // Spectrum
   $('sBig').innerHTML = `<small>${weekdayLong}</small>${mon[0]}${mon.slice(1).toLowerCase()} ${pad(d.getDate())}`;
   $('sDate').textContent = `Week ${week}`;
-  // Aurora
-  $('aWord').textContent = weekdayLong;
 }
 tick();
 
@@ -96,31 +93,3 @@ function frame() {
     el.classList.toggle('near', Math.hypot(px - cx, py - cy) < 140);
   });
 }
-
-// --- 박자: 띠와 고리는 몇 초마다 짧게 움직이고 쉰다 ------------------------------
-// 4K 배경을 60fps 로 계속 움직이면 코어 하나의 25% 안팎을 썼다. 움직이는 1.5초만 합성하고 나머지는 쉰다
-const BEAT = 7000;
-const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-let tickerX = 0, tickerI = 0, ringDeg = 0;
-setInterval(() => {
-  const body = document.body;
-  if (still || body.classList.contains('paused') || body.classList.contains('battery')) return;
-  const theme = root.dataset.theme;
-  if (theme === 'neoc') {
-    const run = $('nRun');
-    const half = run.scrollWidth / 2;
-    if (tickerX >= half) {                       // 같은 글이 두 번 이어져 있어 반 바퀴 되돌려도 똑같아 보인다
-      tickerX -= half;
-      tickerI -= run.children.length / 2;
-      run.style.transition = 'none';
-      run.style.transform = `translateX(${-tickerX}px)`;
-      run.getBoundingClientRect();
-    }
-    tickerX += run.children[tickerI++ % run.children.length].offsetWidth;   // 단어 하나만큼
-    run.style.transition = 'transform 1.4s var(--ease-out)';
-    run.style.transform = `translateX(${-tickerX}px)`;
-  } else if (theme === 'spectrum') {
-    ringDeg += 12;
-    document.querySelector('.spectrum .ring').style.transform = `rotate(${ringDeg}deg)`;
-  }
-}, BEAT);
