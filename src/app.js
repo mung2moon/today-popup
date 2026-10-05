@@ -312,12 +312,20 @@ async function open() {
   await place(OPEN_W, openHeight());
   await wait(30);                               // 창이 커진 다음 그려야 잘리지 않는다
   stage.classList.remove('hidden');
+  tellWall();
 }
+
+// 아이콘 뒤 배경 창에 테마와 패널 상태를 알린다 (패널이 숨으면 배경에 시계가 나온다)
+const tellWall = () => window.__TAURI__.event?.emit('wall-state', {
+  theme: document.documentElement.dataset.theme, open: !stage.classList.contains('hidden') || welcoming,
+});
+window.__TAURI__.event?.listen('wall-ready', tellWall);
 
 async function hide() {
   expanded = false;
   stage.classList.remove('expanded');
   stage.classList.add('hidden');
+  tellWall();
   await wait(450);                              // 들어가는 모션이 끝난 뒤 창을 줄인다
   if (stage.classList.contains('hidden')) {
     more.hidden = true;
@@ -479,10 +487,12 @@ async function welcome(delay = 300) {
   stage.classList.add('hidden');
   more.hidden = true;
   document.documentElement.dataset.theme = nextTheme();   // 패널이 숨어 있을 때 바꾼다
+  tellWall();                                   // 배경도 같은 테마로. 인사 중에는 시계를 띄우지 않는다
   refresh();                                    // 자리를 비운 사이 바뀐 WORKLOG 반영
   await intro($('name').textContent, delay);
   await open();
   welcoming = false;
+  invoke('start_wall').catch(() => {});         // 아이콘 뒤 배경은 위젯이 자리 잡은 뒤에 (이미 있으면 그대로)
 }
 
 window.__TAURI__.event?.listen('unlock', () => welcome(900));

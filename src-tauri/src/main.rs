@@ -57,6 +57,23 @@ async fn pins(state: State<'_, AppState>, page: u32) -> Result<Vec<extra::Pick>,
     Ok(tauri::async_runtime::spawn_blocking(move || extra::pins(&feeds, page)).await.unwrap_or_default())
 }
 
+/// 아이콘 뒤 배경 창을 만든다. 위젯이 처음 내려온 뒤 화면이 부른다
+/// (두 창을 동시에 만들면 위젯 화면이 가끔 시작하지 못했다: 4번 중 2번)
+#[tauri::command]
+async fn start_wall(app: tauri::AppHandle) -> Result<(), String> {
+    if app.get_webview_window("wall").is_some() {
+        return Ok(());
+    }
+    let cfg = app.config().app.windows.iter().find(|w| w.label == "wall").ok_or("wall 설정 없음")?.clone();
+    let wall = tauri::WebviewWindowBuilder::from_config(&app, &cfg).map_err(|e| e.to_string())?.build().map_err(|e| e.to_string())?;
+    let mon = wall.primary_monitor().map_err(|e| e.to_string())?.ok_or("모니터 없음")?;
+    wall.show().map_err(|e| e.to_string())?;
+    let (p, sz) = (*mon.position(), *mon.size());
+    desktop::attach_wall(HWND(wall.hwnd().map_err(|e| e.to_string())?.0 as _), p.x, p.y, sz.width as i32, sz.height as i32);
+    watch_desktop(app.clone(), p, sz, mon.scale_factor());
+    Ok(())
+}
+
 #[tauri::command]
 fn open_link(link: String) {
     news::open(&link);
@@ -73,6 +90,35 @@ fn place(window: WebviewWindow, width: f64, height: f64) -> Result<(), String> {
     let hwnd = window.hwnd().map_err(|e| e.to_string())?;
     desktop::place(HWND(hwnd.0 as _), x, mon.position().y, w, h);
     Ok(())
+}
+
+/// 배경 창에 커서 위치(모니터 기준 CSS px)와 바탕화면이 보이는지를 알린다.
+/// 가려져 있는 동안은 커서를 보내지 않는다 (배경도 그리기를 멈춘다)
+fn watch_desktop(app: tauri::AppHandle, pos: tauri::PhysicalPosition<i32>, size: tauri::PhysicalSize<u32>, k: f64) {
+    use windows::Win32::Foundation::RECT;
+    let mon = RECT { left: pos.x, top: pos.y, right: pos.x + size.width as i32, bottom: pos.y + size.height as i32 };
+    std::thread::spawn(move || {
+        let (mut last_cur, mut last_vis, mut n) = ((i32::MIN, 0), None, 0u32);
+        loop {
+            if n % 15 == 0 {
+                let vis = desktop::desktop_visible(mon);
+                if last_vis != Some(vis) {
+                    last_vis = Some(vis);
+                    let _ = app.emit_to("wall", "wall-visible", vis);
+                }
+            }
+            n = n.wrapping_add(1);
+            if last_vis == Some(true) {
+                let cur = desktop::cursor();
+                if cur != last_cur {
+                    last_cur = cur;
+                    let p = serde_json::json!({ "x": (cur.0 - pos.x) as f64 / k, "y": (cur.1 - pos.y) as f64 / k });
+                    let _ = app.emit_to("wall", "cursor", p);
+                }
+            }
+            std::thread::sleep(std::time::Duration::from_millis(33));   // 30Hz
+        }
+    });
 }
 
 fn main() {
@@ -117,7 +163,7 @@ fn main() {
             });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![today, set_check, place, news, weather, pins, open_link])
+        .invoke_handler(tauri::generate_handler![today, set_check, place, news, weather, pins, open_link, start_wall])
         .run(tauri::generate_context!())
         .expect("tauri 실행 실패");
 }

@@ -8,7 +8,7 @@
 use std::sync::OnceLock;
 
 use windows::core::w;
-use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::System::RemoteDesktop::{WTSRegisterSessionNotification, NOTIFY_FOR_THIS_SESSION};
 use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
 use windows::Win32::Graphics::Gdi::{RedrawWindow, ScreenToClient, RDW_ALLCHILDREN, RDW_ERASE, RDW_INVALIDATE, RDW_UPDATENOW};
@@ -47,6 +47,74 @@ pub fn place(hwnd: HWND, x: i32, y: i32, w: i32, h: i32) {
             let _ = RedrawWindow(Some(p), Some(&old), None, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_UPDATENOW);
         }
     }
+}
+
+// --- 아이콘 뒤 배경 창 -------------------------------------------------------
+
+/// 배경 창을 바탕화면 아이콘 **뒤**에 붙이고 (x, y, w, h) 화면 좌표(물리 픽셀)를 덮게 한다.
+///
+/// 24H2 이후 Progman 안의 순서는 위젯 → SHELLDLL_DefView(아이콘) → WorkerW(배경 그림).
+/// Progman 이 리디렉션 비트맵 없이 합성해서, 그냥 자식 창은 어디에 넣어도 안 보였다.
+/// WorkerW 의 자식이면서 레이어드(불투명 255)일 때만 보이고, 아이콘이 그 위에 그려진다 (README spike).
+pub fn attach_wall(hwnd: HWND, x: i32, y: i32, w: i32, h: i32) {
+    unsafe {
+        let Ok(progman) = FindWindowW(w!("Progman"), None) else { return };
+        // 배경 그림용 WorkerW 를 만들어 달라는 비공식 메시지 (Wallpaper Engine·Lively 와 같은 방법)
+        let _ = SendMessageTimeoutW(progman, 0x052C, WPARAM(0xD), LPARAM(1), SMTO_NORMAL, 1000, None);
+        let Some(worker) = FindWindowExW(Some(progman), None, w!("WorkerW"), None).ok().or_else(|| legacy_worker()) else { return };
+
+        let style = GetWindowLongPtrW(hwnd, GWL_STYLE);
+        SetWindowLongPtrW(hwnd, GWL_STYLE, (style & !(WS_POPUP.0 as isize)) | WS_CHILD.0 as isize);
+        let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex | (WS_EX_LAYERED.0 | WS_EX_NOACTIVATE.0) as isize);
+        let _ = SetLayeredWindowAttributes(hwnd, COLORREF(0), 255, LWA_ALPHA);
+        let _ = SetParent(hwnd, Some(worker));
+        let mut pt = POINT { x, y };
+        let _ = ScreenToClient(worker, &mut pt);
+        let _ = SetWindowPos(hwnd, Some(HWND_TOP), pt.x, pt.y, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    }
+}
+
+/// 24H2 이전: 아이콘 층을 품은 최상위 창 바로 다음 WorkerW
+unsafe fn legacy_worker() -> Option<HWND> {
+    let mut after: Option<HWND> = None;
+    loop {
+        let top = FindWindowExW(None, after, w!("WorkerW"), None).ok()?;
+        if FindWindowExW(Some(top), None, w!("SHELLDLL_DefView"), None).is_ok() {
+            return FindWindowExW(None, Some(top), w!("WorkerW"), None).ok();
+        }
+        after = Some(top);
+    }
+}
+
+/// 바탕화면이 보이는가: 앞에 있는 창이 최대화됐거나 모니터를 다 덮으면 가려졌다고 본다
+pub fn desktop_visible(mon: RECT) -> bool {
+    unsafe {
+        let fg = GetForegroundWindow();
+        if fg.0.is_null() {
+            return true;
+        }
+        let mut name = [0u16; 32];
+        let n = GetClassNameW(fg, &mut name) as usize;
+        let class = String::from_utf16_lossy(&name[..n]);
+        if matches!(class.as_str(), "Progman" | "WorkerW" | "Shell_TrayWnd") {
+            return true;
+        }
+        if IsIconic(fg).as_bool() {
+            return true;
+        }
+        let mut r = RECT::default();
+        let _ = GetWindowRect(fg, &mut r);
+        let covers = r.left <= mon.left && r.top <= mon.top && r.right >= mon.right && r.bottom >= mon.bottom;
+        !(IsZoomed(fg).as_bool() || covers)
+    }
+}
+
+/// 커서 위치 (화면 좌표, 물리 픽셀)
+pub fn cursor() -> (i32, i32) {
+    let mut p = POINT::default();
+    unsafe { let _ = GetCursorPos(&mut p); }
+    (p.x, p.y)
 }
 
 // --- 잠금 해제 ---------------------------------------------------------------

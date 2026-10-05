@@ -21,7 +21,22 @@
         "skipTaskbar": true,
         "focus": false,
         "visible": false,
-        "additionalBrowserArgs": "--disable-gpu-rasterization --force-gpu-mem-available-mb=96 --disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection"
+        "additionalBrowserArgs": "--disable-gpu-rasterization --force-gpu-mem-available-mb=96 --disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion"
+      },
+      {
+        "label": "wall",
+        "title": "wall",
+        "url": "wall.html",
+        "width": 800,
+        "height": 600,
+        "decorations": false,
+        "shadow": false,
+        "resizable": false,
+        "skipTaskbar": true,
+        "focus": false,
+        "visible": false,
+        "additionalBrowserArgs": "--disable-gpu-rasterization --force-gpu-mem-available-mb=96 --disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion",
+        "create": false
       }
     ],
     "security": {
