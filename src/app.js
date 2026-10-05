@@ -324,7 +324,7 @@ window.__TAURI__.event?.listen('wall-ready', tellWall);
 async function hide() {
   expanded = false;
   peeking = false; drag = 0;
-  stage.classList.remove('expanded', 'peeking', 'dragging', 'armed-open');
+  stage.classList.remove('expanded', 'settled', 'peeking', 'dragging', 'armed-open');
   more.style.removeProperty('--reveal');
   stage.classList.add('hidden');
   tellWall();
@@ -348,14 +348,14 @@ async function expand() {
   stage.classList.remove('peeking', 'dragging');
   more.style.removeProperty('--reveal');
   $('grabber').setAttribute('aria-label', '접기');
-  setTimeout(() => { busy = false; }, 450);
+  setTimeout(() => { busy = false; if (expanded) stage.classList.add('settled'); }, 600);
   if (!pinPage) loadPins();
 }
 
 async function collapse() {
   if (!expanded || busy) return;
   busy = true; expanded = false;
-  stage.classList.remove('expanded');
+  stage.classList.remove('expanded', 'settled');
   $('grabber').setAttribute('aria-label', '더 보기');
   await wait(450);                              // 접히는 모션이 끝난 뒤 창을 줄인다
   if (!expanded) {
@@ -424,7 +424,9 @@ stage.addEventListener('wheel', (e) => {
 // 위로 당겨 접기의 거울: 아래로 굴린 만큼 확장 영역이 위에서부터 드러나고(멀수록 덜 따라옴),
 // 기준을 넘긴 채 멈추면 끝까지 펼쳐지고, 덜 굴렸으면 들어간다. 도중에 위로 굴리면 되돌아간다
 const OPEN_ARM = 160;                            // px: 이만큼 굴리고 멈추면 펼친다
-const PEEK = 48;                                 // px: 손잡이에 올렸을 때 드러나는 높이
+const PEEK = 64;                                 // px: 손잡이에 머물렀을 때 드러나는 높이 (아래 36px 는 흐려진다)
+const PEEK_DWELL = 350;                          // ms: 이만큼 머물러야 보여준다 (지나가는 마우스에는 반응하지 않음)
+let peekTimer;
 let drag = 0;
 let dragTimer;
 let peeking = false;
@@ -465,7 +467,7 @@ function commitExpand() {
   stage.classList.remove('peeking', 'dragging');
   more.style.removeProperty('--reveal');
   $('grabber').setAttribute('aria-label', '접기');
-  setTimeout(() => { busy = false; }, 600);
+  setTimeout(() => { busy = false; if (expanded) stage.classList.add('settled'); }, 600);
   if (!pinPage) loadPins();
   fitWindow();
 }
@@ -482,16 +484,15 @@ async function settleClosed() {
 // 손잡이 줄이나 드러난 부분 위에 있는 동안 살짝 보여준다
 const peekZone = [document.querySelector('.handle-row'), more];
 peekZone.forEach((el) => {
-  el.addEventListener('mouseenter', async () => {
+  el.addEventListener('mouseenter', () => {
     if (expanded || welcoming || stage.classList.contains('hidden')) return;
     peeking = true;
-    await makeRoom();
-    if (!peeking || expanded) return;
-    stage.classList.add('peeking');
-    if (!stage.classList.contains('dragging')) setReveal(PEEK);
+    clearTimeout(peekTimer);
+    peekTimer = setTimeout(peek, stage.classList.contains('peeking') ? 0 : PEEK_DWELL);
   });
   el.addEventListener('mouseleave', () => {
     peeking = false;
+    clearTimeout(peekTimer);
     setTimeout(() => {
       if (peeking || expanded || stage.classList.contains('dragging')) return;
       setReveal(0);
@@ -500,6 +501,14 @@ peekZone.forEach((el) => {
     }, 200);                                     // 손잡이에서 드러난 부분으로 옮겨 가는 사이엔 닫지 않는다
   });
 });
+
+async function peek() {
+    if (!peeking || expanded || welcoming || stage.classList.contains('hidden')) return;
+    await makeRoom();
+    if (!peeking || expanded) return;
+    stage.classList.add('peeking');
+    if (!stage.classList.contains('dragging')) setReveal(PEEK);
+}
 // 드러난 부분을 누르면 펼친다 (안의 링크로 가지 않는다)
 more.addEventListener('click', (e) => {
   if (expanded) return;

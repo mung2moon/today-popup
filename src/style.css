@@ -167,6 +167,8 @@ button { font: inherit; cursor: default; }
 .armed .grabber::before { background: var(--ink); left: 10px; right: 10px; }
 .hidden .grabber { opacity: 0; pointer-events: none; }
 
+@property --reveal { syntax: '<length>'; inherits: false; initial-value: 0px; }
+
 /* 손잡이 줄: 패널 아래 한 줄 전체가 '살짝 보여주기' 영역 */
 .handle-row { position: relative; margin: 0 160px; }
 
@@ -176,17 +178,18 @@ button { font: inherit; cursor: default; }
   display: grid; gap: 16px;
   transform-origin: 50% 0;
   /* 닫힘: 위에서부터 0px 만 드러난 상태. 열 때·닫을 때 모두 위에서 아래로 드러나고 같은 길로 들어간다.
-     음수 안쪽 여백은 그림자가 잘리지 않게, 둥글기는 테마의 판 모서리(--sheet-r)에 맞춘다 */
+     경계는 칼로 자르지 않고 36px 에 걸쳐 흐려진다 (--reveal 을 등록해 두어 값 자체가 부드럽게 바뀐다) */
   --reveal: 0px;
-  clip-path: inset(-60px -60px calc(100% - var(--reveal)) -60px round var(--sheet-r, 32px));
+  -webkit-mask-image: linear-gradient(#000 calc(var(--reveal) - 36px), transparent var(--reveal));
+  mask-image: linear-gradient(#000 calc(var(--reveal) - 36px), transparent var(--reveal));
   transform: translateY(-12px); opacity: 0; pointer-events: none;
-  transition: clip-path .45s var(--ease-in), transform .45s var(--ease-in), opacity .3s var(--ease-in) .1s;
-  will-change: transform, opacity, clip-path;
+  transition: --reveal .45s var(--ease-in), transform .45s var(--ease-in), opacity .3s var(--ease-in) .1s;
+  will-change: transform, opacity;
 }
-/* 손잡이에 마우스를 올리면 살짝, 휠로 끌면 굴린 만큼 드러난다 */
+/* 손잡이에 잠깐 머물면 살짝, 휠로 끌면 굴린 만큼 드러난다 */
 .peeking .more, .dragging .more {
   opacity: 1; transform: translateY(calc(var(--reveal) / 10 - 12px)); pointer-events: auto;
-  transition: clip-path .45s var(--ease-out), transform .45s var(--ease-out), opacity .2s var(--ease-out);
+  transition: --reveal .5s var(--ease-out), transform .5s var(--ease-out), opacity .25s var(--ease-out);
 }
 .dragging .more { transition: opacity .15s var(--ease-out); }   /* 끄는 동안은 1:1 로 따라온다 */
 .peeking:not(.dragging) .more { cursor: pointer; }
@@ -204,9 +207,11 @@ button { font: inherit; cursor: default; }
 .more > .news, .more > .pins { transform: translateY(var(--pull, 0px)); transition: transform .45s var(--ease-out); }
 .more.pulling > .news, .more.pulling > .pins { transition: none; }
 .expanded .more {
-  clip-path: inset(-60px round var(--sheet-r, 32px)); transform: none; opacity: 1; pointer-events: auto; cursor: auto;
-  transition: clip-path .6s var(--ease-out), transform .6s var(--ease-out), opacity .3s var(--ease-out);
+  --reveal: calc(var(--more-max, 800px) + 40px); transform: none; opacity: 1; pointer-events: auto; cursor: auto;
+  transition: --reveal .6s var(--ease-out), transform .6s var(--ease-out), opacity .3s var(--ease-out);
 }
+/* 다 펼쳐진 뒤에는 가림막을 걷는다 (그림자가 보이게) */
+.expanded.settled .more { -webkit-mask-image: none; mask-image: none; }
 .more[hidden], .hidden .more { display: none; }
 
 /* --- 핀 보드 (가구·제품): 이미지 중심 벽돌 쌓기, 스크롤하면 계속 나온다 ----------------- */
