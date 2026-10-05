@@ -73,13 +73,19 @@ fn pick(f: &Feed) -> Option<Pick> {
 /// 핀 보드용: 각 피드의 `page` 쪽(1부터)에서 이미지가 있는 기사를 전부 모아 피드끼리 번갈아 섞는다.
 /// 세 곳 모두 워드프레스라 `?paged=N` 으로 예전 기사를 계속 받을 수 있다
 pub fn pins(feeds: &[Feed], page: u32) -> Vec<Pick> {
-    let lists: Vec<Vec<Pick>> = feeds
-        .iter()
-        .map(|f| {
-            let url = if page <= 1 { f.url.clone() } else { format!("{}{}paged={page}", f.url, if f.url.contains('?') { '&' } else { '?' }) };
-            get(&url).map(|b| items_of(&b, &f.source)).unwrap_or_default()
-        })
-        .collect();
+    // 세 곳을 동시에 받는다 (차례로 받으면 3~4초)
+    let lists: Vec<Vec<Pick>> = std::thread::scope(|sc| {
+        let handles: Vec<_> = feeds
+            .iter()
+            .map(|f| {
+                sc.spawn(move || {
+                    let url = if page <= 1 { f.url.clone() } else { format!("{}{}paged={page}", f.url, if f.url.contains('?') { '&' } else { '?' }) };
+                    get(&url).map(|b| items_of(&b, &f.source)).unwrap_or_default()
+                })
+            })
+            .collect();
+        handles.into_iter().map(|h| h.join().unwrap_or_default()).collect()
+    });
     let longest = lists.iter().map(Vec::len).max().unwrap_or(0);
     let mut iters: Vec<_> = lists.into_iter().map(Vec::into_iter).collect();
     let mut out = vec![];

@@ -197,44 +197,61 @@ function setupPins() {
   pinSeen.clear();
 }
 
-// 이미지를 먼저 받아 원래 비율을 알아낸 뒤, 가장 짧은 열에 붙인다
-function loadImage(src) {
+// 자리 먼저(스켈레톤): 이미지가 들어갈 자리와 글 두 줄을 회색으로 그려 두고 빛이 지나가게 한다.
+// 이미지가 오면 그 자리 높이를 실제 비율로 부드럽게 맞추고 사진을 보여준다
+const GUESS = [4 / 3, 1, 3 / 4, 5 / 4, 2 / 3];   // 비율을 모를 때 자리 모양 (세로/가로)
+let guessI = 0;
+
+function skeleton() {
+  const a = document.createElement('a');
+  a.href = '#';
+  a.className = 'pin skeleton';
+  a.innerHTML = `<span class="ph" style="aspect-ratio:${GUESS[guessI++ % GUESS.length]}"></span>`
+    + '<span class="cap"><em></em><b></b></span>';
+  pinCols.reduce((m, c) => (c.offsetHeight < m.offsetHeight ? c : m)).append(a);
+  return a;
+}
+
+function fillPin(a, p) {
   return new Promise((res) => {
     const img = new Image();
     img.decoding = 'async';
     img.referrerPolicy = 'no-referrer';
-    img.onload = () => res(img.naturalWidth ? img : null);
-    img.onerror = () => res(null);
-    img.src = src;
+    img.onerror = () => { a.remove(); res(); };
+    img.onload = () => {
+      if (!img.naturalWidth) { a.remove(); return res(); }
+      const ph = a.querySelector('.ph');
+      const from = ph.offsetHeight;
+      const to = ph.offsetWidth * img.naturalHeight / img.naturalWidth;
+      img.width = img.naturalWidth;
+      img.height = img.naturalHeight;
+      // 자리 높이를 실제 비율로 옮긴 뒤 사진을 보여준다
+      ph.style.aspectRatio = 'auto';
+      ph.style.height = `${from}px`;
+      requestAnimationFrame(() => { ph.style.height = `${to}px`; });
+      ph.append(img);
+      a.querySelector('.cap').innerHTML = `<em>${esc(p.source)}</em><b>${esc(p.title)}</b>`;
+      a.classList.remove('skeleton');
+      a.addEventListener('click', (e) => { e.preventDefault(); invoke('open_link', { link: p.link }); });
+      res();
+    };
+    img.src = p.image;
   });
-}
-
-function placePin(p, img) {
-  img.width = img.naturalWidth;
-  img.height = img.naturalHeight;
-  const a = document.createElement('a');
-  a.href = '#';
-  a.className = 'pin';
-  a.append(img);
-  a.insertAdjacentHTML('beforeend', `<span class="cap"><em>${esc(p.source)}</em><b>${esc(p.title)}</b></span>`);
-  a.addEventListener('click', (e) => { e.preventDefault(); invoke('open_link', { link: p.link }); });
-  pinCols.reduce((m, c) => (c.offsetHeight < m.offsetHeight ? c : m)).append(a);
 }
 
 async function loadPins() {
   if (!pinMode() || pinBusy || pinSeen.size >= PIN_MAX) return;
   pinBusy = true;
+  const pending = Array.from({ length: 8 }, skeleton);   // 목록을 받는 동안에도 자리를 먼저 보여준다
+  fitWindow();
   let items = [];
   try { items = await invoke('pins', { page: pinPage + 1 }); } catch {}
   if (items.length) pinPage++;
   items = items.filter((p) => !pinSeen.has(p.link) && pinSeen.add(p.link));
-  // 12장씩 한꺼번에 받고, 순서대로 붙인다
-  for (let i = 0; i < items.length; i += 12) {
-    const chunk = items.slice(i, i + 12);
-    const imgs = await Promise.all(chunk.map((p) => loadImage(p.image)));
-    chunk.forEach((p, k) => imgs[k] && placePin(p, imgs[k]));
-    fitWindow();
-  }
+  const cards = items.map((_, k) => pending[k] || skeleton());
+  pending.slice(items.length).forEach((a) => a.remove());    // 못 받았으면 남은 자리를 치운다
+  fitWindow();
+  await Promise.all(items.map((p, k) => fillPin(cards[k], p)));
   pinBusy = false;
 }
 

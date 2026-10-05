@@ -180,7 +180,23 @@ button { font: inherit; cursor: default; }
 }
 .pin:hover { transform: translateY(-3px); box-shadow: 0 2px 4px rgba(0,0,0,.05), 0 16px 32px -14px rgba(0,0,0,.28); }
 .pin:active { transform: scale(.98); }
-.pin img { display: block; width: 100%; height: auto; background: var(--well); }
+.pin .ph { display: block; overflow: hidden; background: var(--well); transition: height .4s var(--ease-out); }
+.pin img { display: block; width: 100%; height: 100%; object-fit: cover; animation: img-in .5s var(--ease-out) both; }
+@keyframes img-in { from { opacity: 0; } }
+
+/* 스켈레톤: 이미지 자리와 글 두 줄을 회색으로, 그 위로 빛이 지나간다 */
+.pin.skeleton { pointer-events: none; box-shadow: none; }
+.pin.skeleton .cap em, .pin.skeleton .cap b { height: 10px; border-radius: 99px; background: var(--well); }
+.pin.skeleton .cap em { width: 34%; margin-bottom: 8px; }
+.pin.skeleton .cap b { width: 82%; height: 12px; }
+.pin.skeleton .ph, .pin.skeleton .cap em, .pin.skeleton .cap b {
+  background: linear-gradient(100deg, rgba(20,22,26,.06) 30%, rgba(255,255,255,.75) 50%, rgba(20,22,26,.06) 70%) 0 0 / 300% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+@keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .pin.skeleton .ph, .pin.skeleton .cap em, .pin.skeleton .cap b { animation: none; background: var(--well); }
+}
 .pin .cap { display: block; padding: 10px 12px 12px; }
 .pin em { display: block; font-style: normal; font-size: 11px; color: var(--ink-3); margin-bottom: 2px; }
 .pin b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 13px; font-weight: 600; line-height: 1.35; }
