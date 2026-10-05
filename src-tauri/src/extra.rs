@@ -66,16 +66,41 @@ pub fn picks(feeds: &[Feed]) -> Vec<Pick> {
 }
 
 fn pick(f: &Feed) -> Option<Pick> {
-    let body = get(&f.url)?;
     // 이미지가 있는 첫 기사
-    body.split("<item>").skip(1).find_map(|item| {
-        let item = item.split("</item>").next()?;
-        let image = image_of(item)?.replace("http://", "https://");
-        let title = clean(tag(item, "title")?);
-        let link = clean(tag(item, "link")?);
-        let summary = shorten(&strip_html(&clean(tag(item, "description").unwrap_or(""))), 110);
-        Some(Pick { source: f.source.clone(), title, summary, image, link })
-    })
+    items_of(&get(&f.url)?, &f.source).into_iter().next()
+}
+
+/// 핀 보드용: 각 피드의 `page` 쪽(1부터)에서 이미지가 있는 기사를 전부 모아 피드끼리 번갈아 섞는다.
+/// 세 곳 모두 워드프레스라 `?paged=N` 으로 예전 기사를 계속 받을 수 있다
+pub fn pins(feeds: &[Feed], page: u32) -> Vec<Pick> {
+    let lists: Vec<Vec<Pick>> = feeds
+        .iter()
+        .map(|f| {
+            let url = if page <= 1 { f.url.clone() } else { format!("{}{}paged={page}", f.url, if f.url.contains('?') { '&' } else { '?' }) };
+            get(&url).map(|b| items_of(&b, &f.source)).unwrap_or_default()
+        })
+        .collect();
+    let longest = lists.iter().map(Vec::len).max().unwrap_or(0);
+    let mut iters: Vec<_> = lists.into_iter().map(Vec::into_iter).collect();
+    let mut out = vec![];
+    for _ in 0..longest {
+        out.extend(iters.iter_mut().filter_map(Iterator::next));
+    }
+    out
+}
+
+fn items_of(body: &str, source: &str) -> Vec<Pick> {
+    body.split("<item>")
+        .skip(1)
+        .filter_map(|item| {
+            let item = item.split("</item>").next()?;
+            let image = image_of(item)?.replace("http://", "https://");
+            let title = clean(tag(item, "title")?);
+            let link = clean(tag(item, "link")?);
+            let summary = shorten(&strip_html(&clean(tag(item, "description").unwrap_or(""))), 110);
+            Some(Pick { source: source.to_string(), title, summary, image, link })
+        })
+        .collect()
 }
 
 fn tag<'a>(s: &'a str, name: &str) -> Option<&'a str> {
@@ -108,7 +133,7 @@ fn attr(s: &str, key: &str) -> Option<String> {
 fn clean(s: &str) -> String {
     s.replace("<![CDATA[", "").replace("]]>", "")
         .replace("&#8217;", "’").replace("&#8216;", "‘").replace("&#8220;", "“").replace("&#8221;", "”")
-        .replace("&#8211;", "–").replace("&#8212;", "—").replace("&#038;", "&").replace("&nbsp;", " ")
+        .replace("&#039;", "'").replace("&#8230;", "…").replace("&#8211;", "–").replace("&#8212;", "—").replace("&#038;", "&").replace("&nbsp;", " ")
         .replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'").replace("&amp;", "&")
         .trim().to_string()
 }
@@ -143,6 +168,20 @@ mod tests {
         let feeds = [super::Feed { source: "designboom".into(), url: "https://www.designboom.com/design/feed/".into() }];
         for p in super::picks(&feeds) {
             println!("{}\n{}\n{}", p.title, p.image, p.summary);
+        }
+    }
+}
+
+#[cfg(test)]
+mod pin_tests {
+    // 네트워크 필요: cargo test pin_pages -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn pin_pages() {
+        let feeds = crate::data::Config::default().picks;
+        for page in [1, 2] {
+            let p = super::pins(&feeds, page);
+            println!("page {page}: {} pins, first = {} / {}", p.len(), p[0].source, p[0].title);
         }
     }
 }

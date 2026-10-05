@@ -172,6 +172,81 @@ function renderNews(items) {
   fitWindow();
 }
 
+// --- 핀 보드: 가구·제품을 이미지 중심으로, 스크롤하면 다음 쪽을 계속 붙인다 --------------
+
+// 우선 이 테마에서만 쓴다. 마음에 들면 다른 테마에도 넣는다
+const PIN_THEMES = ['glass'];
+const PIN_COLS = 4;
+const PIN_MAX = 400;                            // 이미지가 계속 쌓이면 메모리를 먹으므로 여기서 멈춘다
+const pinMode = () => PIN_THEMES.includes(document.documentElement.dataset.theme);
+let pinCols = [];
+let pinPage = 0;
+let pinBusy = false;
+const pinSeen = new Set();
+
+function setupPins() {
+  const box = $('pins');
+  box.innerHTML = '';
+  pinCols = Array.from({ length: PIN_COLS }, () => {
+    const c = document.createElement('div');
+    c.className = 'col';
+    box.append(c);
+    return c;
+  });
+  pinPage = 0;
+  pinSeen.clear();
+}
+
+// 이미지를 먼저 받아 원래 비율을 알아낸 뒤, 가장 짧은 열에 붙인다
+function loadImage(src) {
+  return new Promise((res) => {
+    const img = new Image();
+    img.decoding = 'async';
+    img.referrerPolicy = 'no-referrer';
+    img.onload = () => res(img.naturalWidth ? img : null);
+    img.onerror = () => res(null);
+    img.src = src;
+  });
+}
+
+function placePin(p, img) {
+  img.width = img.naturalWidth;
+  img.height = img.naturalHeight;
+  const a = document.createElement('a');
+  a.href = '#';
+  a.className = 'pin';
+  a.append(img);
+  a.insertAdjacentHTML('beforeend', `<span class="cap"><em>${esc(p.source)}</em><b>${esc(p.title)}</b></span>`);
+  a.addEventListener('click', (e) => { e.preventDefault(); invoke('open_link', { link: p.link }); });
+  pinCols.reduce((m, c) => (c.offsetHeight < m.offsetHeight ? c : m)).append(a);
+}
+
+async function loadPins() {
+  if (!pinMode() || pinBusy || pinSeen.size >= PIN_MAX) return;
+  pinBusy = true;
+  let items = [];
+  try { items = await invoke('pins', { page: pinPage + 1 }); } catch {}
+  if (items.length) pinPage++;
+  items = items.filter((p) => !pinSeen.has(p.link) && pinSeen.add(p.link));
+  // 12장씩 한꺼번에 받고, 순서대로 붙인다
+  for (let i = 0; i < items.length; i += 12) {
+    const chunk = items.slice(i, i + 12);
+    const imgs = await Promise.all(chunk.map((p) => loadImage(p.image)));
+    chunk.forEach((p, k) => imgs[k] && placePin(p, imgs[k]));
+    fitWindow();
+  }
+  pinBusy = false;
+}
+
+more.addEventListener('scroll', () => {
+  if (more.scrollTop + more.clientHeight > more.scrollHeight - 900) loadPins();
+}, { passive: true });
+
+function applyTheme(name) {
+  document.documentElement.dataset.theme = name;
+  stage.classList.toggle('pinmode', pinMode());
+}
+
 // --- 창 크기 ----------------------------------------------------------------
 
 let expanded = false;
@@ -179,7 +254,12 @@ let busy = false;
 
 // 위 여백 24 + 패널 + 손잡이 32 + 그림자 32 (+ 펼쳤으면 확장 영역)
 const openHeight = () => 24 + $('wrap').offsetHeight + 32 + 32;
-const fullHeight = () => openHeight() + more.offsetHeight;
+// 핀 모드에서는 확장 영역이 화면 높이 안에서 스크롤된다
+const moreMax = () => Math.max(240, screen.height - openHeight() - 40);
+const fullHeight = () => {
+  if (pinMode()) more.style.setProperty('--more-max', `${moreMax()}px`);
+  return openHeight() + more.offsetHeight;
+};
 const place = (width, height) => invoke('place', { width, height });
 
 function fitWindow() {
@@ -214,6 +294,7 @@ async function expand() {
   await wait(30); await frame();
   stage.classList.add('expanded');              // 그다음 위에서 아래로 펼친다
   setTimeout(() => { busy = false; }, 450);
+  if (pinMode() && !pinPage) loadPins();
 }
 
 async function collapse() {
@@ -222,6 +303,7 @@ async function collapse() {
   stage.classList.remove('expanded');
   await wait(450);                              // 접히는 모션이 끝난 뒤 창을 줄인다
   if (!expanded) {
+    more.scrollTop = 0;
     more.hidden = true;
     await place(OPEN_W, openHeight());
   }
@@ -234,6 +316,11 @@ $('grabber').addEventListener('click', () => (expanded ? collapse() : expand()))
 
 // 열린 창에서 아래로 굴리면 펼치고, 위로 굴리면 접는다. 할 일 목록 안에서는 목록이 먼저 스크롤된다
 stage.addEventListener('wheel', (e) => {
+  // 펼친 영역 안에서는 그 안을 스크롤하고, 맨 위에서 위로 굴리면 접는다
+  if (expanded && e.target.closest('#more') && more.scrollHeight > more.clientHeight + 2) {
+    if (e.deltaY < 0 && more.scrollTop <= 0) collapse();
+    return;
+  }
   const list = e.target.closest('#todos, #projects');
   if (list && list.scrollHeight > list.clientHeight) {
     const atEnd = e.deltaY > 0 ? list.scrollTop + list.clientHeight >= list.scrollHeight - 2 : list.scrollTop <= 0;
@@ -311,6 +398,7 @@ setInterval(refreshPicks, 60 * 60_000);
 refreshWeather();
 refreshNews();
 refreshPicks();
+setupPins();
 // 켤 때와 잠금을 풀 때: 화면 가운데 인사 → 위에서 패널이 내려온다
 let welcoming = false;
 async function welcome(delay = 300) {
@@ -320,7 +408,7 @@ async function welcome(delay = 300) {
   stage.classList.remove('expanded');
   stage.classList.add('hidden');
   more.hidden = true;
-  document.documentElement.dataset.theme = nextTheme();   // 패널이 숨어 있을 때 바꾼다
+  applyTheme(nextTheme());                       // 패널이 숨어 있을 때 바꾼다
   refresh();                                    // 자리를 비운 사이 바뀐 WORKLOG 반영
   await intro($('name').textContent, delay);
   await open();

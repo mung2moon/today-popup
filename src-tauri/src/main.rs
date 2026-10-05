@@ -53,6 +53,13 @@ async fn picks(state: State<'_, AppState>) -> Result<Vec<extra::Pick>, ()> {
     Ok(tauri::async_runtime::spawn_blocking(move || extra::picks(&feeds)).await.unwrap_or_default())
 }
 
+/// 핀 보드: 디자인 피드의 page 쪽 기사 전부 (이미지 있는 것)
+#[tauri::command]
+async fn pins(state: State<'_, AppState>, page: u32) -> Result<Vec<extra::Pick>, ()> {
+    let feeds = state.cfg.picks.clone();
+    Ok(tauri::async_runtime::spawn_blocking(move || extra::pins(&feeds, page)).await.unwrap_or_default())
+}
+
 #[tauri::command]
 fn open_link(link: String) {
     news::open(&link);
@@ -91,7 +98,7 @@ fn main() {
             });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![today, set_check, place, news, weather, picks, open_link])
+        .invoke_handler(tauri::generate_handler![today, set_check, place, news, weather, picks, pins, open_link])
         .run(tauri::generate_context!())
         .expect("tauri 실행 실패");
 }

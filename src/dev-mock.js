@@ -32,7 +32,14 @@ if (!window.__TAURI__) {
     ],
   };
   window.__MOCK__ = true;
-  window.__TAURI__ = { core: { invoke: async (cmd) => (cmd in data ? structuredClone(data[cmd]) : undefined) } };
+  // 핀 보드: 쪽마다 비율이 제각각인 예시 이미지 24장
+  data.pins = () => Array.from({ length: 24 }, (_, i) => {
+    const h = 160 + ((i * 97) % 220), hue = (i * 47) % 360;
+    return { source: ['Dezeen', 'Yanko Design', 'designboom'][i % 3], title: `Example pin ${i + 1}: a chair, a lamp or a shelf`,
+      summary: '', link: `#${Math.random()}`,
+      image: 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="240" height="${h}"><rect width="240" height="${h}" fill="hsl(${hue},30%,80%)"/></svg>`) };
+  });
+  window.__TAURI__ = { core: { invoke: async (cmd, args) => (typeof data[cmd] === 'function' ? data[cmd](args) : cmd in data ? structuredClone(data[cmd]) : undefined) } };
 }
 if (window.__MOCK__) {
   // 바탕화면 대신: 파란 하늘 + 초록 언덕
