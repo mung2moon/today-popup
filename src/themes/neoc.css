@@ -23,7 +23,6 @@
 [data-theme="neoc"] .count,
 [data-theme="neoc"] .card h2::after,
 [data-theme="neoc"] .tile em,
-[data-theme="neoc"] .pick h3,
 [data-theme="neoc"] .intro h1,
 [data-theme="neoc"] .intro p,
 [data-theme="neoc"] .tuck,
@@ -123,19 +122,12 @@
 
 /* --- 펼친 영역: 기운 사진 카드 + 스티커 뉴스 -------------------------------- */
 [data-theme="neoc"] .more { gap: 28px; }
-[data-theme="neoc"] .picks, [data-theme="neoc"] .news { gap: 24px; }
+[data-theme="neoc"] .news { gap: 24px; }
 [data-theme="neoc"] .tile { background: #fff; border: var(--n-line); border-radius: 16px; box-shadow: 6px 6px 0 var(--n-ink); color: var(--n-ink); }
 [data-theme="neoc"] .tile em {
   display: inline-block; font-size: 9.5px; color: #fff; background: var(--n-blue);
   border: 2px solid var(--n-ink); border-radius: 5px; padding: 2px 6px; margin-bottom: 8px;
 }
-[data-theme="neoc"] .pick { grid-template-columns: 116px 1fr; padding: 10px; }
-[data-theme="neoc"] .pick:nth-child(1) { transform: rotate(-1.5deg); box-shadow: 8px 8px 0 0 var(--n-yellow), 8px 8px 0 3px var(--n-ink); }
-[data-theme="neoc"] .pick:nth-child(2) { transform: rotate(1deg); box-shadow: 8px 8px 0 0 var(--n-blue), 8px 8px 0 3px var(--n-ink); }
-[data-theme="neoc"] .pick:nth-child(3) { transform: rotate(-.6deg); box-shadow: 8px 8px 0 0 var(--n-yellow), 8px 8px 0 3px var(--n-ink); }
-[data-theme="neoc"] .pick .img { width: 116px; height: 116px; border: 2.5px solid var(--n-ink); border-radius: 10px; }
-[data-theme="neoc"] .pick h3 { font-size: 13px; line-height: 1.25; }
-[data-theme="neoc"] .pick p { color: #33363b; }
 [data-theme="neoc"] .news .tile { font-weight: 700; font-size: 14px; }
 [data-theme="neoc"] .news .tile:nth-child(2) { background: var(--n-yellow); }
 
@@ -179,3 +171,15 @@
   width: fit-content; margin: 22px auto 0; padding: 7px 14px; font-size: 12px;
   background: var(--n-ink); color: #fff; border-radius: 99px; text-shadow: none;
 }
+
+/* 핀 보드: 굵은 테두리 + 딱딱한 그림자 스티커 카드 */
+[data-theme="neoc"] .pins, [data-theme="neoc"] .pins .col { gap: 20px; }
+[data-theme="neoc"] .pin { background: #fff; border: var(--n-line); border-radius: 16px; box-shadow: 6px 6px 0 var(--n-ink); color: var(--n-ink); }
+[data-theme="neoc"] .pin:hover { transform: translate(-2px, -2px); box-shadow: 8px 8px 0 var(--n-ink); }
+[data-theme="neoc"] .pin .ph { border-bottom: var(--n-line); }
+[data-theme="neoc"] .pin em {
+  display: inline-block; font-family: var(--wide); font-stretch: 125%; font-weight: 900; text-transform: uppercase;
+  font-size: 9.5px; color: #fff; background: var(--n-blue); border: 2px solid var(--n-ink); border-radius: 5px; padding: 2px 6px; margin-bottom: 6px;
+}
+[data-theme="neoc"] .pin b { font-family: var(--wide); font-stretch: 115%; font-weight: 800; font-size: 12.5px; text-transform: uppercase; line-height: 1.25; }
+[data-theme="neoc"] .pin.skeleton em { border: 0; }

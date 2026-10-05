@@ -153,17 +153,6 @@ function linkTiles(box, items) {
   }));
 }
 
-function renderPicks(items) {
-  const box = $('picks');
-  box.innerHTML = items.map((p, i) => `<a href="#" class="tile pick" data-i="${i}">`
-    + '<span class="img"></span>'
-    + `<span class="txt"><em>${esc(p.source)}</em><h3>${esc(p.title)}</h3><p>${esc(p.summary)}</p></span></a>`).join('');
-  // 주소에 이미 % 인코딩이 들어 있을 수 있어 문자열을 다시 만지지 않고 그대로 넣는다
-  box.querySelectorAll('.img').forEach((el, i) => { el.style.backgroundImage = `url("${items[i].image.replace(/"/g, '%22')}")`; });
-  linkTiles(box, items);
-  fitWindow();
-}
-
 function renderNews(items) {
   const box = $('news');
   box.innerHTML = items.map((n, i) => `<a href="#" class="tile" data-i="${i}">`
@@ -174,11 +163,8 @@ function renderNews(items) {
 
 // --- 핀 보드: 가구·제품을 이미지 중심으로, 스크롤하면 다음 쪽을 계속 붙인다 --------------
 
-// 우선 이 테마에서만 쓴다. 마음에 들면 다른 테마에도 넣는다
-const PIN_THEMES = ['glass'];
 const PIN_COLS = 4;
 const PIN_MAX = 400;                            // 이미지가 계속 쌓이면 메모리를 먹으므로 여기서 멈춘다
-const pinMode = () => PIN_THEMES.includes(document.documentElement.dataset.theme);
 let pinCols = [];
 let pinPage = 0;
 let pinBusy = false;
@@ -240,7 +226,7 @@ function fillPin(a, p) {
 }
 
 async function loadPins() {
-  if (!pinMode() || pinBusy || pinSeen.size >= PIN_MAX) return;
+  if (pinBusy || pinSeen.size >= PIN_MAX) return;
   pinBusy = true;
   const pending = Array.from({ length: 8 }, skeleton);   // 목록을 받는 동안에도 자리를 먼저 보여준다
   fitWindow();
@@ -261,7 +247,6 @@ more.addEventListener('scroll', () => {
 
 function applyTheme(name) {
   document.documentElement.dataset.theme = name;
-  stage.classList.toggle('pinmode', pinMode());
 }
 
 // --- 창 크기 ----------------------------------------------------------------
@@ -271,10 +256,10 @@ let busy = false;
 
 // 위 여백 24 + 패널 + 손잡이 32 + 그림자 32 (+ 펼쳤으면 확장 영역)
 const openHeight = () => 24 + $('wrap').offsetHeight + 32 + 32;
-// 핀 모드에서는 확장 영역이 화면 높이 안에서 스크롤된다
+// 확장 영역은 화면 높이 안에서 스크롤된다
 const moreMax = () => Math.max(240, screen.height - openHeight() - 40);
 const fullHeight = () => {
-  if (pinMode()) more.style.setProperty('--more-max', `${moreMax()}px`);
+  more.style.setProperty('--more-max', `${moreMax()}px`);
   return openHeight() + more.offsetHeight;
 };
 const place = (width, height) => invoke('place', { width, height });
@@ -311,7 +296,7 @@ async function expand() {
   await wait(30); await frame();
   stage.classList.add('expanded');              // 그다음 위에서 아래로 펼친다
   setTimeout(() => { busy = false; }, 450);
-  if (pinMode() && !pinPage) loadPins();
+  if (!pinPage) loadPins();
 }
 
 async function collapse() {
@@ -399,22 +384,13 @@ async function refreshWeather() {
   renderWeather(w);
   if (!w) setTimeout(refreshWeather, 60_000);
 }
-async function refreshPicks() {
-  let items = [];
-  try { items = await invoke('picks'); } catch {}
-  renderPicks(items);
-  if (!items.length) setTimeout(refreshPicks, 60_000);
-}
-
 tick();
 setInterval(tick, 10_000);
 setInterval(refresh, 60_000);                   // WORKLOG·README 가 바뀌면 1분 안에 반영
 setInterval(refreshNews, 30 * 60_000);
 setInterval(refreshWeather, 30 * 60_000);
-setInterval(refreshPicks, 60 * 60_000);
 refreshWeather();
 refreshNews();
-refreshPicks();
 setupPins();
 // 켤 때와 잠금을 풀 때: 화면 가운데 인사 → 위에서 패널이 내려온다
 let welcoming = false;
@@ -435,6 +411,6 @@ async function welcome(delay = 300) {
 window.__TAURI__.event?.listen('unlock', () => welcome(900));
 
 // 인터넷이 다시 연결되면 바로 새로 받는다 (켤 때 끊겨 있었어도 시간·할 일은 그대로 보인다)
-window.addEventListener('online', () => { refreshNews(); refreshWeather(); refreshPicks(); });
+window.addEventListener('online', () => { refreshNews(); refreshWeather(); if (!pinPage) loadPins(); });
 
 refresh().then(() => welcome());

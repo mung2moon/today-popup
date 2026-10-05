@@ -1,4 +1,4 @@
-//! 날씨(Open-Meteo)와 가구·제품 픽(디자인 매체 RSS: 이미지 + 짧은 설명).
+//! 날씨(Open-Meteo)와 가구·제품 핀 보드(디자인 매체 RSS: 이미지 + 제목).
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 
@@ -59,15 +59,6 @@ pub struct Pick {
     pub summary: String,
     pub image: String,
     pub link: String,
-}
-
-pub fn picks(feeds: &[Feed]) -> Vec<Pick> {
-    feeds.iter().filter_map(pick).collect()
-}
-
-fn pick(f: &Feed) -> Option<Pick> {
-    // 이미지가 있는 첫 기사
-    items_of(&get(&f.url)?, &f.source).into_iter().next()
 }
 
 /// 핀 보드용: 각 피드의 `page` 쪽(1부터)에서 이미지가 있는 기사를 전부 모아 피드끼리 번갈아 섞는다.
@@ -163,19 +154,6 @@ fn shorten(s: &str, n: usize) -> String {
     let cut: String = s.chars().take(n).collect();
     // 단어 중간에서 자르지 않는다
     format!("{}…", cut.rsplit_once(' ').map(|(a, _)| a).unwrap_or(&cut))
-}
-
-#[cfg(test)]
-mod tests {
-    // 네트워크가 필요해서 평소엔 건너뛴다: cargo test -- --ignored --nocapture
-    #[test]
-    #[ignore]
-    fn print_picks() {
-        let feeds = [super::Feed { source: "designboom".into(), url: "https://www.designboom.com/design/feed/".into() }];
-        for p in super::picks(&feeds) {
-            println!("{}\n{}\n{}", p.title, p.image, p.summary);
-        }
-    }
 }
 
 #[cfg(test)]

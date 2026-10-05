@@ -95,13 +95,9 @@
 
 /* --- 펼친 영역: 픽은 흰 칸, 뉴스는 세 가지 색 블록 ------------------------ */
 [data-theme="orchard"] .more { gap: 0; }
-[data-theme="orchard"] .picks, [data-theme="orchard"] .news { gap: 0; }
+[data-theme="orchard"] .news { gap: 0; }
 [data-theme="orchard"] .tile { border-radius: 0; box-shadow: none; background: transparent; }
 [data-theme="orchard"] .tile em { color: rgba(17,18,20,.55); margin-bottom: 8px; }
-[data-theme="orchard"] .pick { padding: 16px; border-right: 1px solid var(--o-line); border-bottom: 1px solid var(--o-line); }
-[data-theme="orchard"] .pick:last-child { border-right: 0; }
-[data-theme="orchard"] .pick .img { border-radius: 0; }
-[data-theme="orchard"] .pick h3 { font-family: var(--serif); font-weight: 400; font-size: 21px; line-height: 1.15; letter-spacing: 0; }
 [data-theme="orchard"] .news .tile { min-height: 132px; padding: 18px 20px; font-family: var(--serif); font-size: 22px; line-height: 1.15; }
 [data-theme="orchard"] .news .tile span { -webkit-line-clamp: 3; }
 [data-theme="orchard"] .news .tile:nth-child(1) { background: var(--o-lime); }
@@ -121,3 +117,14 @@
   background: var(--o-ink); color: var(--o-lime); text-shadow: none;
   font-family: var(--mono); font-size: 13px; letter-spacing: .14em; text-transform: uppercase;
 }
+
+/* 핀 보드: 각진 흰 칸, 고정폭 출처, 세리프 제목 */
+[data-theme="orchard"] .pins { padding: 16px; gap: 0; }
+[data-theme="orchard"] .pins .col { gap: 0; }
+[data-theme="orchard"] .pin { border-radius: 0; box-shadow: none; background: transparent; padding: 8px; }
+[data-theme="orchard"] .pin:hover { transform: none; box-shadow: none; background: rgba(17,18,20,.04); }
+[data-theme="orchard"] .pin .ph { border-radius: 0; }
+[data-theme="orchard"] .pin em { font-family: var(--mono); font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: rgba(17,18,20,.55); }
+[data-theme="orchard"] .pin b { font-family: var(--serif); font-weight: 400; font-size: 19px; line-height: 1.15; }
+[data-theme="orchard"] .pin .cap { padding: 10px 2px 6px; }
+[data-theme="orchard"] { --sk-base: rgba(17,18,20,.07); --sk-hi: rgba(255,255,255,.8); }

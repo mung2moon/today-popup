@@ -127,10 +127,6 @@
 /* --- 펼친 영역: 어두운 카드 픽 + 둥근 아이콘 뉴스 목록 ----------------------- */
 [data-theme="spectrum"] .tile { background: var(--s-card); border: 1px solid var(--s-line); border-radius: 22px; box-shadow: none; color: var(--s-text); }
 [data-theme="spectrum"] .tile em { color: var(--s-sub); }
-[data-theme="spectrum"] .pick { padding: 10px; }
-[data-theme="spectrum"] .pick .img { border-radius: 14px; }
-[data-theme="spectrum"] .pick h3 { font-family: 'Outfit', 'Pretendard Variable', sans-serif; font-weight: 600; font-size: 15px; }
-[data-theme="spectrum"] .pick p { color: var(--s-sub); }
 /* 뉴스: "Behance / Figma" 목록처럼 왼쪽에 흰 동그라미 */
 [data-theme="spectrum"] .news .tile { display: grid; grid-template-columns: 44px 1fr; column-gap: 14px; align-items: center; min-height: 0; padding: 14px 16px; }
 [data-theme="spectrum"] .news .tile::before {
@@ -166,3 +162,10 @@
 [data-theme="spectrum"] .intro p {
   font-family: 'Outfit', sans-serif; margin-top: 26px; font-size: 18px; color: #fff;
 }
+
+/* 핀 보드: 어두운 카드. 스켈레톤도 어두운 회색에 은은한 빛 */
+[data-theme="spectrum"] { --sk-base: rgba(255,255,255,.06); --sk-hi: rgba(255,255,255,.16); }
+[data-theme="spectrum"] .pin { background: var(--s-card); border: 1px solid var(--s-line); border-radius: 20px; box-shadow: none; color: var(--s-text); }
+[data-theme="spectrum"] .pin:hover { box-shadow: 0 16px 32px -16px rgba(0,0,0,.7); }
+[data-theme="spectrum"] .pin em { color: var(--s-sub); }
+[data-theme="spectrum"] .pin b { font-family: 'Outfit', 'Pretendard Variable', sans-serif; font-weight: 600; font-size: 14px; }

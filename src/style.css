@@ -16,6 +16,8 @@
   --glass-edge: rgba(255, 255, 255, 0.7);
   --card: rgba(255, 255, 255, 0.94);
   --well: rgba(20, 22, 26, 0.06);
+  --sk-base: rgba(20, 22, 26, .06);   /* 스켈레톤 자리 */
+  --sk-hi: rgba(255, 255, 255, .75);  /* 스켈레톤 위를 지나는 빛 */
   /* 프로젝트 상태 4색: 계획 중 · 진행 중 · 배송 대기 · 완료됨 */
   --plan: #ece7dc;   --plan-ink: #6b5e45;
   --active: #cfe1ff; --active-ink: #1d4f9a;
@@ -167,10 +169,8 @@ button { font: inherit; cursor: default; }
 .more[hidden], .hidden .more { display: none; }
 
 /* --- 핀 보드 (가구·제품): 이미지 중심 벽돌 쌓기, 스크롤하면 계속 나온다 ----------------- */
-.pins { display: none; }
-.pinmode .picks { display: none; }
-.pinmode .more { max-height: var(--more-max, 480px); overflow-y: auto; scrollbar-width: none; }
-.pinmode .pins { display: flex; gap: 16px; align-items: flex-start; }
+.more { max-height: var(--more-max, 480px); overflow-y: auto; scrollbar-width: none; }
+.pins { display: flex; gap: 16px; align-items: flex-start; }
 .pins .col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
 .pin {
   display: block; overflow: hidden; border-radius: var(--r-card); background: var(--card); color: inherit; text-decoration: none;
@@ -186,16 +186,16 @@ button { font: inherit; cursor: default; }
 
 /* 스켈레톤: 이미지 자리와 글 두 줄을 회색으로, 그 위로 빛이 지나간다 */
 .pin.skeleton { pointer-events: none; box-shadow: none; }
-.pin.skeleton .cap em, .pin.skeleton .cap b { height: 10px; border-radius: 99px; background: var(--well); }
+.pin.skeleton .cap em, .pin.skeleton .cap b { height: 10px; border-radius: 99px; }
 .pin.skeleton .cap em { width: 34%; margin-bottom: 8px; }
 .pin.skeleton .cap b { width: 82%; height: 12px; }
 .pin.skeleton .ph, .pin.skeleton .cap em, .pin.skeleton .cap b {
-  background: linear-gradient(100deg, rgba(20,22,26,.06) 30%, rgba(255,255,255,.75) 50%, rgba(20,22,26,.06) 70%) 0 0 / 300% 100%;
+  background: linear-gradient(100deg, var(--sk-base) 30%, var(--sk-hi) 50%, var(--sk-base) 70%) 0 0 / 300% 100%;
   animation: shimmer 1.4s linear infinite;
 }
 @keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .pin.skeleton .ph, .pin.skeleton .cap em, .pin.skeleton .cap b { animation: none; background: var(--well); }
+  .pin.skeleton .ph, .pin.skeleton .cap em, .pin.skeleton .cap b { animation: none; background: var(--sk-base); }
 }
 .pin .cap { display: block; padding: 10px 12px 12px; }
 .pin em { display: block; font-style: normal; font-size: 11px; color: var(--ink-3); margin-bottom: 2px; }
@@ -203,8 +203,8 @@ button { font: inherit; cursor: default; }
 @keyframes pin-in { from { opacity: 0; transform: translateY(14px); } }
 .pins-tail { height: 1px; }
 
-.picks, .news { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-.picks:empty, .news:empty { display: none; }
+.news { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.news:empty { display: none; }
 .tile {
   display: block; background: var(--card); border-radius: var(--r-card); color: inherit; text-decoration: none;
   box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 8px 24px -12px rgba(0,0,0,.12);
@@ -212,14 +212,6 @@ button { font: inherit; cursor: default; }
 }
 .tile:active { transform: scale(.98); }
 .tile em { display: block; font-style: normal; font-size: 12px; color: var(--ink-3); margin-bottom: 4px; }
-
-.pick { display: grid; grid-template-columns: 112px 1fr; gap: 12px; padding: 8px; min-height: 128px; }
-.pick .img { width: 112px; height: 112px; border-radius: var(--r-row); background: var(--well) center / cover no-repeat; }
-.pick .txt { padding: 4px 4px 4px 0; min-width: 0; }
-.pick h3 { font-size: 14px; font-weight: 600; line-height: 1.35; letter-spacing: -0.01em;
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.pick p { margin-top: 4px; font-size: 12.5px; line-height: 1.45; color: var(--ink-2);
-  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 
 .news .tile { padding: 12px 16px; font-size: 13.5px; line-height: 1.4; min-height: 88px; }
 .news .tile span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
