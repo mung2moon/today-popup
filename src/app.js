@@ -86,6 +86,7 @@ function summary(t) {
   const left = t.todos.filter((x) => !x.done).length;
   $('left').textContent = left;
   $('countNum').textContent = left;
+  $('progressFill').style.width = t.todos.length ? `${(1 - left / t.todos.length) * 100}%` : '0%';
   $('headline').innerHTML = !t.todos.length ? '오늘은<br>정해진 일이 없어요.'
     : left ? `오늘 할 일<br>${left}가지가 남았어요.` : '다 끝냈어요.<br>잘하셨어요.';
 }
@@ -236,7 +237,7 @@ stage.addEventListener('wheel', (e) => {
 // --- 테마 -------------------------------------------------------------------
 
 // 잠금을 풀 때마다 다음 테마로. 주소에 ?theme=이름 을 붙이면 그 테마로 고정 (미리보기용)
-const THEMES = ['glass', 'orchard'];
+const THEMES = ['glass', 'orchard', 'neoc'];
 function nextTheme() {
   const fixed = new URLSearchParams(location.search).get('theme') || pinnedTheme;
   if (fixed) return fixed;
@@ -251,7 +252,9 @@ async function intro(name, delay) {
   const box = $('intro');
   const g = nextGreeting();
   $('introGreet').textContent = `${g},`;
-  $('introName').textContent = g === 'Still up' ? `${name}?` : name;
+  // 한 글자씩 나눠 둔다 (테마에 따라 글자 타일로 보여준다)
+  const nm = g === 'Still up' ? `${name}?` : name;
+  $('introName').innerHTML = [...nm].map((c, i) => `<span class="ch" style="--k:${i}">${esc(c)}</span>`).join('');
   $('introSub').textContent = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
   await place(screen.width, screen.height);     // 화면 전체를 비우고 가운데에
   await wait(30);

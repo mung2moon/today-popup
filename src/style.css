@@ -76,7 +76,7 @@ button { font: inherit; cursor: default; }
   margin-top: 16px; font-variant-numeric: tabular-nums;
 }
 .clock .c { color: var(--ink-3); }
-.count { display: none; }        /* 다른 테마에서 쓴다 */
+.count, .progress { display: none; }        /* 다른 테마에서 쓴다 */
 .date { font-family: 'Outfit', sans-serif; font-size: 17px; color: var(--ink-2); margin-top: 8px; }
 .weather { display: flex; align-items: center; gap: 8px; margin-top: 16px; min-height: 32px; }
 .weather[hidden] { display: none; }
