@@ -169,3 +169,6 @@
 [data-theme="spectrum"] .pin:hover { box-shadow: 0 16px 32px -16px rgba(0,0,0,.7); }
 [data-theme="spectrum"] .pin em { color: var(--s-sub); }
 [data-theme="spectrum"] .pin b { font-family: 'Outfit', 'Pretendard Variable', sans-serif; font-weight: 600; font-size: 14px; }
+
+/* 판의 overflow: hidden 이 펼친 영역의 스크롤까지 막지 않게 */
+[data-theme="spectrum"] .more.glass { overflow-x: hidden; overflow-y: auto; }

@@ -128,3 +128,6 @@
 [data-theme="orchard"] .pin b { font-family: var(--serif); font-weight: 400; font-size: 19px; line-height: 1.15; }
 [data-theme="orchard"] .pin .cap { padding: 10px 2px 6px; }
 [data-theme="orchard"] { --sk-base: rgba(17,18,20,.07); --sk-hi: rgba(255,255,255,.8); }
+
+/* 판의 overflow: hidden 이 펼친 영역의 스크롤까지 막지 않게 */
+[data-theme="orchard"] .more.glass { overflow-x: hidden; overflow-y: auto; }
