@@ -14,12 +14,17 @@ use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
 use windows::Win32::Graphics::Gdi::{RedrawWindow, ScreenToClient, RDW_ALLCHILDREN, RDW_ERASE, RDW_INVALIDATE, RDW_UPDATENOW};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
+/// 떠 있는 창(팝업)을 `parent` 의 자식 창으로 바꿔 붙인다
+unsafe fn adopt(hwnd: HWND, parent: HWND) {
+    let style = GetWindowLongPtrW(hwnd, GWL_STYLE);
+    SetWindowLongPtrW(hwnd, GWL_STYLE, (style & !(WS_POPUP.0 as isize)) | WS_CHILD.0 as isize);
+    let _ = SetParent(hwnd, Some(parent));
+}
+
 pub fn attach(hwnd: HWND) {
     unsafe {
         let Ok(progman) = FindWindowW(w!("Progman"), None) else { return };
-        let style = GetWindowLongPtrW(hwnd, GWL_STYLE);
-        SetWindowLongPtrW(hwnd, GWL_STYLE, (style & !(WS_POPUP.0 as isize)) | WS_CHILD.0 as isize);
-        let _ = SetParent(hwnd, Some(progman));
+        adopt(hwnd, progman);
         let _ = SetWindowPos(hwnd, Some(HWND_TOP), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
     }
 }
@@ -64,11 +69,9 @@ pub fn attach_wall(hwnd: HWND, x: i32, y: i32, w: i32, h: i32) {
         let _ = SendMessageTimeoutW(progman, 0x052C, WPARAM(0xD), LPARAM(1), SMTO_NORMAL, 1000, None);
         let Some(worker) = FindWindowExW(Some(progman), None, w!("WorkerW"), None).ok().or_else(|| legacy_worker()) else { return };
 
-        let style = GetWindowLongPtrW(hwnd, GWL_STYLE);
-        SetWindowLongPtrW(hwnd, GWL_STYLE, (style & !(WS_POPUP.0 as isize)) | WS_CHILD.0 as isize);
+        adopt(hwnd, worker);
         let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
-        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex | WS_EX_NOACTIVATE.0 as isize);
-        let _ = SetParent(hwnd, Some(worker));
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex | WS_EX_NOACTIVATE.0 as isize);   // 배경은 눌러도 앞으로 나오지 않게
         let mut pt = POINT { x, y };
         let _ = ScreenToClient(worker, &mut pt);
         let _ = SetWindowPos(hwnd, Some(HWND_TOP), pt.x, pt.y, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);

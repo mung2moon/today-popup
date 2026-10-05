@@ -35,6 +35,7 @@ function nextGreeting() {
 
 const CHECK = '<span class="box"><svg viewBox="0 0 14 14"><path d="M2.5 7.5l3 3 6-7"/></svg></span>';
 
+const KINDS = [['wait', '배송 대기'], ['active', '진행 중'], ['plan', '계획 중'], ['done', '완료됨']];
 let pinnedTheme = null;
 let lastToday = '';
 
@@ -79,7 +80,6 @@ function render(t) {
   scrollFade(projects);
 
   // 상태별 개수 막대 (테마에 따라 보여준다)
-  const KINDS = [['wait', '배송 대기'], ['active', '진행 중'], ['plan', '계획 중'], ['done', '완료됨']];
   const n = Object.fromEntries(KINDS.map(([k]) => [k, t.projects.filter((p) => p.kind === k).length]));
   const max = Math.max(1, ...Object.values(n));
   $('stats').innerHTML = KINDS.map(([k, label]) =>
@@ -321,48 +321,48 @@ const tellWall = () => window.__TAURI__.event?.emit('wall-state', {
 });
 window.__TAURI__.event?.listen('wall-ready', tellWall);
 
-async function hide() {
-  expanded = false;
-  peeking = false; drag = 0;
-  stage.classList.remove('expanded', 'settled', 'peeking', 'dragging', 'armed-open');
+// 확장 영역을 접힌 상태로 되돌린다 (숨기기·접기·잠금 해제 인사가 같이 쓴다)
+function resetSheet() {
+  expanded = false; peeking = false; drag = 0;
+  stage.classList.remove('expanded', 'settled', 'peeking', 'dragging');
   more.style.removeProperty('--reveal');
-  stage.classList.add('hidden');
-  tellWall();
-  await wait(450);                              // 들어가는 모션이 끝난 뒤 창을 줄인다
-  if (stage.classList.contains('hidden')) {
-    more.hidden = true;
-    more.scrollTop = 0;
-    totop.classList.remove('show');
-    setupPins();
-    await place(...HIDDEN);
-  }
+  $('grabber').setAttribute('aria-label', '더 보기');
 }
 
+// 들어가는 모션이 끝난 뒤 확장 영역을 비우고 창을 줄인다. 핀 보드를 비워 메모리를 돌려준다 (다시 펼치면 첫 쪽부터)
+function emptySheet() {
+  more.hidden = true;
+  more.scrollTop = 0;
+  totop.classList.remove('show');
+  if (pinPage || pinBusy) setupPins();
+}
+
+async function hide() {
+  resetSheet();
+  stage.classList.add('hidden');
+  tellWall();
+  await wait(450);
+  if (!stage.classList.contains('hidden')) return;
+  emptySheet();
+  await place(...HIDDEN);
+}
+
+// 버튼으로 펼치기: 창을 먼저 늘리고 끝까지 펼친다
 async function expand() {
   if (expanded || busy || stage.classList.contains('hidden')) return;
-  busy = true; expanded = true;
-  more.hidden = false;
-  await place(OPEN_W, fullHeight());            // 창을 먼저 늘리고
+  busy = true;
+  await makeRoom();
   await wait(30); await frame();
-  stage.classList.add('expanded');              // 그다음 위에서 아래로 펼친다
-  stage.classList.remove('peeking', 'dragging');
-  more.style.removeProperty('--reveal');
-  $('grabber').setAttribute('aria-label', '접기');
-  setTimeout(() => { busy = false; if (expanded) stage.classList.add('settled'); }, 600);
-  if (!pinPage) loadPins();
+  commitExpand();
 }
 
 async function collapse() {
   if (!expanded || busy) return;
-  busy = true; expanded = false;
-  stage.classList.remove('expanded', 'settled');
-  $('grabber').setAttribute('aria-label', '더 보기');
-  await wait(450);                              // 접히는 모션이 끝난 뒤 창을 줄인다
+  busy = true;
+  resetSheet();
+  await wait(450);
   if (!expanded) {
-    more.scrollTop = 0;
-    totop.classList.remove('show');
-    more.hidden = true;
-    setupPins();                                 // 접으면 핀 보드를 비워 메모리를 돌려준다. 다시 펼치면 첫 쪽부터
+    emptySheet();
     await place(OPEN_W, openHeight());
   }
   busy = false;
@@ -446,7 +446,6 @@ function dragOut(dy) {
   }
   drag = Math.max(0, drag + dy);
   setReveal(Math.max(peeking ? PEEK : 0, rubber(drag, 300, 1)));
-  stage.classList.toggle('armed-open', drag >= OPEN_ARM);
   clearTimeout(dragTimer);
   dragTimer = setTimeout(releaseDrag, 180);      // 휠이 멈추면 '놓은' 것으로 본다
 }
@@ -454,13 +453,13 @@ function dragOut(dy) {
 function releaseDrag() {
   const go = drag >= OPEN_ARM;
   drag = 0;
-  stage.classList.remove('dragging', 'armed-open');
+  stage.classList.remove('dragging');
   if (go) return commitExpand();
   setReveal(peeking ? PEEK : 0);
   if (!peeking) settleClosed();
 }
 
-// 끌어낸 자리에서 끝까지: 창은 이미 늘어나 있으니 바로 펼친다
+// 끝까지 펼친다 (창은 이미 늘어나 있다: 끌기·살짝 보여주기·버튼 모두 여기로)
 function commitExpand() {
   expanded = true; busy = true;
   stage.classList.add('expanded');
@@ -477,7 +476,7 @@ async function settleClosed() {
   await wait(450);
   if (expanded || peeking || stage.classList.contains('dragging') || stage.classList.contains('hidden')) return;
   stage.classList.remove('peeking');
-  more.hidden = true;
+  emptySheet();
   await place(OPEN_W, openHeight());
 }
 
@@ -503,11 +502,11 @@ peekZone.forEach((el) => {
 });
 
 async function peek() {
-    if (!peeking || expanded || welcoming || stage.classList.contains('hidden')) return;
-    await makeRoom();
-    if (!peeking || expanded) return;
-    stage.classList.add('peeking');
-    if (!stage.classList.contains('dragging')) setReveal(PEEK);
+  if (!peeking || expanded || welcoming || stage.classList.contains('hidden')) return;
+  await makeRoom();
+  if (!peeking || expanded) return;
+  stage.classList.add('peeking');
+  if (!stage.classList.contains('dragging')) setReveal(PEEK);
 }
 // 드러난 부분을 누르면 펼친다 (안의 링크로 가지 않는다)
 more.addEventListener('click', (e) => {
@@ -582,10 +581,9 @@ let welcoming = false;
 async function welcome(delay = 300) {
   if (welcoming) return;
   welcoming = true;
-  expanded = false;
-  stage.classList.remove('expanded');
+  resetSheet();
   stage.classList.add('hidden');
-  more.hidden = true;
+  emptySheet();
   document.documentElement.dataset.theme = nextTheme();   // 패널이 숨어 있을 때 바꾼다
   tellWall();                                   // 배경도 같은 테마로. 인사 중에는 시계를 띄우지 않는다
   refresh();                                    // 자리를 비운 사이 바뀐 WORKLOG 반영
@@ -598,6 +596,6 @@ async function welcome(delay = 300) {
 window.__TAURI__.event?.listen('unlock', () => welcome(900));
 
 // 인터넷이 다시 연결되면 바로 새로 받는다 (켤 때 끊겨 있었어도 시간·할 일은 그대로 보인다)
-window.addEventListener('online', () => { refreshNews(); refreshWeather(); if (!pinPage) loadPins(); });
+window.addEventListener('online', () => { refreshNews(); refreshWeather(); if (expanded && !pinPage) loadPins(); });
 
 refresh().then(() => welcome());

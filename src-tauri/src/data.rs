@@ -192,7 +192,7 @@ pub fn collect_todos(entries: &[Entry], lookback: i64) -> Vec<(String, Option<St
     let mut seen: Vec<Option<String>> = vec![];
     let mut out = vec![];
     for (i, e) in entries.iter().enumerate() {
-        if day_number(&e.date).map_or(true, |d| newest - d > lookback) {
+        if day_number(&e.date).is_none_or(|d| newest - d > lookback) {
             break;
         }
         let mut here: Vec<Option<String>> = vec![];
