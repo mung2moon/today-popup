@@ -180,3 +180,6 @@
 /* 위로 당겨 접기 글자 */
 [data-theme="neoc"] .pull-hint { font-family: var(--wide); font-stretch: 125%; font-weight: 900; text-transform: uppercase; color: var(--n-ink); }
 [data-theme="neoc"] .armed .pull-hint { background: var(--n-yellow); color: var(--n-ink); border: 2.5px solid var(--n-ink); box-shadow: 3px 3px 0 var(--n-ink); }
+
+/* 확장 영역이 드러날 때 잘리는 모서리를 판 모서리에 맞춘다 */
+[data-theme="neoc"] { --sheet-r: 24px; }

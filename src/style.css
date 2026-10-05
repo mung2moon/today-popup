@@ -167,15 +167,29 @@ button { font: inherit; cursor: default; }
 .armed .grabber::before { background: var(--ink); left: 10px; right: 10px; }
 .hidden .grabber { opacity: 0; pointer-events: none; }
 
+/* 손잡이 줄: 패널 아래 한 줄 전체가 '살짝 보여주기' 영역 */
+.handle-row { position: relative; margin: 0 160px; }
+
 /* --- 확장 영역: 가구·제품 + 뉴스 ----------------------------------------- */
 .more {
   max-height: var(--more-max, 480px); overflow-y: auto; scrollbar-width: none;   /* 화면 높이 안에서 스크롤 */
   display: grid; gap: 16px;
   transform-origin: 50% 0;
-  transform: translateY(-24px) scale(.98); opacity: 0; pointer-events: none;
-  transition: transform .45s var(--ease-in), opacity .3s var(--ease-in);
-  will-change: transform, opacity;
+  /* 닫힘: 위에서부터 0px 만 드러난 상태. 열 때·닫을 때 모두 위에서 아래로 드러나고 같은 길로 들어간다.
+     음수 안쪽 여백은 그림자가 잘리지 않게, 둥글기는 테마의 판 모서리(--sheet-r)에 맞춘다 */
+  --reveal: 0px;
+  clip-path: inset(-60px -60px calc(100% - var(--reveal)) -60px round var(--sheet-r, 32px));
+  transform: translateY(-12px); opacity: 0; pointer-events: none;
+  transition: clip-path .45s var(--ease-in), transform .45s var(--ease-in), opacity .3s var(--ease-in) .1s;
+  will-change: transform, opacity, clip-path;
 }
+/* 손잡이에 마우스를 올리면 살짝, 휠로 끌면 굴린 만큼 드러난다 */
+.peeking .more, .dragging .more {
+  opacity: 1; transform: translateY(calc(var(--reveal) / 10 - 12px)); pointer-events: auto;
+  transition: clip-path .45s var(--ease-out), transform .45s var(--ease-out), opacity .2s var(--ease-out);
+}
+.dragging .more { transition: opacity .15s var(--ease-out); }   /* 끄는 동안은 1:1 로 따라온다 */
+.peeking:not(.dragging) .more { cursor: pointer; }
 /* 위로 당겨 접기: 판은 그대로, 안쪽 내용만 끌려 내려온다 (놓으면 스프링으로 돌아감) */
 .more { position: relative; }
 /* 내용이 내려오며 생긴 빈 공간 가운데에 '접기'. 당길수록 진해지고, 기준을 넘으면 알약으로 채워진다 */
@@ -189,7 +203,10 @@ button { font: inherit; cursor: default; }
 .armed .pull-hint { background: var(--ink); color: #fff; }
 .more > .news, .more > .pins { transform: translateY(var(--pull, 0px)); transition: transform .45s var(--ease-out); }
 .more.pulling > .news, .more.pulling > .pins { transition: none; }
-.expanded .more { transform: none; opacity: 1; pointer-events: auto; transition: transform .55s var(--ease-out), opacity .4s var(--ease-out); }
+.expanded .more {
+  clip-path: inset(-60px round var(--sheet-r, 32px)); transform: none; opacity: 1; pointer-events: auto; cursor: auto;
+  transition: clip-path .6s var(--ease-out), transform .6s var(--ease-out), opacity .3s var(--ease-out);
+}
 .more[hidden], .hidden .more { display: none; }
 
 /* --- 핀 보드 (가구·제품): 이미지 중심 벽돌 쌓기, 스크롤하면 계속 나온다 ----------------- */
@@ -304,7 +321,7 @@ button { font: inherit; cursor: default; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .panel, .hidden .panel, .more, .expanded .more { transform: none !important; transition: opacity .2s ease !important; }
+  .panel, .hidden .panel, .more, .expanded .more, .peeking .more, .dragging .more { transform: none !important; transition: opacity .2s ease !important; }
   .reveal, .hotzone:hover .reveal { transform: none; transition: none; }
   .intro .g, .intro .n, .intro p, .intro .line { transform: none !important; }
 }
