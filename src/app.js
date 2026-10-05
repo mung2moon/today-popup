@@ -277,7 +277,10 @@ async function loadPins() {
 }
 
 const totop = $('totop');
+// 맨 위에 '닿은 때'. 스크롤 관성으로 올라와 닿자마자 접히지 않게, 닿고 잠시 뒤부터만 당기기를 받는다
+let atTopSince = 0;
 more.addEventListener('scroll', () => {
+  atTopSince = more.scrollTop <= 0 ? atTopSince || performance.now() : 0;
   if (more.scrollTop + more.clientHeight > more.scrollHeight - 900) loadPins();
   totop.classList.toggle('show', more.scrollTop > 600);   // 한 화면쯤 내려가면 맨 위로 버튼
 }, { passive: true });
@@ -332,6 +335,7 @@ async function expand() {
   await place(OPEN_W, fullHeight());            // 창을 먼저 늘리고
   await wait(30); await frame();
   stage.classList.add('expanded');              // 그다음 위에서 아래로 펼친다
+  $('grabber').setAttribute('aria-label', '접기');
   setTimeout(() => { busy = false; }, 450);
   if (!pinPage) loadPins();
 }
@@ -340,6 +344,7 @@ async function collapse() {
   if (!expanded || busy) return;
   busy = true; expanded = false;
   stage.classList.remove('expanded');
+  $('grabber').setAttribute('aria-label', '더 보기');
   await wait(450);                              // 접히는 모션이 끝난 뒤 창을 줄인다
   if (!expanded) {
     more.scrollTop = 0;
@@ -355,11 +360,40 @@ $('tuck').addEventListener('click', hide);
 $('reveal').addEventListener('click', open);
 $('grabber').addEventListener('click', () => (expanded ? collapse() : expand()));
 
-// 열린 창에서 아래로 굴리면 펼치고, 위로 굴리면 접는다. 할 일 목록 안에서는 목록이 먼저 스크롤된다
+// --- 위로 당겨 접기 (Apple HIG·Material 의 시트 닫기처럼) --------------------------
+// 맨 위에서 위로 더 굴리면 펼친 영역이 저항을 받으며 끌려 내려오고, 기준을 넘긴 채 멈추면 접힌다.
+// 기준 전에 멈추면 제자리로 돌아간다. 스크롤 관성으로 맨 위에 닿은 직후 0.4초는 당기기로 치지 않는다
+const PULL_SETTLE = 400;                         // ms: 맨 위에 닿고 이만큼 지나야 당기기 시작
+const PULL_ARM = 220;                            // px: 이만큼 당기면 '놓으면 접힘'
+let pull = 0;
+let pullTimer;
+const rubber = (x, d = 260, c = 0.55) => (x * d * c) / (d + c * x);   // 멀리 당길수록 덜 따라온다
+
+function pullBy(dy) {
+  pull = Math.max(0, pull + dy);
+  more.style.transition = 'none';
+  more.style.transform = `translateY(${rubber(pull)}px)`;
+  stage.classList.toggle('armed', pull >= PULL_ARM);
+  clearTimeout(pullTimer);
+  pullTimer = setTimeout(releasePull, 180);      // 휠이 멈추면 '놓은' 것으로 본다
+}
+
+function releasePull() {
+  const go = pull >= PULL_ARM;
+  pull = 0;
+  stage.classList.remove('armed');
+  more.style.transition = '';
+  more.style.transform = '';                     // 제자리로 (스프링 곡선은 CSS 전환 그대로)
+  if (go) collapse();
+}
+
+// 열린 창에서 아래로 굴리면 펼친다. 할 일 목록 안에서는 목록이 먼저 스크롤된다
 stage.addEventListener('wheel', (e) => {
-  // 펼친 영역 안에서는 그 안을 스크롤하고, 맨 위에서 위로 굴리면 접는다
-  if (expanded && e.target.closest('#more') && more.scrollHeight > more.clientHeight + 2) {
-    if (e.deltaY < 0 && more.scrollTop <= 0) collapse();
+  // 펼친 영역 안: 그 안을 스크롤하고, 맨 위에 멈춘 뒤 위로 더 당길 때만 접기로 간다
+  if (expanded && e.target.closest('#more')) {
+    const atTop = more.scrollTop <= 0;
+    if (e.deltaY < 0 && atTop && (pull > 0 || performance.now() - atTopSince > PULL_SETTLE)) pullBy(-e.deltaY);
+    else if (e.deltaY > 0 && pull > 0) pullBy(-e.deltaY);   // 당기다 반대로 굴리면 되돌린다
     return;
   }
   const list = e.target.closest('#todos, #projects');
@@ -367,7 +401,7 @@ stage.addEventListener('wheel', (e) => {
     const atEnd = e.deltaY > 0 ? list.scrollTop + list.clientHeight >= list.scrollHeight - 2 : list.scrollTop <= 0;
     if (!atEnd) return;
   }
-  if (e.deltaY > 0) expand(); else if (e.deltaY < 0) collapse();
+  if (e.deltaY > 0) expand();
 }, { passive: true });
 
 // --- 테마 -------------------------------------------------------------------

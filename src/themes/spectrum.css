@@ -123,6 +123,8 @@
 [data-theme="spectrum"] .reveal .dot { background: var(--s-ring); color: #111; }
 [data-theme="spectrum"] .grabber::before { background: rgba(255,255,255,.55); }
 [data-theme="spectrum"] .grabber:hover::before { background: #fff; }
+[data-theme="spectrum"] .armed .grabber::before { background: #fff; }
+[data-theme="spectrum"] .grabber::after { background: #fff; color: #111; }
 
 /* --- 펼친 영역: 어두운 카드 픽 + 둥근 아이콘 뉴스 목록 ----------------------- */
 [data-theme="spectrum"] .tile { background: var(--s-card); border: 1px solid var(--s-line); border-radius: 22px; box-shadow: none; color: var(--s-text); }

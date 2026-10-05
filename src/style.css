@@ -152,9 +152,19 @@ button { font: inherit; cursor: default; }
   display: block; width: 64px; height: 24px; margin: 4px auto 4px; border: 0; background: none; position: relative;
   transition: opacity .3s;
 }
-.grabber::before { content: ''; position: absolute; left: 14px; right: 14px; top: 10px; height: 5px; border-radius: 99px; background: rgba(17,18,20,.28); transition: background .2s, transform .3s var(--ease-out); }
+.grabber::before { content: ''; position: absolute; left: 14px; right: 14px; top: 10px; height: 5px; border-radius: 99px; background: rgba(17,18,20,.28); transition: background .2s, left .3s var(--ease-out), right .3s var(--ease-out); }
 .grabber:hover::before { background: rgba(17,18,20,.5); }
-.expanded .grabber::before { transform: scaleX(.6); }
+/* 펼치면 막대를 짧게: 크기 비율(scale)로 줄이면 테두리까지 얇아지므로 길이만 바꾼다 */
+.expanded .grabber::before { left: 20px; right: 20px; }
+/* 마우스를 올리면 무엇을 하는 손잡이인지 말로 보여준다 */
+.grabber::after {
+  content: attr(aria-label); position: absolute; left: calc(100% + 6px); top: 50%; translate: 0 -50%;
+  padding: 3px 9px; border-radius: 99px; background: var(--ink); color: #fff; font-size: 11px; font-weight: 500; white-space: nowrap;
+  opacity: 0; transition: opacity .15s; pointer-events: none;
+}
+.grabber:hover::after, .armed .grabber::after { opacity: 1; }
+/* 위로 당겨 접기: 기준을 넘으면 손잡이가 진해져 "놓으면 접힌다" 를 알린다 */
+.armed .grabber::before { background: var(--ink); left: 10px; right: 10px; }
 .hidden .grabber { opacity: 0; pointer-events: none; }
 
 /* --- 확장 영역: 가구·제품 + 뉴스 ----------------------------------------- */

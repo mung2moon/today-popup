@@ -118,6 +118,7 @@
 [data-theme="neoc"] .reveal .dot { background: var(--n-yellow); color: var(--n-ink); }
 [data-theme="neoc"] .grabber::before { height: 10px; border-radius: 99px; background: var(--n-yellow); border: 2.5px solid var(--n-ink); top: 6px; }
 [data-theme="neoc"] .grabber:hover::before { background: #fff; }
+[data-theme="neoc"] .armed .grabber::before { background: var(--n-ink); }
 
 /* --- 펼친 영역: 기운 사진 카드 + 스티커 뉴스 -------------------------------- */
 [data-theme="neoc"] .more { gap: 28px; }
