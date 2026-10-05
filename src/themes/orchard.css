@@ -130,3 +130,6 @@
 
 /* 판의 overflow: hidden 이 펼친 영역의 스크롤까지 막지 않게 */
 [data-theme="orchard"] .more.glass { overflow-x: hidden; overflow-y: auto; }
+
+/* 맨 위로: 각진 라임 칸 */
+[data-theme="orchard"] .totop { border-radius: 0; background: var(--o-lime); color: var(--o-ink); box-shadow: 0 10px 24px -8px rgba(0,0,0,.4); }

@@ -172,3 +172,6 @@
 
 /* 판의 overflow: hidden 이 펼친 영역의 스크롤까지 막지 않게 */
 [data-theme="spectrum"] .more.glass { overflow-x: hidden; overflow-y: auto; }
+
+/* 맨 위로: 흰 동그라미 */
+[data-theme="spectrum"] .totop { background: #fff; color: #111; }

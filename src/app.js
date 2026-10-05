@@ -170,7 +170,7 @@ function renderNews(items) {
 // --- 핀 보드: 가구·제품을 이미지 중심으로, 스크롤하면 다음 쪽을 계속 붙인다 --------------
 
 const PIN_COLS = 4;
-const PIN_MAX = 400;                            // 이미지가 계속 쌓이면 메모리를 먹으므로 여기서 멈춘다
+const PIN_MAX = 2000;                           // 화면 밖 사진은 내려놓으므로 많이 쌓아도 메모리는 일정하다
 let pinCols = [];
 let pinPage = 0;
 let pinBusy = false;
@@ -188,6 +188,24 @@ function setupPins() {
   pinPage = 0;
   pinSeen.clear();
 }
+
+// 화면 밖 사진 내려놓기: 보이는 곳에서 1.5화면 넘게 멀어진 핀은 사진(디코딩된 비트맵)을 떼어
+// 메모리를 돌려준다. 자리 높이는 그대로라 스크롤이 튀지 않고, 다시 가까워지면 캐시에서 바로 붙인다
+const pinWatch = new IntersectionObserver((entries) => {
+  for (const { target: a, isIntersecting } of entries) {
+    const ph = a.querySelector('.ph');
+    const img = ph.querySelector('img');
+    if (isIntersecting && !img) {
+      const back = new Image();
+      back.decoding = 'async';
+      back.referrerPolicy = 'no-referrer';
+      back.src = a.dataset.src;
+      ph.append(back);
+    } else if (!isIntersecting && img) {
+      img.remove();
+    }
+  }
+}, { root: more, rootMargin: '150% 0px' });
 
 // 자리 먼저(스켈레톤): 이미지가 들어갈 자리와 글 두 줄을 회색으로 그려 두고 빛이 지나가게 한다.
 // 이미지가 오면 그 자리 높이를 실제 비율로 부드럽게 맞추고 사진을 보여준다
@@ -224,6 +242,8 @@ function fillPin(a, p) {
       ph.append(img);
       a.querySelector('.cap').innerHTML = `<em>${esc(p.source)}</em><b>${esc(p.title)}</b>`;
       a.classList.remove('skeleton');
+      a.dataset.src = p.image;
+      pinWatch.observe(a);
       a.addEventListener('click', (e) => { e.preventDefault(); invoke('open_link', { link: p.link }); });
       res();
     };
@@ -247,9 +267,12 @@ async function loadPins() {
   pinBusy = false;
 }
 
+const totop = $('totop');
 more.addEventListener('scroll', () => {
   if (more.scrollTop + more.clientHeight > more.scrollHeight - 900) loadPins();
+  totop.classList.toggle('show', more.scrollTop > 600);   // 한 화면쯤 내려가면 맨 위로 버튼
 }, { passive: true });
+totop.addEventListener('click', () => more.scrollTo({ top: 0, behavior: 'smooth' }));
 
 // --- 창 크기 ----------------------------------------------------------------
 
@@ -308,6 +331,7 @@ async function collapse() {
   await wait(450);                              // 접히는 모션이 끝난 뒤 창을 줄인다
   if (!expanded) {
     more.scrollTop = 0;
+    totop.classList.remove('show');
     more.hidden = true;
     await place(OPEN_W, openHeight());
   }

@@ -182,3 +182,6 @@
 }
 [data-theme="neoc"] .pin b { font-family: var(--wide); font-stretch: 115%; font-weight: 800; font-size: 12.5px; text-transform: uppercase; line-height: 1.25; }
 [data-theme="neoc"] .pin.skeleton em { border: 0; }
+
+/* 맨 위로: 노란 동그라미 + 굵은 테두리 */
+[data-theme="neoc"] .totop { background: var(--n-yellow); color: var(--n-ink); border: var(--n-line); box-shadow: 4px 4px 0 var(--n-ink); }

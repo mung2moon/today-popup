@@ -170,6 +170,18 @@ button { font: inherit; cursor: default; }
 .more[hidden], .hidden .more { display: none; }
 
 /* --- 핀 보드 (가구·제품): 이미지 중심 벽돌 쌓기, 스크롤하면 계속 나온다 ----------------- */
+/* 맨 위로: 펼친 영역을 내려가면 오른쪽 아래에 떠오른다 */
+.totop {
+  position: fixed; right: 54px; bottom: 56px; z-index: 5;
+  width: 44px; height: 44px; border: 0; border-radius: 50%; display: grid; place-items: center;
+  background: var(--ink); color: #fff; box-shadow: 0 10px 24px -8px rgba(0,0,0,.45);
+  opacity: 0; transform: translateY(12px) scale(.9); pointer-events: none;
+  transition: opacity .25s var(--ease-out), transform .35s var(--ease-out);
+}
+.totop svg { width: 16px; height: 16px; stroke: currentColor; stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.expanded .totop.show { opacity: 1; transform: none; pointer-events: auto; }
+.totop:active { transform: scale(.92) !important; }
+
 .pins { display: flex; gap: 16px; align-items: flex-start; }
 .pins .col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
 .pin {
