@@ -9,7 +9,9 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 
 use tauri::{Emitter, Manager, State, WebviewWindow};
-use windows::Win32::Foundation::HWND;
+use windows::core::w;
+use windows::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS, HWND};
+use windows::Win32::System::Threading::CreateMutexW;
 
 struct AppState {
     cfg: data::Config,
@@ -73,6 +75,13 @@ fn place(window: WebviewWindow, width: f64, height: f64) -> Result<(), String> {
 }
 
 fn main() {
+    // 하나만 띄운다: 이미 떠 있으면 바로 끝낸다.
+    // 두 개가 겹쳐 뜨면 테마가 서로 달라지고, 하나를 숨겼을 때 다른 하나가 잔상처럼 보인다
+    let _single = unsafe { CreateMutexW(None, true, w!(r"Local\today-popup")) };
+    if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
+        return;
+    }
+
     tauri::Builder::default()
         .setup(|app| {
             let dir = app.path().app_config_dir()?;
