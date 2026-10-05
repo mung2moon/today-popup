@@ -361,7 +361,8 @@ $('reveal').addEventListener('click', open);
 $('grabber').addEventListener('click', () => (expanded ? collapse() : expand()));
 
 // --- 위로 당겨 접기 (Apple HIG·Material 의 시트 닫기처럼) --------------------------
-// 맨 위에서 위로 더 굴리면 펼친 영역이 저항을 받으며 끌려 내려오고, 기준을 넘긴 채 멈추면 접힌다.
+// 맨 위에서 위로 더 굴리면 펼친 영역의 '안쪽 내용'(뉴스·핀)만 저항을 받으며 끌려 내려오고 (판은 제자리),
+// 기준을 넘긴 채 멈추면 접힌다.
 // 기준 전에 멈추면 제자리로 돌아간다. 스크롤 관성으로 맨 위에 닿은 직후 0.4초는 당기기로 치지 않는다
 const PULL_SETTLE = 400;                         // ms: 맨 위에 닿고 이만큼 지나야 당기기 시작
 const PULL_ARM = 220;                            // px: 이만큼 당기면 '놓으면 접힘'
@@ -372,8 +373,8 @@ const rubber = (x, d = 80, c = 0.55) => (x * d * c) / (d + c * x);
 
 function pullBy(dy) {
   pull = Math.max(0, pull + dy);
-  more.style.transition = 'none';
-  more.style.transform = `translateY(${rubber(pull)}px)`;
+  more.classList.add('pulling');
+  more.style.setProperty('--pull', `${rubber(pull)}px`);
   stage.classList.toggle('armed', pull >= PULL_ARM);
   clearTimeout(pullTimer);
   pullTimer = setTimeout(releasePull, 180);      // 휠이 멈추면 '놓은' 것으로 본다
@@ -383,8 +384,8 @@ function releasePull() {
   const go = pull >= PULL_ARM;
   pull = 0;
   stage.classList.remove('armed');
-  more.style.transition = '';
-  more.style.transform = '';                     // 제자리로 (스프링 곡선은 CSS 전환 그대로)
+  more.classList.remove('pulling');
+  more.style.setProperty('--pull', '0px');       // 제자리로 (스프링 곡선은 CSS 전환)
   if (go) collapse();
 }
 
