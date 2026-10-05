@@ -8,10 +8,10 @@
 use std::sync::OnceLock;
 
 use windows::core::w;
-use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::System::RemoteDesktop::{WTSRegisterSessionNotification, NOTIFY_FOR_THIS_SESSION};
 use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
-use windows::Win32::Graphics::Gdi::ScreenToClient;
+use windows::Win32::Graphics::Gdi::{RedrawWindow, ScreenToClient, RDW_ALLCHILDREN, RDW_ERASE, RDW_INVALIDATE, RDW_UPDATENOW};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 pub fn attach(hwnd: HWND) {
@@ -27,11 +27,25 @@ pub fn attach(hwnd: HWND) {
 /// 화면 좌표(물리 픽셀)로 창 위치·크기를 정한다. 자식 창이라 부모 기준 좌표로 바꿔 넣는다.
 pub fn place(hwnd: HWND, x: i32, y: i32, w: i32, h: i32) {
     unsafe {
+        let parent = GetParent(hwnd).ok();
+        // 줄어들기 전 자리 (부모 기준 좌표)
+        let mut old = RECT::default();
+        let _ = GetWindowRect(hwnd, &mut old);
         let mut pt = POINT { x, y };
-        if let Ok(parent) = GetParent(hwnd) {
-            let _ = ScreenToClient(parent, &mut pt);
+        if let Some(p) = parent {
+            let _ = ScreenToClient(p, &mut pt);
+            let mut a = POINT { x: old.left, y: old.top };
+            let mut b = POINT { x: old.right, y: old.bottom };
+            let _ = ScreenToClient(p, &mut a);
+            let _ = ScreenToClient(p, &mut b);
+            old = RECT { left: a.x, top: a.y, right: b.x, bottom: b.y };
         }
         let _ = SetWindowPos(hwnd, Some(HWND_TOP), pt.x, pt.y, w, h, SWP_NOACTIVATE);
+        // 창이 줄어 드러난 자리를 바탕화면(배경·아이콘 층)이 다시 그리게 한다.
+        // 안 하면 예전 위젯 그림이 잔상으로 남는다
+        if let Some(p) = parent {
+            let _ = RedrawWindow(Some(p), Some(&old), None, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_UPDATENOW);
+        }
     }
 }
 
