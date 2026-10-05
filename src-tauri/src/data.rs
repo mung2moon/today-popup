@@ -14,7 +14,12 @@ pub struct Config {
     pub projects_dir: PathBuf,
     pub news: Vec<NewsQuery>,
     pub weather: crate::extra::Place,
+    /// 핀 보드에 쓰는 디자인 피드 (이름은 예전 설정 파일과 맞추려고 그대로 둔다)
     pub picks: Vec<crate::extra::Feed>,
+    /// 테마를 하나로 고정할 때 이름 (glass · orchard · …). 비우면 잠금 해제마다 순환
+    pub theme: Option<String>,
+    /// 바탕화면 아이콘 뒤에 테마 배경을 깐다. false 면 Windows 배경 그대로
+    pub wall: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -46,6 +51,8 @@ impl Default for Config {
                 crate::extra::Feed { source: "Yanko Design".into(), url: "https://www.yankodesign.com/feed/".into() },
                 crate::extra::Feed { source: "designboom".into(), url: "https://www.designboom.com/design/feed/".into() },
             ],
+            theme: None,
+            wall: true,
         }
     }
 }
@@ -54,9 +61,13 @@ impl Default for Config {
 pub fn load_config(dir: &Path) -> Config {
     let path = dir.join("config.json");
     if let Ok(text) = fs::read_to_string(&path) {
-        if let Ok(cfg) = serde_json::from_str(&text) {
+        // 메모장·PowerShell 이 붙이는 BOM 은 떼고 읽는다
+        if let Ok(cfg) = serde_json::from_str(text.trim_start_matches('\u{feff}')) {
             return cfg;
         }
+        // 읽지 못해도 사용자가 고친 설정을 기본값으로 덮어쓰지 않는다. 깨진 파일은 옆에 남겨 둔다
+        let _ = fs::copy(&path, dir.join("config.broken.json"));
+        return Config::default();
     }
     let cfg = Config::default();
     let _ = fs::create_dir_all(dir);
@@ -88,8 +99,7 @@ pub struct Project {
 #[derive(Serialize)]
 pub struct Today {
     pub name: String,
-    /// WORKLOG 맨 위 기록의 날짜 줄, 예: "2026-09-25 (금)"
-    pub date: Option<String>,
+    pub theme: Option<String>,
     pub todos: Vec<Todo>,
     pub projects: Vec<Project>,
 }
@@ -99,7 +109,6 @@ pub fn today(cfg: &Config, checks: &Checks) -> Today {
     let names: Vec<String> = projects.iter().map(|p| p.name.clone()).collect();
     let text = fs::read_to_string(&cfg.worklog).unwrap_or_default();
     let entries = parse_entries(&text, &names);
-    let date = entries.first().map(|e| e.date.clone());
     let todos = collect_todos(&entries, LOOKBACK_DAYS)
         .into_iter()
         .map(|(date, project, text)| {
@@ -107,7 +116,7 @@ pub fn today(cfg: &Config, checks: &Checks) -> Today {
             Todo { done: checks.contains_key(&id), id, date, project, text }
         })
         .collect();
-    Today { name: cfg.name.clone(), date, todos, projects }
+    Today { name: cfg.name.clone(), theme: cfg.theme.clone(), todos, projects }
 }
 
 // --- WORKLOG ---------------------------------------------------------------
@@ -183,7 +192,7 @@ pub fn collect_todos(entries: &[Entry], lookback: i64) -> Vec<(String, Option<St
     let mut seen: Vec<Option<String>> = vec![];
     let mut out = vec![];
     for (i, e) in entries.iter().enumerate() {
-        if day_number(&e.date).map_or(true, |d| newest - d > lookback) {
+        if day_number(&e.date).is_none_or(|d| newest - d > lookback) {
             break;
         }
         let mut here: Vec<Option<String>> = vec![];
@@ -224,13 +233,17 @@ fn list_item(line: &str) -> Option<&str> {
 
 /// 기록 날짜 + 항목 내용으로 만든 id. 새 기록이 생기면 체크가 자연히 초기화된다.
 fn todo_id(date: &str, text: &str) -> String {
-    // FNV-1a: 빌드가 바뀌어도 값이 같아야 하므로 표준 해셔를 쓰지 않는다
+    format!("{:016x}", fnv(&format!("{date} {text}")))
+}
+
+/// FNV-1a: 빌드가 바뀌어도 값이 같아야 하므로 표준 해셔를 쓰지 않는다 (체크 id·사진 캐시 이름)
+pub fn fnv(s: &str) -> u64 {
     let mut h: u64 = 0xcbf29ce484222325;
-    for b in date.bytes().chain([0]).chain(text.bytes()) {
+    for b in s.bytes() {
         h ^= b as u64;
         h = h.wrapping_mul(0x100000001b3);
     }
-    format!("{h:016x}")
+    h
 }
 
 // --- 프로젝트 상태 ----------------------------------------------------------

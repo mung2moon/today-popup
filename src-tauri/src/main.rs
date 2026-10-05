@@ -4,12 +4,15 @@ mod data;
 mod desktop;
 mod extra;
 mod news;
+mod thumb;
 
 use std::path::PathBuf;
 use std::sync::Mutex;
 
 use tauri::{Emitter, Manager, State, WebviewWindow};
-use windows::Win32::Foundation::HWND;
+use windows::core::w;
+use windows::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS, HWND};
+use windows::Win32::System::Threading::CreateMutexW;
 
 struct AppState {
     cfg: data::Config,
@@ -47,10 +50,30 @@ async fn weather(state: State<'_, AppState>) -> Result<Option<extra::Weather>, (
     Ok(tauri::async_runtime::spawn_blocking(move || extra::weather(&place)).await.ok().flatten())
 }
 
+/// 핀 보드: 디자인 피드의 page 쪽 기사 전부 (이미지 있는 것)
 #[tauri::command]
-async fn picks(state: State<'_, AppState>) -> Result<Vec<extra::Pick>, ()> {
+async fn pins(state: State<'_, AppState>, page: u32) -> Result<Vec<extra::Pick>, ()> {
     let feeds = state.cfg.picks.clone();
-    Ok(tauri::async_runtime::spawn_blocking(move || extra::picks(&feeds)).await.unwrap_or_default())
+    Ok(tauri::async_runtime::spawn_blocking(move || extra::pins(&feeds, page)).await.unwrap_or_default())
+}
+
+/// 아이콘 뒤 배경 창을 만든다. 위젯이 처음 내려온 뒤 화면이 부른다
+/// (두 창을 동시에 만들면 위젯 화면이 가끔 시작하지 못했다: 4번 중 2번)
+#[tauri::command]
+async fn start_wall(app: tauri::AppHandle) -> Result<(), String> {
+    if app.get_webview_window("wall").is_some() || !app.state::<AppState>().cfg.wall {
+        return Ok(());
+    }
+    let cfg = app.config().app.windows.iter().find(|w| w.label == "wall").ok_or("wall 설정 없음")?.clone();
+    let wall = tauri::WebviewWindowBuilder::from_config(&app, &cfg).map_err(|e| e.to_string())?.build().map_err(|e| e.to_string())?;
+    let mon = wall.primary_monitor().map_err(|e| e.to_string())?.ok_or("모니터 없음")?;
+    wall.show().map_err(|e| e.to_string())?;
+    let (p, sz) = (*mon.position(), *mon.size());
+    let wall_hwnd = HWND(wall.hwnd().map_err(|e| e.to_string())?.0 as _);
+    desktop::attach_wall(wall_hwnd, p.x, p.y, sz.width as i32, sz.height as i32);
+    let main_hwnd = app.get_webview_window("main").and_then(|w| w.hwnd().ok()).map(|h| h.0 as isize).unwrap_or(0);
+    watch_desktop(app.clone(), p, sz, mon.scale_factor(), [main_hwnd, wall_hwnd.0 as isize]);
+    Ok(())
 }
 
 #[tauri::command]
@@ -71,9 +94,66 @@ fn place(window: WebviewWindow, width: f64, height: f64) -> Result<(), String> {
     Ok(())
 }
 
+/// 배경 창에 알린다: 바탕화면이 보이는지(2번/초), 배터리인지, 커서 위치(모니터 기준 CSS px, 30번/초).
+/// 가려져 있는 동안은 커서를 보내지 않는다 (배경도 움직임을 멈춘다)
+fn watch_desktop(app: tauri::AppHandle, pos: tauri::PhysicalPosition<i32>, size: tauri::PhysicalSize<u32>, k: f64, own: [isize; 2]) {
+    use windows::Win32::Foundation::RECT;
+    let mon = RECT { left: pos.x, top: pos.y, right: pos.x + size.width as i32, bottom: pos.y + size.height as i32 };
+    std::thread::spawn(move || {
+        let own = own.map(|h| HWND(h as _));
+        let (mut last_cur, mut last_vis, mut last_bat, mut n) = ((i32::MIN, 0), None, None, 0u32);
+        loop {
+            if n % 15 == 0 {
+                let vis = desktop::desktop_visible(mon, &own);
+                if last_vis != Some(vis) {
+                    last_vis = Some(vis);
+                    let _ = app.emit_to("wall", "wall-visible", vis);
+                }
+                let bat = desktop::on_battery();
+                if last_bat != Some(bat) {
+                    last_bat = Some(bat);
+                    let _ = app.emit_to("wall", "wall-battery", bat);
+                }
+            }
+            n = n.wrapping_add(1);
+            if last_vis == Some(true) {
+                let cur = desktop::cursor();
+                if cur != last_cur {
+                    last_cur = cur;
+                    let p = serde_json::json!({ "x": (cur.0 - pos.x) as f64 / k, "y": (cur.1 - pos.y) as f64 / k });
+                    let _ = app.emit_to("wall", "cursor", p);
+                }
+            }
+            std::thread::sleep(std::time::Duration::from_millis(33));
+        }
+    });
+}
+
 fn main() {
+    // 하나만 띄운다: 이미 떠 있으면 바로 끝낸다.
+    // 두 개가 겹쳐 뜨면 테마가 서로 달라지고, 하나를 숨겼을 때 다른 하나가 잔상처럼 보인다
+    let _single = unsafe { CreateMutexW(None, true, w!(r"Local\today-popup")) };
+    if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
+        return;
+    }
+
     tauri::Builder::default()
+        // 핀 사진: http://thumb.localhost/?u=<주소> 로 부르면 줄인 사진을 돌려준다
+        .register_asynchronous_uri_scheme_protocol("thumb", |ctx, request, responder| {
+            let cache = ctx.app_handle().path().app_cache_dir().unwrap_or_default().join("thumbs");
+            let url = request.uri().query().and_then(thumb::url_of);
+            std::thread::spawn(move || {
+                let res = match url.and_then(|u| thumb::serve(&cache, &u)) {
+                    Some((body, mime)) => tauri::http::Response::builder().header("Content-Type", mime).body(body),
+                    None => tauri::http::Response::builder().status(404).body(vec![]),
+                };
+                responder.respond(res.unwrap());
+            });
+        })
         .setup(|app| {
+            if let Ok(cache) = app.path().app_cache_dir() {
+                std::thread::spawn(move || thumb::prune(&cache.join("thumbs")));
+            }
             let dir = app.path().app_config_dir()?;
             let cfg = data::load_config(&dir);
             let checks_path = dir.join("checks.json");
@@ -91,7 +171,7 @@ fn main() {
             });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![today, set_check, place, news, weather, picks, open_link])
+        .invoke_handler(tauri::generate_handler![today, set_check, place, news, weather, pins, open_link, start_wall])
         .run(tauri::generate_context!())
         .expect("tauri 실행 실패");
 }

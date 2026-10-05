@@ -1,8 +1,8 @@
 //! Google News RSS 에서 칸마다 맨 위 기사 하나를 가져온다.
 use serde::Serialize;
-use std::time::Duration;
 
 use crate::data::NewsQuery;
+use crate::extra::get;
 
 #[derive(Serialize)]
 pub struct News {
@@ -12,8 +12,12 @@ pub struct News {
     pub link: String,
 }
 
+/// 칸들을 동시에 받는다 (차례로 받으면 칸 수만큼 기다린다). 순서는 설정 순서 그대로
 pub fn fetch(queries: &[NewsQuery]) -> Vec<News> {
-    queries.iter().filter_map(|q| fetch_one(q)).collect()
+    std::thread::scope(|sc| {
+        let handles: Vec<_> = queries.iter().map(|q| sc.spawn(move || fetch_one(q))).collect();
+        handles.into_iter().filter_map(|h| h.join().ok().flatten()).collect()
+    })
 }
 
 fn fetch_one(q: &NewsQuery) -> Option<News> {
@@ -25,7 +29,7 @@ fn fetch_one(q: &NewsQuery) -> Option<News> {
     } else {
         format!("https://news.google.com/rss/search?q={}&{LOCALE}", encode(&q.query))
     };
-    let body = ureq::get(&url).timeout(Duration::from_secs(10)).call().ok()?.into_string().ok()?;
+    let body = get(&url)?;
     let item = between(&body, "<item>", "</item>")?;
     let raw = unescape(between(item, "<title>", "</title>")?);
     let link = unescape(between(item, "<link>", "</link>")?);

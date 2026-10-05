@@ -5,6 +5,9 @@
 <title>today</title>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="themes/orchard.css">
+<link rel="stylesheet" href="themes/neoc.css">
+<link rel="stylesheet" href="themes/spectrum.css">
+<link rel="stylesheet" href="themes/aurora.css">
 </head>
 <body>
 <div class="intro" id="intro" hidden><div><div class="title"><h1><span class="g" id="introGreet"></span> <span class="n" id="introName"></span></h1><i class="line"></i></div><p id="introSub"></p></div></div>
@@ -18,18 +21,21 @@
         <div class="date" id="date"></div>
         <div class="weather" id="weather" hidden></div>
         <div class="headline" id="headline"></div>
-        <div class="count"><b id="countNum"></b><small>left today</small></div>
+        <div class="count"><b id="countNum"></b><small>left today</small><span class="done"><b id="doneNum"></b><small>done</small></span></div>
+        <div class="progress"><i id="progressFill"></i></div>
       </div>
       <div class="card todo"><h2 data-en="Next up">다음에 할 것</h2><ul id="todos"></ul></div>
-      <div class="card projects"><h2 data-en="Projects">프로젝트</h2><ul id="projects"></ul></div>
+      <div class="card projects"><h2 data-en="Projects">프로젝트</h2><div class="stats" id="stats"></div><ul id="projects"></ul></div>
     </section>
     <button class="tuck" id="tuck"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M1 7l4-4 4 4" stroke="#fff" stroke-width="1.6" fill="none"/></svg>숨기기</button>
   </div>
 
-  <button class="grabber" id="grabber" aria-label="더 보기"></button>
+  <div class="handle-row"><button class="grabber" id="grabber" aria-label="더 보기"></button></div>
+  <button class="totop" id="totop" aria-label="맨 위로"><svg viewBox="0 0 16 16"><path d="M8 13V3M3.5 7.5L8 3l4.5 4.5"/></svg></button>
   <div class="more glass" id="more" hidden>
-    <div class="picks" id="picks"></div>
+    <div class="pull-hint" aria-hidden="true">↑ 접기</div>
     <div class="news" id="news"></div>
+    <div class="pins" id="pins"></div>
   </div>
 
   <div class="hotzone"><button class="reveal" id="reveal"><span class="dot" id="left">0</span>오늘 할 일</button></div>
