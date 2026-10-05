@@ -487,6 +487,11 @@ async function welcome(delay = 300) {
 
 window.__TAURI__.event?.listen('unlock', () => welcome(900));
 
+// 바탕화면 사진 제목: 펼쳤을 때 손잡이 줄 오른쪽에 작게
+const showWallpaper = (p) => { $('wpTitle').textContent = p?.title || ''; };
+invoke('wallpaper').then(showWallpaper).catch(() => {});
+window.__TAURI__.event?.listen('wallpaper', (e) => showWallpaper(e.payload));
+
 // 인터넷이 다시 연결되면 바로 새로 받는다 (켤 때 끊겨 있었어도 시간·할 일은 그대로 보인다)
 window.addEventListener('online', () => { refreshNews(); refreshWeather(); if (!pinPage) loadPins(); });
 

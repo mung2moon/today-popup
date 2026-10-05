@@ -18,6 +18,7 @@ if (!window.__TAURI__) {
       ].map(([name, label, kind]) => ({ name, label, kind })),
     },
     weather: { temp: 16.4, high: 24, low: 14, code: 51, is_day: false },
+    wallpaper: { file: "", title: "A petaled panoply" },
     news: [
       { label: 'World', source: 'Reuters', title: 'Example: the biggest world story of the day goes here', link: '#' },
       { label: 'Cars', source: 'Carscoops', title: 'Example: Citroen is reviving the iconic 2CV as an affordable EV', link: '#' },

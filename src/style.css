@@ -167,6 +167,17 @@ button { font: inherit; cursor: default; }
 .armed .grabber::before { background: var(--ink); left: 10px; right: 10px; }
 .hidden .grabber { opacity: 0; pointer-events: none; }
 
+/* 손잡이 줄: 가운데 손잡이, 오른쪽 끝에 바탕화면 사진 제목 (펼쳤을 때만) */
+.handle-row { position: relative; }
+.wp-title {
+  position: absolute; right: 24px; top: 50%; translate: 0 -50%; max-width: 380px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-family: 'Outfit', 'Pretendard Variable', sans-serif; font-size: 12px; font-style: italic; color: rgba(255,255,255,.9);
+  text-shadow: 0 1px 3px rgba(0,0,0,.5), 0 2px 10px rgba(0,0,0,.35);
+  opacity: 0; transition: opacity .3s var(--ease-out); pointer-events: none;
+}
+.expanded .wp-title { opacity: 1; }
+
 /* --- 확장 영역: 가구·제품 + 뉴스 ----------------------------------------- */
 .more {
   max-height: var(--more-max, 480px); overflow-y: auto; scrollbar-width: none;   /* 화면 높이 안에서 스크롤 */

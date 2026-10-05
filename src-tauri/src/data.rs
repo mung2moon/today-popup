@@ -18,6 +18,8 @@ pub struct Config {
     pub picks: Vec<crate::extra::Feed>,
     /// 테마를 하나로 고정할 때 이름 (glass · orchard · …). 비우면 잠금 해제마다 순환
     pub theme: Option<String>,
+    /// 켤 때와 잠금 해제마다 바탕화면 사진을 바꾼다 (Spotlight / Bing)
+    pub wallpaper: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -50,6 +52,7 @@ impl Default for Config {
                 crate::extra::Feed { source: "designboom".into(), url: "https://www.designboom.com/design/feed/".into() },
             ],
             theme: None,
+            wallpaper: true,
         }
     }
 }

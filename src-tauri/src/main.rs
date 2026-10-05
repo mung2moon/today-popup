@@ -5,6 +5,7 @@ mod desktop;
 mod extra;
 mod news;
 mod thumb;
+mod wallpaper;
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -57,6 +58,23 @@ async fn pins(state: State<'_, AppState>, page: u32) -> Result<Vec<extra::Pick>,
     Ok(tauri::async_runtime::spawn_blocking(move || extra::pins(&feeds, page)).await.unwrap_or_default())
 }
 
+/// 지금 깔린 바탕화면 사진 (제목을 보여줄 때)
+#[tauri::command]
+fn wallpaper(app: tauri::AppHandle) -> Option<wallpaper::Photo> {
+    wallpaper::current(&app.path().app_cache_dir().ok()?.join("wallpapers"))
+}
+
+/// 다음 사진으로 바꾸고 화면에 제목을 알린다. 받는 데 시간이 걸릴 수 있어 별도 스레드에서
+fn next_wallpaper(app: &tauri::AppHandle) {
+    let Ok(cache) = app.path().app_cache_dir() else { return };
+    let app = app.clone();
+    std::thread::spawn(move || {
+        if let Some(photo) = wallpaper::rotate(&cache.join("wallpapers")) {
+            let _ = app.emit("wallpaper", photo);
+        }
+    });
+}
+
 #[tauri::command]
 fn open_link(link: String) {
     news::open(&link);
@@ -102,6 +120,7 @@ fn main() {
             }
             let dir = app.path().app_config_dir()?;
             let cfg = data::load_config(&dir);
+            let rotate_wallpaper = cfg.wallpaper;
             let checks_path = dir.join("checks.json");
             let checks = Mutex::new(data::load_checks(&checks_path));
             app.manage(AppState { cfg, checks_path, checks });
@@ -114,10 +133,16 @@ fn main() {
             let handle = app.handle().clone();
             desktop::on_unlock(HWND(win.hwnd()?.0 as _), move || {
                 let _ = handle.emit("unlock", ());
+                if rotate_wallpaper {
+                    next_wallpaper(&handle);
+                }
             });
+            if rotate_wallpaper {
+                next_wallpaper(app.handle());
+            }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![today, set_check, place, news, weather, pins, open_link])
+        .invoke_handler(tauri::generate_handler![today, set_check, place, news, weather, pins, open_link, wallpaper])
         .run(tauri::generate_context!())
         .expect("tauri 실행 실패");
 }
