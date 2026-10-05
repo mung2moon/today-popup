@@ -4,7 +4,6 @@ const $ = (id) => document.getElementById(id);
 const pad = (n) => String(n).padStart(2, '0');
 const tauri = window.__TAURI__;
 const root = document.documentElement;
-let paused = false;
 
 // --- 테마·패널 상태 ---------------------------------------------------------
 
@@ -15,7 +14,8 @@ function apply({ theme, open }) {
 
 if (tauri) {
   tauri.event.listen('wall-state', (e) => apply(e.payload));
-  tauri.event.listen('wall-visible', (e) => { paused = !e.payload; document.body.classList.toggle('paused', paused); });
+  tauri.event.listen('wall-visible', (e) => document.body.classList.toggle('paused', !e.payload));
+  tauri.event.listen('wall-battery', (e) => document.body.classList.toggle('battery', e.payload));
   tauri.event.listen('cursor', (e) => pointer(e.payload.x, e.payload.y));
   tauri.event.emit('wall-ready');               // 늦게 떴으면 지금 상태를 다시 받는다
 } else {
@@ -73,18 +73,3 @@ function frame() {
     el.classList.toggle('near', Math.hypot(px - cx, py - cy) < 140);
   });
 }
-
-// --- 흐르는 띠: 초당 12번만 옮긴다 ------------------------------------------------
-// 배경 창은 레이어드 창이라 한 픽셀만 움직여도 화면 전체를 다시 합성한다.
-// CSS 애니메이션(60fps)은 GPU 를 코어 하나의 약 10% 썼다
-const SPEED = 24;                                 // px/초
-const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-let offset = 0, last = performance.now();
-setInterval(() => {
-  const now = performance.now(), dt = (now - last) / 1000;
-  last = now;
-  if (paused || still || root.dataset.theme !== 'neoc') return;
-  const run = $('nRun');
-  offset = (offset + SPEED * dt) % (run.scrollWidth / 2);
-  run.style.transform = `translateX(${-offset.toFixed(1)}px)`;
-}, 1000 / 12);

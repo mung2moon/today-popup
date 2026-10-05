@@ -61,7 +61,7 @@ async fn pins(state: State<'_, AppState>, page: u32) -> Result<Vec<extra::Pick>,
 /// (두 창을 동시에 만들면 위젯 화면이 가끔 시작하지 못했다: 4번 중 2번)
 #[tauri::command]
 async fn start_wall(app: tauri::AppHandle) -> Result<(), String> {
-    if app.get_webview_window("wall").is_some() {
+    if app.get_webview_window("wall").is_some() || !app.state::<AppState>().cfg.wall {
         return Ok(());
     }
     let cfg = app.config().app.windows.iter().find(|w| w.label == "wall").ok_or("wall 설정 없음")?.clone();
@@ -69,8 +69,10 @@ async fn start_wall(app: tauri::AppHandle) -> Result<(), String> {
     let mon = wall.primary_monitor().map_err(|e| e.to_string())?.ok_or("모니터 없음")?;
     wall.show().map_err(|e| e.to_string())?;
     let (p, sz) = (*mon.position(), *mon.size());
-    desktop::attach_wall(HWND(wall.hwnd().map_err(|e| e.to_string())?.0 as _), p.x, p.y, sz.width as i32, sz.height as i32);
-    watch_desktop(app.clone(), p, sz, mon.scale_factor());
+    let wall_hwnd = HWND(wall.hwnd().map_err(|e| e.to_string())?.0 as _);
+    desktop::attach_wall(wall_hwnd, p.x, p.y, sz.width as i32, sz.height as i32);
+    let main_hwnd = app.get_webview_window("main").and_then(|w| w.hwnd().ok()).map(|h| h.0 as isize).unwrap_or(0);
+    watch_desktop(app.clone(), p, sz, mon.scale_factor(), [main_hwnd, wall_hwnd.0 as isize]);
     Ok(())
 }
 
@@ -92,19 +94,25 @@ fn place(window: WebviewWindow, width: f64, height: f64) -> Result<(), String> {
     Ok(())
 }
 
-/// 배경 창에 커서 위치(모니터 기준 CSS px)와 바탕화면이 보이는지를 알린다.
-/// 가려져 있는 동안은 커서를 보내지 않는다 (배경도 그리기를 멈춘다)
-fn watch_desktop(app: tauri::AppHandle, pos: tauri::PhysicalPosition<i32>, size: tauri::PhysicalSize<u32>, k: f64) {
+/// 배경 창에 알린다: 바탕화면이 보이는지(2번/초), 배터리인지, 커서 위치(모니터 기준 CSS px, 30번/초).
+/// 가려져 있는 동안은 커서를 보내지 않는다 (배경도 움직임을 멈춘다)
+fn watch_desktop(app: tauri::AppHandle, pos: tauri::PhysicalPosition<i32>, size: tauri::PhysicalSize<u32>, k: f64, own: [isize; 2]) {
     use windows::Win32::Foundation::RECT;
     let mon = RECT { left: pos.x, top: pos.y, right: pos.x + size.width as i32, bottom: pos.y + size.height as i32 };
     std::thread::spawn(move || {
-        let (mut last_cur, mut last_vis, mut n) = ((i32::MIN, 0), None, 0u32);
+        let own = own.map(|h| HWND(h as _));
+        let (mut last_cur, mut last_vis, mut last_bat, mut n) = ((i32::MIN, 0), None, None, 0u32);
         loop {
             if n % 15 == 0 {
-                let vis = desktop::desktop_visible(mon);
+                let vis = desktop::desktop_visible(mon, &own);
                 if last_vis != Some(vis) {
                     last_vis = Some(vis);
                     let _ = app.emit_to("wall", "wall-visible", vis);
+                }
+                let bat = desktop::on_battery();
+                if last_bat != Some(bat) {
+                    last_bat = Some(bat);
+                    let _ = app.emit_to("wall", "wall-battery", bat);
                 }
             }
             n = n.wrapping_add(1);
@@ -116,7 +124,7 @@ fn watch_desktop(app: tauri::AppHandle, pos: tauri::PhysicalPosition<i32>, size:
                     let _ = app.emit_to("wall", "cursor", p);
                 }
             }
-            std::thread::sleep(std::time::Duration::from_millis(33));   // 30Hz
+            std::thread::sleep(std::time::Duration::from_millis(33));
         }
     });
 }

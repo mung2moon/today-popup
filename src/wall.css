@@ -84,9 +84,12 @@ body { font-family: 'Outfit', sans-serif; -webkit-font-smoothing: antialiased; u
 .neoc .run {
   display: flex; white-space: nowrap; width: max-content;
   font-family: 'Archivo Wide', sans-serif; font-stretch: 125%; font-weight: 900; font-size: 24px; color: var(--yellow);
-  will-change: transform;   /* 움직임은 wall.js 가 초당 12번만 (레이어드 창은 움직일 때마다 화면 전체를 다시 합성한다) */
+  animation: run 90s linear infinite;   /* transform 만 움직여 GPU 가 합성만 한다 */
 }
 .neoc .run span { padding-right: 36px; }
+@keyframes run { to { transform: translateX(-50%); } }
+/* 배터리일 때는 계속 도는 띠만 멈춘다 (커서 반응은 남긴다) */
+.battery .neoc .run { animation-play-state: paused; }
 .neoc .run span:nth-child(3n+2) { color: #fff; }
 
 /* =========================================================================
@@ -118,5 +121,6 @@ body { font-family: 'Outfit', sans-serif; -webkit-font-smoothing: antialiased; u
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .neoc .run { animation: none; }
   .neoc .card, .neoc .sticker, .wclock { transition: opacity .3s !important; transform: rotate(var(--r, 0deg)) !important; }
 }

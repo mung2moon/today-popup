@@ -18,6 +18,8 @@ pub struct Config {
     pub picks: Vec<crate::extra::Feed>,
     /// 테마를 하나로 고정할 때 이름 (glass · orchard · …). 비우면 잠금 해제마다 순환
     pub theme: Option<String>,
+    /// 바탕화면 아이콘 뒤에 테마 배경을 깐다. false 면 Windows 배경 그대로
+    pub wall: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -50,6 +52,7 @@ impl Default for Config {
                 crate::extra::Feed { source: "designboom".into(), url: "https://www.designboom.com/design/feed/".into() },
             ],
             theme: None,
+            wall: true,
         }
     }
 }
@@ -58,9 +61,13 @@ impl Default for Config {
 pub fn load_config(dir: &Path) -> Config {
     let path = dir.join("config.json");
     if let Ok(text) = fs::read_to_string(&path) {
-        if let Ok(cfg) = serde_json::from_str(&text) {
+        // 메모장·PowerShell 이 붙이는 BOM 은 떼고 읽는다
+        if let Ok(cfg) = serde_json::from_str(text.trim_start_matches('\u{feff}')) {
             return cfg;
         }
+        // 읽지 못해도 사용자가 고친 설정을 기본값으로 덮어쓰지 않는다. 깨진 파일은 옆에 남겨 둔다
+        let _ = fs::copy(&path, dir.join("config.broken.json"));
+        return Config::default();
     }
     let cfg = Config::default();
     let _ = fs::create_dir_all(dir);

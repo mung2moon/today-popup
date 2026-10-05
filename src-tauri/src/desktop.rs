@@ -8,7 +8,7 @@
 use std::sync::OnceLock;
 
 use windows::core::w;
-use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::System::RemoteDesktop::{WTSRegisterSessionNotification, NOTIFY_FOR_THIS_SESSION};
 use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
 use windows::Win32::Graphics::Gdi::{RedrawWindow, ScreenToClient, RDW_ALLCHILDREN, RDW_ERASE, RDW_INVALIDATE, RDW_UPDATENOW};
@@ -54,8 +54,9 @@ pub fn place(hwnd: HWND, x: i32, y: i32, w: i32, h: i32) {
 /// 배경 창을 바탕화면 아이콘 **뒤**에 붙이고 (x, y, w, h) 화면 좌표(물리 픽셀)를 덮게 한다.
 ///
 /// 24H2 이후 Progman 안의 순서는 위젯 → SHELLDLL_DefView(아이콘) → WorkerW(배경 그림).
-/// Progman 이 리디렉션 비트맵 없이 합성해서, 그냥 자식 창은 어디에 넣어도 안 보였다.
-/// WorkerW 의 자식이면서 레이어드(불투명 255)일 때만 보이고, 아이콘이 그 위에 그려진다 (README spike).
+/// WebView2 는 DirectComposition 으로 그려서 WorkerW 의 자식이면 그대로 보이고, 아이콘이 그 위에 그려진다.
+/// 레이어드 창으로 만들지 않는다: 레이어드는 움직일 때마다 화면 전체를 GPU 에서 읽어와 다시 넘겨 끊긴다
+/// (GDI 로 그리는 창만 레이어드가 있어야 보였다, README spike).
 pub fn attach_wall(hwnd: HWND, x: i32, y: i32, w: i32, h: i32) {
     unsafe {
         let Ok(progman) = FindWindowW(w!("Progman"), None) else { return };
@@ -66,8 +67,7 @@ pub fn attach_wall(hwnd: HWND, x: i32, y: i32, w: i32, h: i32) {
         let style = GetWindowLongPtrW(hwnd, GWL_STYLE);
         SetWindowLongPtrW(hwnd, GWL_STYLE, (style & !(WS_POPUP.0 as isize)) | WS_CHILD.0 as isize);
         let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
-        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex | (WS_EX_LAYERED.0 | WS_EX_NOACTIVATE.0) as isize);
-        let _ = SetLayeredWindowAttributes(hwnd, COLORREF(0), 255, LWA_ALPHA);
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex | WS_EX_NOACTIVATE.0 as isize);
         let _ = SetParent(hwnd, Some(worker));
         let mut pt = POINT { x, y };
         let _ = ScreenToClient(worker, &mut pt);
@@ -87,27 +87,43 @@ unsafe fn legacy_worker() -> Option<HWND> {
     }
 }
 
-/// 바탕화면이 보이는가: 앞에 있는 창이 최대화됐거나 모니터를 다 덮으면 가려졌다고 본다
-pub fn desktop_visible(mon: RECT) -> bool {
+/// 바탕화면이 보이는가 (Lively 의 Grid 방식): 모니터에 24×15 점을 찍어 맨 위 창이 바탕화면인 점이
+/// 5% 넘으면 보인다고 본다. 최대화한 창 하나뿐 아니라 여러 창이 나란히 덮은 경우도 가려진 것으로 친다
+pub fn desktop_visible(mon: RECT, own: &[HWND]) -> bool {
+    const COLS: i32 = 24;
+    const ROWS: i32 = 15;
+    let (w, h) = (mon.right - mon.left, mon.bottom - mon.top);
+    let mut seen = 0;
+    for r in 0..ROWS {
+        for c in 0..COLS {
+            let p = POINT { x: mon.left + w * (2 * c + 1) / (2 * COLS), y: mon.top + h * (2 * r + 1) / (2 * ROWS) };
+            if is_desktop(unsafe { WindowFromPoint(p) }, own) {
+                seen += 1;
+            }
+        }
+    }
+    seen * 20 > COLS * ROWS // 5%
+}
+
+fn is_desktop(hwnd: HWND, own: &[HWND]) -> bool {
+    if hwnd.0.is_null() {
+        return true;
+    }
     unsafe {
-        let fg = GetForegroundWindow();
-        if fg.0.is_null() {
+        let top = GetAncestor(hwnd, GA_ROOT);
+        if own.contains(&top) {
             return true;
         }
         let mut name = [0u16; 32];
-        let n = GetClassNameW(fg, &mut name) as usize;
-        let class = String::from_utf16_lossy(&name[..n]);
-        if matches!(class.as_str(), "Progman" | "WorkerW" | "Shell_TrayWnd") {
-            return true;
-        }
-        if IsIconic(fg).as_bool() {
-            return true;
-        }
-        let mut r = RECT::default();
-        let _ = GetWindowRect(fg, &mut r);
-        let covers = r.left <= mon.left && r.top <= mon.top && r.right >= mon.right && r.bottom >= mon.bottom;
-        !(IsZoomed(fg).as_bool() || covers)
+        let n = GetClassNameW(top, &mut name) as usize;
+        matches!(String::from_utf16_lossy(&name[..n]).as_str(), "Progman" | "WorkerW" | "Shell_TrayWnd" | "Shell_SecondaryTrayWnd")
     }
+}
+
+/// 배터리로 돌고 있는가 (전원이 빠졌으면 계속 도는 애니메이션만 멈춘다)
+pub fn on_battery() -> bool {
+    let mut s = windows::Win32::System::Power::SYSTEM_POWER_STATUS::default();
+    unsafe { windows::Win32::System::Power::GetSystemPowerStatus(&mut s).is_ok() && s.ACLineStatus == 0 }
 }
 
 /// 커서 위치 (화면 좌표, 물리 픽셀)
