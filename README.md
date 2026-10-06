@@ -123,6 +123,8 @@ WORKLOG 는 `C:\dev\WORKLOG.md` 하나를 모든 프로젝트가 같이 쓴다 (
   띄운 위젯·Python 의 AppData 쓰기는 `%LOCALAPPDATA%\Packages\Claude_…\LocalCache\` 로 빠진다.
   그 안에서 진짜 AppData 를 읽어도 같은 가상 화면이 보인다. 작업 스케줄러·로그인으로 뜬 위젯은 진짜 AppData 를 쓴다.
   (사진 배경이 검게 나온 것도 이 때문: 사진은 가상 폴더에 받았는데 Windows 는 진짜 경로에서 찾았다.)
+  Store 판 Python 의 쓰기는 반대로 **진짜** 설정에 들어가, 측정용 `"theme": "neoc"` 가 남아 잠금 해제 때 테마가 안 바뀌었다 (2026-10-06 고침).
+  진짜 파일을 확인·수정할 때는 `explorer.exe C:\…\x.bat` 로 bat 를 실행한다 (패키지 밖에서 돈다).
 
 ## spike 결과: 아이콘 뒤 배경 창 (2026-10-05, Windows 11 26200)
 
