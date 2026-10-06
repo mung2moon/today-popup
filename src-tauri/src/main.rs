@@ -12,12 +12,23 @@ mod log {
     use std::io::Write;
 
     pub fn line(msg: &str) {
-        let Ok(base) = std::env::var("LOCALAPPDATA") else { return };
-        let dir = std::path::Path::new(&base).join("dev.mung2moon.today-popup");
+        // 작업 스케줄러로 띄우면 LOCALAPPDATA 환경 변수가 없어서, Windows 에 폴더 위치를 직접 묻는다
+        let Some(base) = local_app_data() else { return };
+        let dir = base.join("dev.mung2moon.today-popup");
         let _ = std::fs::create_dir_all(&dir);
         let t = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };
         if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(dir.join("today-popup.log")) {
             let _ = writeln!(f, "{:04}-{:02}-{:02} {:02}:{:02}:{:02} {msg}", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond);
+        }
+    }
+
+    fn local_app_data() -> Option<std::path::PathBuf> {
+        use windows::Win32::UI::Shell::{FOLDERID_LocalAppData, SHGetKnownFolderPath, KF_FLAG_DEFAULT};
+        unsafe {
+            let p = SHGetKnownFolderPath(&FOLDERID_LocalAppData, KF_FLAG_DEFAULT, None).ok()?;
+            let s = p.to_string().ok();
+            windows::Win32::System::Com::CoTaskMemFree(Some(p.0 as _));
+            s.map(Into::into)
         }
     }
 }

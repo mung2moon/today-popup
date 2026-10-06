@@ -37,7 +37,7 @@
 | `src/themes/*.css` | 테마별 색·글꼴·레이아웃 (기본 `style.css` 가 밝은 유리) |
 | `src/dev-mock.js` | 일반 브라우저로 열면 예시 데이터로 화면을 띄운다 (`.claude/launch.json` 의 `today-popup`) |
 | `src-tauri/src/news.rs` | Google News RSS (미국판 영어: World 섹션 맨 위, 디자인 매체, 3D 프린터 출시), 링크 열기 |
-| `install.bat` / `uninstall.bat` | 배포용 exe 빌드 + 시작프로그램 바로가기 / 제거 |
+| `install.bat` / `uninstall.bat` | 배포용 exe 빌드 + 작업 스케줄러 `today-popup` 등록(로그인·잠금 해제 때 실행) / 제거 |
 
 ## 설정
 
@@ -112,6 +112,17 @@ WORKLOG 는 `C:\dev\WORKLOG.md` 하나를 모든 프로젝트가 같이 쓴다 (
   ③ 그날 기록에 프로젝트 절이 하나뿐이면 그 프로젝트. 셋 다 아니면 맨 위 기록 것만 "기타" 로
 - 위젯에서 체크한 할 일은 `checks.json` 에 날짜·프로젝트·글로 남고, 마무리 명령어(`~/.claude/commands/` 에 있는 것, 이름은 매일 바뀐다)가 WORKLOG 의 그 줄에 `~~취소선~~` 을 긋는다. 위젯은 취소선 그은 할 일을 보여주지 않는다
 - 이 형식은 마무리 명령어에 반영되어 있다
+
+## 실행과 기록
+
+- **작업 스케줄러 `today-popup`:** 로그인할 때와 잠금을 풀 때마다 실행한다. 이미 떠 있으면 위젯이 바로 종료하므로(이름 있는 뮤텍스),
+  밤사이 꺼져도 잠금을 풀면 다시 뜬다. (2026-10-06 대기 모드에서 깨어난 뒤 위젯이 크래시 기록 없이 사라져 있었다.
+  같은 시각 그래픽 드라이버 응답 없음(LiveKernelEvent 141)·블루스크린 9f 보고가 있었지만 원인은 확정 못 함)
+- **기록:** 시작·창 파괴·종료 요청·종료·패닉을 `%LOCALAPPDATA%\dev.mung2moon.today-popup	oday-popup.log` 에 남긴다.
+- **주의 — Claude 데스크톱 앱에서 띄운 프로세스는 AppData 가 가상화된다.** Claude 앱이 MSIX 패키지라서, 그 안의 명령 창에서
+  띄운 위젯·Python 의 AppData 쓰기는 `%LOCALAPPDATA%\Packages\Claude_…\LocalCache\` 로 빠진다.
+  그 안에서 진짜 AppData 를 읽어도 같은 가상 화면이 보인다. 작업 스케줄러·로그인으로 뜬 위젯은 진짜 AppData 를 쓴다.
+  (사진 배경이 검게 나온 것도 이 때문: 사진은 가상 폴더에 받았는데 Windows 는 진짜 경로에서 찾았다.)
 
 ## spike 결과: 아이콘 뒤 배경 창 (2026-10-05, Windows 11 26200)
 
