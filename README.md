@@ -118,13 +118,29 @@ WORKLOG 는 `C:\dev\WORKLOG.md` 하나를 모든 프로젝트가 같이 쓴다 (
 - **작업 스케줄러 `today-popup`:** 로그인할 때와 잠금을 풀 때마다 실행한다. 이미 떠 있으면 위젯이 바로 종료하므로(이름 있는 뮤텍스),
   밤사이 꺼져도 잠금을 풀면 다시 뜬다. (2026-10-06 대기 모드에서 깨어난 뒤 위젯이 크래시 기록 없이 사라져 있었다.
   같은 시각 그래픽 드라이버 응답 없음(LiveKernelEvent 141)·블루스크린 9f 보고가 있었지만 원인은 확정 못 함)
-- **기록:** 시작·창 파괴·종료 요청·종료·패닉을 `%LOCALAPPDATA%\dev.mung2moon.today-popup	oday-popup.log` 에 남긴다.
+- **기록:** 시작·창 파괴·종료 요청·종료·패닉을 `%LOCALAPPDATA%\dev.mung2moon.today-popup\today-popup.log` 에 남긴다.
 - **주의 — Claude 데스크톱 앱에서 띄운 프로세스는 AppData 가 가상화된다.** Claude 앱이 MSIX 패키지라서, 그 안의 명령 창에서
   띄운 위젯·Python 의 AppData 쓰기는 `%LOCALAPPDATA%\Packages\Claude_…\LocalCache\` 로 빠진다.
   그 안에서 진짜 AppData 를 읽어도 같은 가상 화면이 보인다. 작업 스케줄러·로그인으로 뜬 위젯은 진짜 AppData 를 쓴다.
   (사진 배경이 검게 나온 것도 이 때문: 사진은 가상 폴더에 받았는데 Windows 는 진짜 경로에서 찾았다.)
   Store 판 Python 의 쓰기는 반대로 **진짜** 설정에 들어가, 측정용 `"theme": "neoc"` 가 남아 잠금 해제 때 테마가 안 바뀌었다 (2026-10-06 고침).
   진짜 파일을 확인·수정할 때는 `explorer.exe C:\…\x.bat` 로 bat 를 실행한다 (패키지 밖에서 돈다).
+
+## 홍보 영상 (`promo/`)
+
+실제 위젯·배경 화면(`src/`)을 무대(`promo/stage.html`)에 올리고 각본대로 마우스를 움직여 찍는다.
+뉴스·핀은 영상용 예시 그림이다 (진짜 기사·사진은 쓰지 않는다).
+
+```bash
+cd promo && npm install
+node record.mjs          # out/today-popup.mp4 (2560×1440, 60fps, 약 36초, 소리 없음)
+node record.mjs --draft  # out/draft.mp4 (1440×810, 30fps, 빠른 확인용)
+```
+
+- 필요: Chrome 또는 Edge(`BROWSER` 로 경로 지정), ffmpeg(`winget install Gyan.FFmpeg`, PATH 에 없으면 `FFMPEG` 로 지정)
+- **가상 시계(`clock.js`):** 한 장 찍는 데 실제로는 수십~수백 ms 가 걸려도 영상은 정확히 60fps 로 고르다.
+  모든 프레임의 setTimeout·rAF·Date 를 바꾸고, CSS 애니메이션·전환은 멈춰 둔 채 시각을 직접 맞춘다. 영상 속 시각은 일요일 9:41
+- 각본(장면 시각·커서 경로·자막)은 `record.mjs` 맨 위 `moves`·`cues` 에 있다
 
 ## spike 결과: 아이콘 뒤 배경 창 (2026-10-05, Windows 11 26200)
 

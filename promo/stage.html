@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>today-popup promo</title>
+<style>
+  @font-face { font-family: 'Pretendard Variable'; font-weight: 45 920; font-display: block; src: url(../src/fonts/PretendardVariable.woff2) format('woff2'); }
+  @font-face { font-family: 'Outfit'; font-weight: 100 900; font-display: block; src: url(../src/fonts/Outfit.woff2) format('woff2'); }
+  @font-face { font-family: 'Plex Mono'; font-weight: 500; font-display: block; src: url(../src/fonts/PlexMono-Medium.woff2) format('woff2'); }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #000; }
+  body { font-family: 'Pretendard Variable', system-ui, sans-serif; cursor: none; }
+  iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; }
+
+  /* 바탕화면 아이콘: 배경(wall) 위, 위젯 아래 */
+  .icons { position: fixed; left: 14px; top: 14px; display: grid; gap: 10px; }
+  .icon { width: 76px; display: grid; justify-items: center; gap: 6px; color: #fff; font-size: 11.5px; text-align: center;
+    text-shadow: 0 1px 3px rgba(0,0,0,.7), 0 0 1px rgba(0,0,0,.8); }
+  .icon svg { width: 44px; height: 44px; filter: drop-shadow(0 2px 3px rgba(0,0,0,.25)); }
+
+  /* 커서 */
+  .cursor { position: fixed; left: 0; top: 0; width: 22px; height: 32px; pointer-events: none; z-index: 50;
+    translate: var(--x, -100px) var(--y, -100px); transition: scale .12s ease-out; transform-origin: 2px 2px; }
+  .cursor.down { scale: .86; }
+
+  /* 자막: 아래 가운데 */
+  .cap { position: fixed; left: 50%; bottom: 44px; translate: -50% 0; z-index: 40; pointer-events: none;
+    padding: 12px 22px; border-radius: 99px; background: rgba(17,18,20,.78); color: #fff;
+    font-size: 19px; font-weight: 500; letter-spacing: -0.01em; white-space: nowrap;
+    box-shadow: 0 18px 40px -12px rgba(0,0,0,.5);
+    opacity: 0; transform: translateY(14px); filter: blur(4px);
+    transition: opacity .35s cubic-bezier(1,0,.68,.28), transform .4s cubic-bezier(1,0,.68,.28), filter .35s; }
+  .cap.on { opacity: 1; transform: none; filter: none;
+    transition: opacity .6s cubic-bezier(.32,.72,0,1), transform .8s cubic-bezier(.32,.72,0,1), filter .6s cubic-bezier(.32,.72,0,1); }
+
+  /* 장면 전환: 검게 */
+  .cover { position: fixed; inset: 0; background: #000; z-index: 60; pointer-events: none; opacity: 1; transition: opacity .32s ease-in-out; }
+  .cover.off { opacity: 0; transition: opacity .6s ease-out; }
+
+  /* 마지막 카드 */
+  .end { position: fixed; inset: 0; z-index: 70; background: #0c0d0f; color: #fff; display: grid; place-content: center; text-align: center; gap: 22px;
+    opacity: 0; transition: opacity .7s ease; pointer-events: none; }
+  .end.on { opacity: 1; }
+  .end .dots { display: flex; justify-content: center; gap: 10px; }
+  .end .dots i { width: 14px; height: 14px; border-radius: 50%; opacity: 0; transform: translateY(10px); }
+  .end h1 { font-family: 'Outfit', sans-serif; font-weight: 300; font-size: 92px; letter-spacing: -0.04em; line-height: 1;
+    opacity: 0; transform: translateY(24px); filter: blur(8px); }
+  .end p { font-size: 20px; color: rgba(255,255,255,.62); opacity: 0; transform: translateY(14px); }
+  .end small { font-family: 'Plex Mono', monospace; font-size: 12px; letter-spacing: .2em; color: rgba(255,255,255,.4); opacity: 0; }
+  .end.on h1 { opacity: 1; transform: none; filter: none; transition: opacity 1s cubic-bezier(.32,.72,0,1) .25s, transform 1.2s cubic-bezier(.32,.72,0,1) .25s, filter 1s cubic-bezier(.32,.72,0,1) .25s; }
+  .end.on p { opacity: 1; transform: none; transition: opacity .9s ease .7s, transform 1.1s cubic-bezier(.32,.72,0,1) .7s; }
+  .end.on small { opacity: 1; transition: opacity .9s ease 1.1s; }
+  .end.on .dots i { opacity: 1; transform: none; transition: opacity .5s ease calc(.9s + var(--k) * .08s), transform .7s cubic-bezier(.32,.72,0,1) calc(.9s + var(--k) * .08s); }
+</style>
+</head>
+<body>
+<script>
+  // 어두운 Spectrum 으로 시작한다 (흰 인사 글자가 잘 보인다). 그다음은 앱 순서대로 Aurora → 밝은 유리 → Orchard → NEO C
+  localStorage.setItem('theme-i', '3');
+  localStorage.setItem('greet-i', '0');
+</script>
+<iframe id="wall" src="../src/wall.html?theme=spectrum&open=1"></iframe>
+
+<div class="icons">
+  <div class="icon"><svg viewBox="0 0 48 48"><path d="M10 15h28l-2.5 27a3 3 0 0 1-3 2.7h-17a3 3 0 0 1-3-2.7z" fill="#dfe6ee"/><path d="M8 11h32v4H8z" fill="#b9c4d0"/><path d="M19 6h10v5H19z" fill="#b9c4d0"/></svg>휴지통</div>
+  <div class="icon"><svg viewBox="0 0 48 48"><path d="M4 12a3 3 0 0 1 3-3h11l4 4h19a3 3 0 0 1 3 3v22a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z" fill="#f2b632"/><path d="M4 18h40v20a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z" fill="#ffd25e"/></svg>dev</div>
+  <div class="icon"><svg viewBox="0 0 48 48"><path d="M11 4h18l10 10v28a2 2 0 0 1-2 2H11a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" fill="#fff"/><path d="M29 4l10 10H31a2 2 0 0 1-2-2z" fill="#cfd6de"/><path d="M15 22h18M15 27h18M15 32h12" stroke="#7c8693" stroke-width="2"/></svg>WORKLOG.md</div>
+  <div class="icon"><svg viewBox="0 0 48 48"><path d="M4 12a3 3 0 0 1 3-3h11l4 4h19a3 3 0 0 1 3 3v22a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z" fill="#f2b632"/><path d="M4 18h40v20a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z" fill="#ffd25e"/></svg>사진</div>
+</div>
+
+<iframe id="widget" src="../src/index.html" allowtransparency="true"></iframe>
+
+<svg class="cursor" id="cursor" viewBox="0 0 22 32"><path d="M2 2v24l6.2-6 4.4 10 4.2-1.8-4.3-9.8H21z" fill="#fff" stroke="#000" stroke-width="1.6" stroke-linejoin="round"/></svg>
+<div class="cap" id="cap"></div>
+<div class="cover" id="cover"></div>
+
+<div class="end" id="end">
+  <div class="dots">
+    <i style="--k:0;background:#e9eef6"></i><i style="--k:1;background:#c9d94a"></i><i style="--k:2;background:#f6dc1f"></i>
+    <i style="--k:3;background:conic-gradient(#ff5d5d,#ffd34d,#5ee07a,#4db8ff,#a46bff,#ff5d5d)"></i><i style="--k:4;background:#8fe3b0"></i>
+  </div>
+  <h1>today-popup</h1>
+  <p>바탕화면에 붙은 오늘.</p>
+  <small>GLASS · ORCHARD · NEO C · SPECTRUM · AURORA</small>
+</div>
+
+<script>
+  // 위젯이 배경에 알리는 테마·패널 상태를 배경 창으로 그대로 넘긴다 (앱에서는 Tauri 이벤트가 하는 일)
+  const wall = document.getElementById('wall');
+  const widget = document.getElementById('widget');
+  widget.addEventListener('load', () => {
+    const w = widget.contentWindow;
+    w.document.documentElement.style.background = 'transparent';   // 미리보기용 하늘 배경을 걷는다
+    w.__TAURI__.event = { emit: (name, p) => name === 'wall-state' && wall.contentWindow.apply(p), listen() {} };
+    // 앱에서는 숨으면 창이 440×64 로 줄어 그 안만 감지 영역이다. 여기서는 창이 화면 전체라 그 크기로 맞춘다
+    const css = w.document.createElement('style');
+    css.textContent = '.hotzone { inset: 0 auto auto 50%; width: 440px; height: 64px; translate: -50% 0; }';
+    w.document.head.append(css);
+    Object.defineProperty(w.screen, 'height', { get: () => innerHeight });   // 펼친 영역 높이 계산용
+    // 뉴스·핀은 영상용 예시로 바꾼다 (진짜 기사·사진은 쓰지 않는다)
+    w.renderNews(NEWS);
+  });
+
+  const NEWS = [
+    { label: 'World', source: '', title: 'Autumn warmth lingers across the peninsula this week', link: '#' },
+    { label: 'Cars', source: '', title: 'Small electric hatchbacks are quietly having a moment', link: '#' },
+    { label: 'Making', source: '', title: 'Matte PETG is getting easier to print on home machines', link: '#' },
+  ];
+
+  // 핀: 부드러운 바탕 위에 가구 하나씩 그린 그림
+  const OBJ = {
+    chair: (c) => `<rect x="80" y="70" width="80" height="90" rx="14" fill="${c}"/><rect x="70" y="150" width="100" height="26" rx="10" fill="${c}"/><path d="M82 176l-8 64M158 176l8 64M100 176v58M140 176v58" stroke="${c}" stroke-width="7" stroke-linecap="round"/>`,
+    lamp: (c) => `<path d="M88 60h64l22 64H66z" fill="${c}" opacity=".92"/><path d="M120 124v116" stroke="${c}" stroke-width="6"/><ellipse cx="120" cy="242" rx="38" ry="9" fill="${c}"/>`,
+    stool: (c) => `<ellipse cx="120" cy="120" rx="58" ry="18" fill="${c}"/><path d="M84 128l-18 104M156 128l18 104M120 136v100" stroke="${c}" stroke-width="8" stroke-linecap="round"/><path d="M78 196h84" stroke="${c}" stroke-width="5"/>`,
+    vase: (c) => `<path d="M104 62h32v18c0 14 34 34 34 82 0 46-24 72-50 72s-50-26-50-72c0-48 34-68 34-82z" fill="${c}"/><path d="M120 62c-6-26 8-40 22-48M120 62c4-24-12-34-26-38" stroke="#5c7a4a" stroke-width="3" fill="none"/>`,
+    shelf: (c) => `<rect x="56" y="40" width="128" height="200" rx="6" fill="none" stroke="${c}" stroke-width="8"/><path d="M56 106h128M56 172h128" stroke="${c}" stroke-width="7"/><rect x="72" y="74" width="16" height="32" fill="${c}" opacity=".6"/><rect x="92" y="80" width="14" height="26" fill="${c}" opacity=".45"/><circle cx="154" cy="152" r="16" fill="${c}" opacity=".5"/>`,
+    table: (c) => `<ellipse cx="120" cy="104" rx="84" ry="22" fill="${c}"/><rect x="108" y="112" width="24" height="112" fill="${c}" opacity=".85"/><ellipse cx="120" cy="226" rx="48" ry="12" fill="${c}"/>`,
+    pendant: (c) => `<path d="M120 0v96" stroke="${c}" stroke-width="3"/><path d="M60 156a60 60 0 0 1 120 0z" fill="${c}"/><ellipse cx="120" cy="164" rx="34" ry="10" fill="#fff6d8" opacity=".9"/>`,
+    sofa: (c) => `<rect x="34" y="96" width="172" height="70" rx="24" fill="${c}"/><rect x="24" y="130" width="192" height="64" rx="22" fill="${c}"/><path d="M50 194v22M190 194v22" stroke="${c}" stroke-width="7" stroke-linecap="round"/>`,
+  };
+  const KIND = [
+    ['chair', 'Stacking oak chair with a soft back', 'Furniture'], ['lamp', 'Pleated paper floor lamp', 'Lighting'],
+    ['vase', 'Hand-thrown bubble vase in sage glaze', 'Objects'], ['table', 'Round travertine side table', 'Furniture'],
+    ['stool', 'Bent ash three-leg stool', 'Furniture'], ['pendant', 'Opal glass pendant for low ceilings', 'Lighting'],
+    ['shelf', 'Modular steel shelf, powder-coated', 'Storage'], ['sofa', 'Low wool sofa with deep cushions', 'Furniture'],
+  ];
+  const TONES = [['#f3e6d6', '#b98a5e'], ['#e4ecf3', '#5c7896'], ['#efe9f6', '#8a6fb4'], ['#e8f1e2', '#6f8f5a'],
+    ['#f6e3e0', '#c06b5c'], ['#f4efd9', '#b59a3c'], ['#e3eeee', '#4f8a86'], ['#ececec', '#3d4046']];
+  // 위젯이 핀을 달라고 하면 이것을 준다 (record.mjs 가 위젯의 invoke 를 감싼다)
+  window.PINS = Array.from({ length: 24 }, (_, i) => {
+    const [kind, title, source] = KIND[i % KIND.length];
+    const [bg, ink] = TONES[(i * 3) % TONES.length];
+    const h = [300, 240, 340, 270, 320, 250][i % 6];
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="${h}" viewBox="0 ${-(h - 260) / 2} 240 ${h}">`
+      + `<rect y="${-(h - 260) / 2}" width="240" height="${h}" fill="${bg}"/><ellipse cx="120" cy="246" rx="90" ry="10" fill="#000" opacity=".06"/>${OBJ[kind](ink)}</svg>`;
+    return { source, title, link: `#${i}`, image: 'data:image/svg+xml,' + encodeURIComponent(svg) };
+  });
+  window.setCursor = (x, y) => {
+    const c = document.getElementById('cursor');
+    c.style.setProperty('--x', `${x}px`);
+    c.style.setProperty('--y', `${y}px`);
+    wall.contentWindow.pointer?.(x, y);
+  };
+</script>
+</body>
+</html>
