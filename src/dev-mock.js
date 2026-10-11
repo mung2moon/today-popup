@@ -13,8 +13,8 @@ if (!window.__TAURI__) {
       ],
       projects: [
         ['desk-clock', '진행 중', 'active'], ['fado-cage', '배송 대기', 'wait'], ['flix-drone', '진행 중', 'active'],
-        ['today-popup', '진행 중', 'active'], ['sand-toy', '계획 중', 'plan'], ['tray', '배송 대기', 'wait'],
-        ['kakao-adblock', '완료됨', 'done'], ['oled-video', '완료됨', 'done'],
+        ['today-popup', '진행 중', 'active'], ['sand-toy', '계획 중', 'plan'], ['kakao-adblock', '진행 중', 'active'],
+        ['gimbal-tracker', '중단', 'paused'], ['desk-monitor', '보관', 'done'], ['oled-video', '완료됨', 'done'], ['tray', '완료됨', 'done'],
       ].map(([name, label, kind]) => ({ name, label, kind })),
     },
     weather: { temp: 16.4, high: 24, low: 14, code: 51, is_day: false },

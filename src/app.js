@@ -35,7 +35,7 @@ function nextGreeting() {
 
 const CHECK = '<span class="box"><svg viewBox="0 0 14 14"><path d="M2.5 7.5l3 3 6-7"/></svg></span>';
 
-const KINDS = [['wait', '배송 대기'], ['active', '진행 중'], ['plan', '계획 중'], ['done', '완료됨']];
+const KINDS = [['wait', '배송 대기'], ['active', '진행 중'], ['plan', '계획 중'], ['paused', '중단'], ['done', '완료됨']];
 let pinnedTheme = null;
 let lastToday = '';
 

@@ -104,6 +104,7 @@
 [data-theme="spectrum"] .bar.wait i { background: linear-gradient(#4fc3f7, rgba(79,195,247,.12)); }
 [data-theme="spectrum"] .bar.active i { background: linear-gradient(#ff2d00, rgba(255,45,0,.12)); }
 [data-theme="spectrum"] .bar.plan i { background: linear-gradient(#8fb79a, rgba(143,183,154,.12)); }
+[data-theme="spectrum"] .bar.paused i { background: linear-gradient(#b8b8be, rgba(184,184,190,.12)); }
 [data-theme="spectrum"] .bar.done i { background: linear-gradient(#ffcf5c, rgba(255,207,92,.12)); }
 /* 가장 많은 상태 위에 검정 말풍선 */
 [data-theme="spectrum"] .bar.active b { background: #111; color: #fff; padding: 3px 8px; border-radius: 99px; position: relative; }
@@ -115,6 +116,7 @@
 [data-theme="spectrum"] .s.wait { background: #e3f4fd; color: #0b6fa8; }
 [data-theme="spectrum"] .s.active { background: #ffe6df; color: #c22600; }
 [data-theme="spectrum"] .s.plan { background: #e8f2ea; color: #3f6b4b; }
+[data-theme="spectrum"] .s.paused { background: #f0f0f2; color: #6b6b73; }
 [data-theme="spectrum"] .s.done { background: #fff4d6; color: #8a6400; }
 
 /* --- 손잡이: 흰 알약, 그라데이션 점 --------------------------------------- */

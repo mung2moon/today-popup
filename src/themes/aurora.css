@@ -173,6 +173,7 @@
 [data-theme="aurora"] .s.wait::before { background: #ff9a3c; box-shadow: 0 0 5px #ff9a3c; }
 [data-theme="aurora"] .s.active::before { background: #6f7bd0; box-shadow: 0 0 5px #6f7bd0; }
 [data-theme="aurora"] .s.plan::before { background: #a2aaa7; }
+[data-theme="aurora"] .s.paused::before { background: transparent; box-shadow: inset 0 0 0 1.5px #a2aaa7; }
 [data-theme="aurora"] .s.done::before { background: var(--a-led); box-shadow: 0 0 5px var(--a-led); }
 
 /* --- 손잡이: 안개 유리 알약, 초록 LED --------------------------------------- */

@@ -260,7 +260,7 @@ pub fn projects(dir: &Path) -> Vec<Project> {
             Some(Project { name: e.file_name().to_string_lossy().into(), kind, label: label.into() })
         })
         .collect();
-    let rank = |k: &str| ["wait", "active", "plan", "done"].iter().position(|x| *x == k).unwrap_or(9);
+    let rank = |k: &str| ["wait", "active", "plan", "paused", "done"].iter().position(|x| *x == k).unwrap_or(9);
     list.sort_by(|a, b| rank(a.kind).cmp(&rank(b.kind)).then(a.name.cmp(&b.name)));
     list
 }
@@ -272,16 +272,21 @@ fn status_of(line: &str) -> Option<String> {
     (!rest.is_empty()).then(|| rest.to_string())
 }
 
-/// 상태 글을 네 가지로 나눈다: (kind, 보여줄 말)
+/// 상태 글을 나눈다: (kind, 보여줄 말). C:\dev\_상태\status_view.py 의 group_of 와 같은 규칙
 fn kind_of(status: &str) -> (&'static str, &'static str) {
     let has = |words: &[&str]| words.iter().any(|w| status.contains(w));
+    if has(&["중단"]) {
+        ("paused", "중단")
+    } else if has(&["보관", "사용 안 함"]) {
+        ("done", "보관")
     // "주문 완료" 처럼 완료가 섞여 있어도 아직 물건을 기다리는 중이면 배송 대기
-    if has(&["주문", "결제", "배송", "도착 예상"]) {
+    } else if has(&["주문", "결제", "배송", "도착 예상"]) {
         ("wait", "배송 대기")
-    } else if has(&["완료", "동작 확인", "사용 안 함", "보관"]) {
-        ("done", "완료됨")
     } else if has(&["기획", "계획"]) {
         ("plan", "계획 중")
+    // "동작 확인 완료. 다음은 …" 처럼 중간에 완료가 나오는 건 아직 진행 중이다
+    } else if status.starts_with("완료") {
+        ("done", "완료됨")
     } else {
         ("active", "진행 중")
     }
@@ -353,7 +358,13 @@ mod tests {
         assert_eq!(k("> **상태: 진행 중** — [`desk-monitor`]"), "진행 중");
         assert_eq!(k("상태: 판 결제 완료(Beeplastic, 10/17~22 도착 예상)"), "배송 대기");
         assert_eq!(k("> **상태: 설계 끝, 스테인리스 받침 주문 완료 (2026-09-26)**"), "배송 대기");
-        assert_eq!(k("> **상태: 사용 안 함 (보관용)**"), "완료됨");
+        assert_eq!(k("> **상태: 사용 안 함 (보관용)**"), "보관");
+        assert_eq!(k("> **상태: 완료**"), "완료됨");
+        assert_eq!(k("> **상태: 완료 (2026-10-09) — 트레이 두 개 사포질·받침 조립 끝**"), "완료됨");
+        assert_eq!(k("> **상태: 중단** · GitHub 에 올리지 않는다"), "중단");
+        assert_eq!(k("> **상태: 진행 중** — ESP32 Mini 기본 동작 확인 완료. 다음은 GY-91"), "진행 중");
+        assert_eq!(k("> **상태: AI 채점 실물 동작 확인 (2026-10-09), 다듬는 중**"), "진행 중");
+        assert_eq!(k("상태: 메인 창 하단 광고 동작 확인, 팝업 광고 규칙 추가·실물 확인 대기"), "진행 중");
         assert_eq!(k("> **상태: 기획** — 부품 구매 전"), "계획 중");
         assert_eq!(k("> **상태: 초안 완성 — 사진 대기 중**"), "진행 중");
     }
@@ -368,6 +379,14 @@ mod real {
         let cfg = super::Config::default();
         for t in super::today(&cfg, &Default::default()).todos {
             println!("{} {} [{}] {}", t.id, t.date, t.project.unwrap_or_default(), t.text);
+        }
+    }
+
+    #[test]
+    #[ignore]
+    fn print_real_projects() {
+        for p in super::projects(&super::Config::default().projects_dir) {
+            println!("{:8} {:10} {}", p.kind, p.label, p.name);
         }
     }
 }
