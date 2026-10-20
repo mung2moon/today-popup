@@ -18,10 +18,11 @@
   --well: rgba(20, 22, 26, 0.06);
   --sk-base: rgba(20, 22, 26, .06);   /* 스켈레톤 자리 */
   --sk-hi: rgba(255, 255, 255, .75);  /* 스켈레톤 위를 지나는 빛 */
-  /* 프로젝트 상태 4색: 계획 중 · 진행 중 · 배송 대기 · 완료됨 */
+  /* 프로젝트 상태 5색: 계획 중 · 진행 중 · 배송 대기 · 중단 · 완료됨(보관 포함) */
   --plan: #ece7dc;   --plan-ink: #6b5e45;
   --active: #cfe1ff; --active-ink: #1d4f9a;
   --wait: #ffe1b3;   --wait-ink: #8a4b00;
+  --paused: #e6e6e9; --paused-ink: #5c5c66;
   --done: #d9f2a6;   --done-ink: #3d5a10;
   --r-panel: 32px;             /* 패널 */
   --pad: 16px;                 /* 패널 안쪽 여백 */
@@ -130,6 +131,7 @@ button { font: inherit; cursor: default; }
 .s.plan { background: var(--plan); color: var(--plan-ink); }
 .s.active { background: var(--active); color: var(--active-ink); }
 .s.wait { background: var(--wait); color: var(--wait-ink); }
+.s.paused { background: var(--paused); color: var(--paused-ink); }
 .s.done { background: var(--done); color: var(--done-ink); }
 
 /* --- 위·아래 손잡이 ------------------------------------------------------ */

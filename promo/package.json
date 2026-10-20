@@ -1,0 +1,13 @@
+{
+  "name": "today-popup-promo",
+  "private": true,
+  "description": "today-popup 홍보 영상 촬영 (README '홍보 영상' 참고)",
+  "type": "module",
+  "scripts": {
+    "record": "node record.mjs",
+    "draft": "node record.mjs --draft"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^23.11.1"
+  }
+}

@@ -83,6 +83,7 @@
 [data-theme="orchard"] .s.active { background: var(--o-lime); color: var(--o-ink); }
 [data-theme="orchard"] .s.wait { background: var(--o-lav); color: var(--o-ink); }
 [data-theme="orchard"] .s.plan { background: transparent; color: var(--o-cream); box-shadow: inset 0 0 0 1px rgba(243,241,234,.5); }
+[data-theme="orchard"] .s.paused { background: transparent; color: rgba(243,241,234,.55); box-shadow: inset 0 0 0 1px rgba(243,241,234,.2); }
 [data-theme="orchard"] .s.done { background: rgba(243,241,234,.12); color: rgba(243,241,234,.7); }
 
 /* --- 손잡이 ----------------------------------------------------------- */

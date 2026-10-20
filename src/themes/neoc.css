@@ -96,6 +96,7 @@
 [data-theme="neoc"] .s.active { background: var(--n-yellow); color: var(--n-ink); }
 [data-theme="neoc"] .s.wait { background: var(--n-blue); color: #fff; }
 [data-theme="neoc"] .s.plan { background: #fff; color: var(--n-ink); }
+[data-theme="neoc"] .s.paused { background: #fff; color: #8a8a8a; }
 [data-theme="neoc"] .s.done { background: var(--n-ink); color: #fff; }
 
 /* --- 손잡이: 검정 알약 + 노란 동그라미 화살표 ------------------------------ */
