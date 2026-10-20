@@ -70,9 +70,16 @@ pub fn load_config(dir: &Path) -> Config {
         return Config::default();
     }
     let cfg = Config::default();
-    let _ = fs::create_dir_all(dir);
-    let _ = fs::write(&path, serde_json::to_string_pretty(&cfg).unwrap_or_default());
+    let _ = save_config(dir, &cfg);
     cfg
+}
+
+/// 설정을 config.json 에 쓴다. 쓰다 꺼져도 파일이 반쯤 남지 않게 옆에 쓰고 바꿔 끼운다
+pub fn save_config(dir: &Path, cfg: &Config) -> std::io::Result<()> {
+    fs::create_dir_all(dir)?;
+    let tmp = dir.join("config.json.tmp");
+    fs::write(&tmp, serde_json::to_string_pretty(cfg).unwrap_or_default())?;
+    fs::rename(&tmp, dir.join("config.json"))
 }
 
 // --- 화면에 넘기는 것 -------------------------------------------------------

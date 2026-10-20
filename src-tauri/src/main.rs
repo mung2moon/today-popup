@@ -42,14 +42,16 @@ use windows::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS, HWND};
 use windows::Win32::System::Threading::CreateMutexW;
 
 struct AppState {
-    cfg: data::Config,
+    /// 설정 창에서 바꾸면 통째로 갈아 끼운다
+    cfg: Mutex<data::Config>,
+    cfg_dir: PathBuf,
     checks_path: PathBuf,
     checks: Mutex<data::Checks>,
 }
 
 #[tauri::command]
 fn today(state: State<AppState>) -> data::Today {
-    data::today(&state.cfg, &state.checks.lock().unwrap())
+    data::today(&state.cfg.lock().unwrap(), &state.checks.lock().unwrap())
 }
 
 /// 체크하면 날짜·프로젝트·글을 같이 남긴다. /lightsout 이 읽어서 WORKLOG 에 반영한다
@@ -67,20 +69,20 @@ fn set_check(state: State<AppState>, id: String, done: bool, date: String, proje
 /// 네트워크가 느려도 화면이 멈추지 않게 별도 스레드에서 가져온다
 #[tauri::command]
 async fn news(state: State<'_, AppState>) -> Result<Vec<news::News>, ()> {
-    let queries = state.cfg.news.clone();
+    let queries = state.cfg.lock().unwrap().news.clone();
     Ok(tauri::async_runtime::spawn_blocking(move || news::fetch(&queries)).await.unwrap_or_default())
 }
 
 #[tauri::command]
 async fn weather(state: State<'_, AppState>) -> Result<Option<extra::Weather>, ()> {
-    let place = state.cfg.weather.clone();
+    let place = state.cfg.lock().unwrap().weather.clone();
     Ok(tauri::async_runtime::spawn_blocking(move || extra::weather(&place)).await.ok().flatten())
 }
 
 /// 핀 보드: 디자인 피드의 page 쪽 기사 전부 (이미지 있는 것)
 #[tauri::command]
 async fn pins(state: State<'_, AppState>, page: u32) -> Result<Vec<extra::Pick>, ()> {
-    let feeds = state.cfg.picks.clone();
+    let feeds = state.cfg.lock().unwrap().picks.clone();
     Ok(tauri::async_runtime::spawn_blocking(move || extra::pins(&feeds, page)).await.unwrap_or_default())
 }
 
@@ -88,7 +90,7 @@ async fn pins(state: State<'_, AppState>, page: u32) -> Result<Vec<extra::Pick>,
 /// (두 창을 동시에 만들면 위젯 화면이 가끔 시작하지 못했다: 4번 중 2번)
 #[tauri::command]
 async fn start_wall(app: tauri::AppHandle) -> Result<(), String> {
-    if app.get_webview_window("wall").is_some() || !app.state::<AppState>().cfg.wall {
+    if app.get_webview_window("wall").is_some() || !app.state::<AppState>().cfg.lock().unwrap().wall {
         return Ok(());
     }
     let cfg = app.config().app.windows.iter().find(|w| w.label == "wall").ok_or("wall 설정 없음")?.clone();
@@ -100,6 +102,28 @@ async fn start_wall(app: tauri::AppHandle) -> Result<(), String> {
     desktop::attach_wall(wall_hwnd, p.x, p.y, sz.width as i32, sz.height as i32);
     let main_hwnd = app.get_webview_window("main").and_then(|w| w.hwnd().ok()).map(|h| h.0 as isize).unwrap_or(0);
     watch_desktop(app.clone(), p, sz, mon.scale_factor(), [main_hwnd, wall_hwnd.0 as isize]);
+    Ok(())
+}
+
+/// 아이콘 뒤 배경을 끈다 (설정 창). 배경 창이 없어지면 watch_desktop 스레드도 끝난다
+#[tauri::command]
+fn stop_wall(app: tauri::AppHandle) {
+    if let Some(w) = app.get_webview_window("wall") {
+        let _ = w.destroy();
+    }
+}
+
+/// 설정 창이 지금 설정을 받아 간다
+#[tauri::command]
+fn get_config(state: State<AppState>) -> data::Config {
+    state.cfg.lock().unwrap().clone()
+}
+
+/// 설정 창에서 바꾼 설정을 저장하고 바로 쓴다
+#[tauri::command]
+fn save_config(state: State<AppState>, cfg: data::Config) -> Result<(), String> {
+    data::save_config(&state.cfg_dir, &cfg).map_err(|e| e.to_string())?;
+    *state.cfg.lock().unwrap() = cfg;
     Ok(())
 }
 
@@ -130,6 +154,9 @@ fn watch_desktop(app: tauri::AppHandle, pos: tauri::PhysicalPosition<i32>, size:
         let own = own.map(|h| HWND(h as _));
         let (mut last_cur, mut last_vis, mut last_bat, mut n) = ((i32::MIN, 0), None, None, 0u32);
         loop {
+            if app.get_webview_window("wall").is_none() {
+                return;                                 // 설정에서 배경을 껐다
+            }
             if n % 15 == 0 {
                 let vis = desktop::desktop_visible(mon, &own);
                 if last_vis != Some(vis) {
@@ -188,7 +215,7 @@ fn main() {
             let cfg = data::load_config(&dir);
             let checks_path = dir.join("checks.json");
             let checks = Mutex::new(data::load_checks(&checks_path));
-            app.manage(AppState { cfg, checks_path, checks });
+            app.manage(AppState { cfg: Mutex::new(cfg), cfg_dir: dir, checks_path, checks });
 
             let win = app.get_webview_window("main").unwrap();
             win.show()?;
@@ -201,7 +228,7 @@ fn main() {
             });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![today, set_check, place, news, weather, pins, open_link, start_wall])
+        .invoke_handler(tauri::generate_handler![today, set_check, place, news, weather, pins, open_link, start_wall, stop_wall, get_config, save_config])
         .build(tauri::generate_context!())
         .expect("tauri 실행 실패")
         .run(|_, event| match event {

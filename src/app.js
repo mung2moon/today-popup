@@ -303,7 +303,8 @@ const place = (width, height) => invoke('place', { width, height });
 
 function fitWindow() {
   if (stage.classList.contains('hidden')) return;
-  place(OPEN_W, expanded || stage.classList.contains('peeking') || stage.classList.contains('dragging') ? fullHeight() : openHeight());
+  const h = expanded || stage.classList.contains('peeking') || stage.classList.contains('dragging') ? fullHeight() : openHeight();
+  place(OPEN_W, Math.max(h, window.settingsHeight?.() || 0));   // 설정 창이 열려 있으면 그 높이까지
 }
 
 // --- 열기·숨기기·펼치기 ---------------------------------------------------------
@@ -338,6 +339,7 @@ function emptySheet() {
 }
 
 async function hide() {
+  window.closeSettings?.(true);
   resetSheet();
   stage.classList.add('hidden');
   tellWall();
@@ -405,6 +407,7 @@ function releasePull() {
 
 // 열린 창에서 아래로 굴리면 펼친다. 할 일 목록 안에서는 목록이 먼저 스크롤된다
 stage.addEventListener('wheel', (e) => {
+  if (stage.classList.contains('setting')) return;   // 설정 창 안에서는 그 안만 스크롤한다
   // 펼친 영역 안: 그 안을 스크롤하고, 맨 위에 멈춘 뒤 위로 더 당길 때만 접기로 간다
   if (expanded && e.target.closest('#more')) {
     const atTop = more.scrollTop <= 0;
@@ -439,7 +442,7 @@ async function makeRoom() {
 }
 
 function dragOut(dy) {
-  if (expanded || busy || welcoming || stage.classList.contains('hidden')) return;
+  if (expanded || busy || welcoming || stage.classList.contains('hidden') || stage.classList.contains('setting')) return;
   if (!stage.classList.contains('dragging')) {
     stage.classList.add('dragging');
     makeRoom();
@@ -484,7 +487,7 @@ async function settleClosed() {
 const peekZone = [document.querySelector('.handle-row'), more];
 peekZone.forEach((el) => {
   el.addEventListener('mouseenter', () => {
-    if (expanded || welcoming || stage.classList.contains('hidden')) return;
+    if (expanded || welcoming || stage.classList.contains('hidden') || stage.classList.contains('setting')) return;
     peeking = true;
     clearTimeout(peekTimer);
     peekTimer = setTimeout(peek, stage.classList.contains('peeking') ? 0 : PEEK_DWELL);
@@ -581,6 +584,7 @@ let welcoming = false;
 async function welcome(delay = 300) {
   if (welcoming) return;
   welcoming = true;
+  window.closeSettings?.(true);
   resetSheet();
   stage.classList.add('hidden');
   emptySheet();
