@@ -11,6 +11,7 @@
 @font-face { font-family: 'Pacifico'; font-display: block; src: url(fonts/Pacifico.woff2) format('woff2'); }
 @font-face { font-family: 'Shrikhand'; font-display: block; src: url(fonts/Shrikhand.woff2) format('woff2'); }
 @font-face { font-family: 'Audiowide'; font-display: block; src: url(fonts/Audiowide.woff2) format('woff2'); }
+@font-face { font-family: 'Mr Dafoe'; font-display: block; src: url(fonts/MrDafoe.woff2) format('woff2'); }
 @font-face { font-family: 'Gaegu'; font-weight: 700; font-display: block; src: url(fonts/Gaegu-Bold.woff2) format('woff2'); }
 
 :root { --ease-out: cubic-bezier(.32, .72, 0, 1); --ease-in: cubic-bezier(1, 0, .68, .28); }
@@ -22,7 +23,8 @@ body { font-family: 'Outfit', sans-serif; -webkit-font-smoothing: antialiased; u
 
 .scene { position: fixed; inset: 0; opacity: 0; visibility: hidden; transition: opacity .8s var(--ease-out), visibility 0s .8s; }
 [data-theme="neoc"] .scene.neoc, [data-theme="glass"] .scene.glass, [data-theme="orchard"] .scene.orchard,
-[data-theme="spectrum"] .scene.spectrum, [data-theme="aurora"] .scene.aurora, [data-theme="riso"] .scene.riso { opacity: 1; visibility: visible; transition: opacity .8s var(--ease-out); }
+[data-theme="spectrum"] .scene.spectrum, [data-theme="aurora"] .scene.aurora, [data-theme="riso"] .scene.riso,
+[data-theme="groovy"] .scene.groovy, [data-theme="synthwave"] .scene.synthwave, [data-theme="win95"] .scene.win95 { opacity: 1; visibility: visible; transition: opacity .8s var(--ease-out); }
 
 /* 공통: 커서 시차 (깊이 d1~d3 마다 몇 px). NEO C 는 회전과 함께 자기 규칙으로 한다 */
 .scene:not(.neoc) :is(.d1, .d2, .d3) {
@@ -254,12 +256,119 @@ body { font-family: 'Outfit', sans-serif; -webkit-font-smoothing: antialiased; u
 .riso .bar i { width: 26px; height: 14px; }
 
 /* =========================================================================
- * 레트로 테마 네 가지: 장면은 아직 없고, 테마에 맞는 바탕색만 깐다
+ * 아토믹: 장면은 아직 없고, 테마에 맞는 바탕색만 깐다
  * ========================================================================= */
 [data-theme="atomic"] body { background: radial-gradient(70% 60% at 70% 70%, #f3d9a6, transparent 70%), #e9dfc6; }
-[data-theme="groovy"] body { background: #ecd9b4; }
-[data-theme="synthwave"] body { background: linear-gradient(#0c0622, #2b1259 60%, #6a1d6e); }
+
+/* =========================================================================
+ * Groovy 70s: 크림 벽에 칠한 슈퍼그래픽. 오른쪽 아래 무지개 아치, 아래로 S자로 흐르는 네 줄 띠, 천천히 도는 데이지
+ * ========================================================================= */
+[data-theme="groovy"] body { background: radial-gradient(80% 60% at 30% 30%, #f6e7c8, #ecd9b4 70%); }
+.groovy .arch {
+  position: absolute; right: -12vw; bottom: -48vw; width: 86vw; height: 86vw; border-radius: 50%;
+  background: radial-gradient(circle closest-side, transparent 0 34%, #7d8a3a 34% 47%, #eab634 47% 60%, #e8892b 60% 73%, #c2501f 73% 86%, #4a2a17 86% 99%, transparent 99.5%);
+}
+.groovy .waves { position: absolute; left: 0; bottom: 2vh; width: 100vw; height: 30vh; fill: none; overflow: visible; }
+.groovy .waves path { stroke-width: 34; stroke-linecap: round; }
+.groovy .gy-day {
+  position: absolute; left: 13vw; bottom: 40vh; font-family: 'Shrikhand', serif; font-size: 14vh; line-height: 1; color: #eab634;
+  text-shadow: 5px 5px 0 #e8892b, 10px 10px 0 #c2501f, 15px 15px 0 #4a2a17;
+}
+.groovy .gy-date { position: absolute; left: 13.5vw; bottom: 35vh; font-family: 'Outfit', sans-serif; font-weight: 700; font-size: 3vh; letter-spacing: .3em; text-transform: uppercase; color: #4a2a17; }
+.groovy .daisy { position: absolute; }
+.groovy .daisy .loop { width: 100%; height: 100%; animation: spin 40s linear infinite; will-change: transform; }
+.groovy .daisy svg { width: 100%; height: 100%; display: block; }
+.groovy .f1 { left: 4vw; top: 46vh; width: 100px; height: 100px; }
+.groovy .f2 { right: 30vw; bottom: 8vh; width: 80px; height: 80px; }
+.groovy .f2 .loop { animation-duration: 30s; animation-direction: reverse; }
+.groovy .f3 { right: 4vw; top: 38vh; width: 64px; height: 64px; }
+
+/* =========================================================================
+ * Synthwave: 남보라 하늘에서 핑크 노을, 가로줄로 잘린 해, 철망 산, 지평선에서 다가오는 격자 바닥, 야자수 그림자
+ * ========================================================================= */
+[data-theme="synthwave"] body { background: linear-gradient(#070318 0%, #1c0b45 30%, #4a1569 52%, #b23277 63%, #12082c 63.2%); }
+.synthwave .stars {
+  position: absolute; left: 0; right: 0; top: 0; height: 55vh; opacity: .85;
+  background:
+    radial-gradient(1.4px 1.4px at 8% 12%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 22% 30%, #fff 50%, transparent 51%),
+    radial-gradient(1.6px 1.6px at 37% 8%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 55% 22%, #ffd6ef 50%, transparent 51%),
+    radial-gradient(1.4px 1.4px at 68% 40%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 81% 14%, #cfe9ff 50%, transparent 51%),
+    radial-gradient(1.8px 1.8px at 93% 33%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 14% 46%, #fff 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 46% 38%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 74% 6%, #fff 50%, transparent 51%);
+}
+.synthwave .sun {
+  position: absolute; left: 50%; top: 31vh; width: 48vh; height: 48vh; margin-left: -24vh; border-radius: 50%;
+  background: linear-gradient(#ffe66d 0%, #ffb347 40%, #ff5e8a 75%, #ff3d9a 100%);
+  -webkit-mask-image: linear-gradient(#000 0 50%, transparent 50% 53%, #000 53% 60%, transparent 60% 64%, #000 64% 70%, transparent 70% 75%, #000 75% 80%, transparent 80% 86%, #000 86%);
+  mask-image: linear-gradient(#000 0 50%, transparent 50% 53%, #000 53% 60%, transparent 60% 64%, #000 64% 70%, transparent 70% 75%, #000 75% 80%, transparent 80% 86%, #000 86%);
+  filter: drop-shadow(0 0 40px rgba(255, 110, 80, .55));
+}
+.synthwave .mtn { position: absolute; left: 0; right: 0; top: calc(63vh - 18vh); width: 100%; height: 18vh; fill: #1b0b3a; stroke: #ff3d9a; stroke-width: 2; filter: drop-shadow(0 0 6px rgba(255, 61, 154, .8)); }
+.synthwave .floor { position: absolute; left: 0; right: 0; top: 63vh; bottom: 0; overflow: hidden; perspective: 280px; perspective-origin: 50% 0;
+  background: linear-gradient(rgba(255, 61, 154, .35), transparent 30%), #12082c; }
+.synthwave .plane { position: absolute; left: -60%; right: -60%; top: 0; height: 300%; transform: rotateX(72deg); transform-origin: 50% 0; overflow: hidden; }
+.synthwave .grid {
+  position: absolute; left: 0; right: 0; top: -60px; bottom: 0;
+  background: linear-gradient(90deg, rgba(55, 231, 255, .85) 2px, transparent 2px) 50% 0 / 60px 60px, linear-gradient(rgba(55, 231, 255, .85) 2px, transparent 2px) 0 0 / 60px 60px;
+  animation: sw-run 1.6s linear infinite; will-change: transform;
+}
+@keyframes sw-run { to { transform: translateY(60px); } }
+.synthwave .floor::after { content: ''; position: absolute; inset: 0; background: linear-gradient(#12082c, transparent 18%); }
+.synthwave .palm { position: absolute; bottom: 0; fill: #0a0418; }
+.synthwave .p1 { left: 3vw; height: 58vh; transform: scaleX(-1); }
+.synthwave .p2 { right: 2vw; height: 70vh; }
+.synthwave .sw-day {
+  position: absolute; left: 14vw; bottom: 11vh; font-family: 'Mr Dafoe', cursive; font-size: 16vh; line-height: 1; color: #fff; rotate: -6deg;
+  text-shadow: 0 0 8px #ff6ec7, 0 0 22px #ff3d9a, 0 0 50px #ff3d9a;
+}
+.synthwave .sw-date {
+  position: absolute; right: 16vw; bottom: 8vh; font-family: 'Audiowide', sans-serif; font-size: 9vh; letter-spacing: .04em;
+  background: linear-gradient(#e9f6ff 0%, #9ccbff 46%, #2b2a6b 50%, #ff9ad5 54%, #fff1f9 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 4px 0 #1a0b3a) drop-shadow(0 0 18px rgba(55, 231, 255, .4));
+}
+
+/* =========================================================================
+ * Windows 95: 청록 바탕화면. 오른쪽 아래 '날짜/시간 등록 정보' 창(오늘 달력 + 바늘 시계), 솔리테어 카드 자국
+ * ========================================================================= */
 [data-theme="win95"] body { background: #008080; }
+.win95 { --face: #c0c0c0; --out: inset -1px -1px 0 #0a0a0a, inset 1px 1px 0 #fff, inset -2px -2px 0 #808080, inset 2px 2px 0 #dfdfdf;
+  --in: inset -1px -1px 0 #fff, inset 1px 1px 0 #808080, inset -2px -2px 0 #dfdfdf, inset 2px 2px 0 #0a0a0a;
+  font-family: Tahoma, 'Gulim', sans-serif; font-size: 12px; color: #000; -webkit-font-smoothing: none; }
+.win95 .dlg { position: absolute; right: 6vw; bottom: 9vh; width: 440px; padding: 3px; background: var(--face); box-shadow: var(--out), 6px 6px 0 rgba(0, 0, 0, .35); }
+.win95 .bar { display: flex; align-items: center; gap: 2px; height: 20px; padding: 0 3px 0 6px; background: linear-gradient(90deg, #000080, #1084d0); color: #fff; font-weight: 700; }
+.win95 .bar span { flex: 1; }
+.win95 .bar i { width: 16px; height: 14px; display: grid; place-items: center; font-style: normal; font-size: 11px; line-height: 1; background: var(--face); color: #000; box-shadow: var(--out); }
+.win95 .tabs { display: flex; gap: 2px; padding: 8px 8px 0; }
+.win95 .tabs > * { padding: 3px 10px; background: var(--face); box-shadow: inset 1px 1px 0 #fff, inset -1px 0 0 #0a0a0a; font-weight: 400; }
+.win95 .tabs b { position: relative; top: 1px; padding-bottom: 5px; }
+.win95 .body { display: grid; grid-template-columns: 1fr 160px; gap: 10px; margin: 0 8px; padding: 12px 10px 10px; box-shadow: inset 1px 1px 0 #fff, inset -1px -1px 0 #0a0a0a, inset -2px -2px 0 #808080; }
+.win95 fieldset { margin: 0; padding: 10px 8px 8px; border: 0; box-shadow: inset 1px 1px 0 #808080, inset -1px -1px 0 #fff, inset 2px 2px 0 #fff, inset -2px -2px 0 #808080; }
+.win95 legend { padding: 0 3px; }
+.win95 .sel { display: flex; gap: 6px; margin-bottom: 8px; }
+.win95 .sel span { flex: 1; padding: 2px 6px; background: #fff; box-shadow: var(--in); }
+.win95 .sel span:last-child { flex: none; width: 64px; }
+.win95 .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px; padding: 4px; background: #fff; box-shadow: var(--in); text-align: center; }
+.win95 .cal i { font-style: normal; padding: 2px 0; }
+.win95 .cal i.wd { background: #808080; color: #fff; }
+.win95 .cal i.today { background: #000080; color: #fff; }
+.win95 .face { position: relative; width: 120px; height: 120px; margin: 4px auto 10px; border-radius: 50%;
+  background: repeating-conic-gradient(#000080 0 1.5deg, transparent 1.5deg 30deg), var(--face);
+  -webkit-mask: radial-gradient(circle, #000 0 58px, transparent 58.5px); mask: radial-gradient(circle, #000 0 58px, transparent 58.5px); }
+.win95 .face::before { content: ''; position: absolute; inset: 9px; border-radius: 50%; background: var(--face); }
+.win95 .face i { position: absolute; left: 50%; bottom: 50%; transform-origin: 50% 100%; }
+.win95 .face .h { width: 6px; height: 30px; margin-left: -3px; background: #008080; box-shadow: 0 0 0 1px #000; }
+.win95 .face .m { width: 4px; height: 44px; margin-left: -2px; background: #008080; box-shadow: 0 0 0 1px #000; }
+.win95 .face .s { width: 1px; height: 48px; background: #000; animation: spin 60s steps(60) infinite; }
+.win95 .face b { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; background: #000; }
+.win95 .digi { padding: 2px 6px; background: #fff; box-shadow: var(--in); text-align: center; }
+.win95 .btns { display: flex; justify-content: flex-end; gap: 6px; padding: 10px 8px 6px; }
+.win95 .btns span { width: 76px; padding: 4px 0; text-align: center; background: var(--face); box-shadow: var(--out); }
+.win95 .btns span:first-child { box-shadow: 0 0 0 1px #000, var(--out); }
+/* 솔리테어 카드: 맨 위 한 장 + 지나온 자리에 남은 테두리 자국 (box-shadow 여러 겹, wall.js 가 만든다) */
+.win95 .cards { position: absolute; left: 0; top: 0; }
+.win95 .card { position: absolute; width: 71px; height: 96px; border-radius: 4px; background: #fff; border: 1px solid #000; font-family: 'Times New Roman', serif; font-size: 18px; font-weight: 700; padding: 2px 5px; }
+.win95 .card.red { color: #c00000; }
+.win95 .card::after { content: attr(data-s); position: absolute; left: 50%; top: 50%; translate: -50% -50%; font-size: 40px; }
 
 /* =========================================================================
  * 공통 시계: 패널이 숨으면 그 자리(위쪽 가운데)에 부드럽게 내려앉고, 열리면 위로 사라진다
