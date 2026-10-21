@@ -1,0 +1,133 @@
+/*
+ * ATOMIC: 1950년대 원자력 시대 (아토믹 펑크 · 구기 건축 간판).
+ * 크림 종이, 청록·주황·겨자, 갈색 잉크. 스푸트니크 별(사방으로 뻗은 선 끝에 구슬), 원자 궤도, 부메랑 모양,
+ * 둥근 간판 글자(Righteous)와 필기체(Pacifico). 카드는 모서리를 비대칭으로 둥글린 콩·부메랑 모양
+ */
+@font-face { font-family: 'Righteous'; font-display: block; src: url(../fonts/Righteous.woff2) format('woff2'); }
+@font-face { font-family: 'Pacifico'; font-display: block; src: url(../fonts/Pacifico.woff2) format('woff2'); }
+
+[data-theme="atomic"] {
+  --at-cream: #f5ecd7;
+  --at-paper: #fbf5e6;
+  --at-teal: #2f9c95;
+  --at-teal-lt: #bfe3dc;
+  --at-orange: #e5642b;
+  --at-mustard: #e9b23c;
+  --at-ink: #2e2722;
+  --at-sub: #6c5d50;
+  --sign: 'Righteous', 'Pretendard Variable', sans-serif;
+  --script: 'Pacifico', 'Pretendard Variable', cursive;
+  --sk-base: rgba(46, 39, 34, .07);
+  --sk-hi: rgba(255, 255, 255, .8);
+  --sheet-r: 40px;
+  /* 스푸트니크: 가운데 구슬 + 여덟 갈래 선 끝에 작은 구슬 */
+  --sputnik: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' stroke='%232e2722' stroke-width='2.4' stroke-linecap='round'%3E%3Cg%3E%3Cpath d='M50 50L50 6M50 50L50 94M50 50L6 50M50 50L94 50M50 50L19 19M50 50L81 81M50 50L81 19M50 50L19 81'/%3E%3C/g%3E%3Cg fill='%23e9b23c'%3E%3Ccircle cx='50' cy='6' r='4.5'/%3E%3Ccircle cx='50' cy='94' r='4.5'/%3E%3Ccircle cx='6' cy='50' r='4.5'/%3E%3Ccircle cx='94' cy='50' r='4.5'/%3E%3Ccircle cx='19' cy='19' r='3.5'/%3E%3Ccircle cx='81' cy='81' r='3.5'/%3E%3Ccircle cx='81' cy='19' r='3.5'/%3E%3Ccircle cx='19' cy='81' r='3.5'/%3E%3C/g%3E%3Ccircle cx='50' cy='50' r='9' fill='%23e5642b'/%3E%3C/svg%3E");
+  /* 원자: 세 궤도 + 핵 */
+  --atom: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none' stroke='%232f9c95' stroke-width='3'%3E%3Cellipse cx='50' cy='50' rx='44' ry='16'/%3E%3Cellipse cx='50' cy='50' rx='44' ry='16' transform='rotate(60 50 50)'/%3E%3Cellipse cx='50' cy='50' rx='44' ry='16' transform='rotate(-60 50 50)'/%3E%3Ccircle cx='50' cy='50' r='7' fill='%23e5642b' stroke='none'/%3E%3C/svg%3E");
+  color: var(--at-ink);
+}
+[data-theme="atomic"] body { color: var(--at-ink); }
+
+[data-theme="atomic"] .clock,
+[data-theme="atomic"] .date,
+[data-theme="atomic"] .count,
+[data-theme="atomic"] .card h2::after,
+[data-theme="atomic"] .projects .s,
+[data-theme="atomic"] .tile em,
+[data-theme="atomic"] .pin em,
+[data-theme="atomic"] .todo li.group,
+[data-theme="atomic"] .tuck,
+[data-theme="atomic"] .reveal,
+[data-theme="atomic"] .intro h1 .g,
+[data-theme="atomic"] .intro p { font-family: var(--sign); font-weight: 400; letter-spacing: .02em; }
+
+/* --- 판: 크림 종이, 위쪽에 청록·주황 두 줄, 갈색 테두리 --------------------------- */
+[data-theme="atomic"] .glass {
+  position: relative; padding: 26px 22px 20px; border-radius: 40px;
+  background: linear-gradient(var(--at-teal) 0 8px, var(--at-mustard) 8px 13px, transparent 13px), var(--at-cream);
+  border: 2.5px solid var(--at-ink); box-shadow: 0 24px 44px -20px rgba(46, 39, 34, .55);
+  overflow: hidden;
+}
+[data-theme="atomic"] .panel { grid-template-columns: 300px 1fr 300px; gap: 18px; }
+/* 왼쪽 칸 빈자리에 스푸트니크 하나 */
+[data-theme="atomic"] .panel::after {
+  content: ''; position: absolute; left: 236px; top: 236px; width: 96px; height: 96px; background: var(--sputnik) center / contain no-repeat;
+  rotate: 12deg; pointer-events: none; opacity: .95;
+}
+
+/* 왼쪽: 필기체 인사, 둥근 간판 시계, 원자 */
+[data-theme="atomic"] .hello { position: relative; padding: 2px 6px 4px 12px; }
+[data-theme="atomic"] .greet { font-family: var(--script); font-size: 20px; color: var(--at-orange); line-height: 1.3; }
+[data-theme="atomic"] .greet b { font-weight: 400; color: var(--at-teal); }
+[data-theme="atomic"] .clock { margin-top: 6px; font-size: 80px; line-height: 1; letter-spacing: 0; color: var(--at-ink); }
+[data-theme="atomic"] .clock .c { color: var(--at-orange); }
+[data-theme="atomic"] .date {
+  align-self: flex-start; margin-top: 8px; padding: 3px 14px; font-size: 14px; letter-spacing: .12em; text-transform: uppercase;
+  background: var(--at-teal); color: var(--at-paper); border-radius: 99px 99px 99px 6px;
+}
+[data-theme="atomic"] .weather { margin-top: 12px; }
+[data-theme="atomic"] .weather svg { stroke: var(--at-ink); width: 30px; height: 30px; }
+[data-theme="atomic"] .weather .temp { font-family: var(--sign); font-size: 26px; color: var(--at-orange); }
+[data-theme="atomic"] .weather .desc { color: var(--at-sub); font-size: 13px; }
+[data-theme="atomic"] .headline { display: none; }
+[data-theme="atomic"] .count { display: flex; align-items: center; gap: 10px; margin-top: auto; padding-top: 12px; font-size: 13px; color: var(--at-sub); text-transform: uppercase; letter-spacing: .1em; }
+/* 남은 개수: 원자 궤도 안에 숫자 */
+[data-theme="atomic"] .count b {
+  display: grid; place-items: center; width: 62px; height: 62px; font-size: 26px; letter-spacing: 0; color: var(--at-ink);
+  background: var(--atom) center / contain no-repeat;
+}
+[data-theme="atomic"] .count b, [data-theme="atomic"] .count small { text-shadow: 0 0 6px var(--at-cream), 0 0 3px var(--at-cream); }
+
+/* 카드: 할 일은 흰 콩 모양, 프로젝트는 청록 부메랑 모양 */
+[data-theme="atomic"] .card { padding: 12px; box-shadow: none; }
+[data-theme="atomic"] .todo { background: var(--at-paper); border: 2px solid var(--at-ink); border-radius: 18px 64px 18px 64px; }
+[data-theme="atomic"] .projects { background: var(--at-teal); color: var(--at-paper); border: 2px solid var(--at-ink); border-radius: 64px 18px 64px 18px; }
+[data-theme="atomic"] .card h2 { font-size: 0; padding: 4px 14px 10px; }
+[data-theme="atomic"] .card h2::after { content: attr(data-en); font-size: 22px; color: var(--at-orange); }
+[data-theme="atomic"] .projects h2::after { color: var(--at-mustard); }
+[data-theme="atomic"] .projects h2 { padding-left: 26px; }
+
+[data-theme="atomic"] .todo li { border-radius: 99px; padding-left: 14px; }
+[data-theme="atomic"] .todo li:hover { background: var(--at-teal-lt); }
+[data-theme="atomic"] .todo li.group { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--at-teal); padding-left: 14px; }
+/* 체크: 둥근 원판, 끝내면 주황 별이 찍힌다 */
+[data-theme="atomic"] .box { border-radius: 50%; border: 2px solid var(--at-ink); background: var(--at-cream); }
+[data-theme="atomic"] .box svg { stroke: var(--at-paper); }
+[data-theme="atomic"] .todo li.done .box { background: var(--at-orange); border-color: var(--at-ink); }
+[data-theme="atomic"] .todo li.done .t { color: #a8998a; text-decoration: line-through 2px var(--at-mustard); }
+[data-theme="atomic"] .todo code { background: var(--at-teal-lt); }
+
+[data-theme="atomic"] .projects li { border-radius: 99px; padding-left: 18px; color: var(--at-paper); }
+[data-theme="atomic"] .projects li:hover { background: rgba(255, 255, 255, .14); }
+[data-theme="atomic"] .projects .s { font-size: 11px; padding: 2px 10px; border-radius: 99px; letter-spacing: .04em; border: 1.5px solid var(--at-ink); }
+[data-theme="atomic"] .s.active { background: var(--at-mustard); color: var(--at-ink); }
+[data-theme="atomic"] .s.wait { background: var(--at-orange); color: var(--at-paper); }
+[data-theme="atomic"] .s.plan { background: var(--at-paper); color: var(--at-ink); }
+[data-theme="atomic"] .s.paused { background: transparent; color: var(--at-teal-lt); border-color: var(--at-teal-lt); }
+[data-theme="atomic"] .s.done { background: var(--at-ink); color: var(--at-cream); }
+
+/* --- 손잡이 ---------------------------------------------------------------- */
+[data-theme="atomic"] .tuck, [data-theme="atomic"] .reveal { background: var(--at-orange); color: var(--at-paper); border: 2px solid var(--at-ink); font-size: 13px; }
+[data-theme="atomic"] .tuck path { stroke: var(--at-paper); }
+[data-theme="atomic"] .reveal .dot { background: var(--at-mustard); color: var(--at-ink); }
+[data-theme="atomic"] .grabber::before { background: var(--at-teal); height: 6px; }
+[data-theme="atomic"] .grabber:hover::before, [data-theme="atomic"] .armed .grabber::before { background: var(--at-orange); }
+
+/* --- 펼친 영역 ------------------------------------------------------------- */
+[data-theme="atomic"] .tile { background: var(--at-paper); border: 2px solid var(--at-ink); border-radius: 14px 36px 14px 36px; box-shadow: none; color: var(--at-ink); }
+[data-theme="atomic"] .news .tile:nth-child(2) { background: var(--at-mustard); }
+[data-theme="atomic"] .tile em { color: var(--at-teal); font-size: 12px; letter-spacing: .1em; text-transform: uppercase; }
+[data-theme="atomic"] .pin { background: var(--at-paper); border: 2px solid var(--at-ink); border-radius: 22px; box-shadow: none; color: var(--at-ink); }
+[data-theme="atomic"] .pin em { color: var(--at-orange); text-transform: uppercase; letter-spacing: .08em; font-size: 11px; }
+[data-theme="atomic"] .totop { background: var(--at-teal); color: var(--at-paper); border: 2px solid var(--at-ink); }
+
+/* --- 인사: 크림 위 간판 글자, 이름은 주황 필기체, 밑줄 대신 스푸트니크가 돌며 나타난다 --- */
+[data-theme="atomic"] .intro h1 { color: var(--at-ink); text-shadow: none; font-size: 92px; line-height: 1.05; }
+[data-theme="atomic"] .intro .g { display: block; color: var(--at-teal); }
+[data-theme="atomic"] .intro .n { font-family: var(--script); font-size: 96px; color: var(--at-orange); text-shadow: 4px 4px 0 var(--at-mustard); }
+[data-theme="atomic"] .intro .line {
+  width: 90px; height: 90px; margin: 10px auto 0; background: var(--sputnik) center / contain no-repeat;
+  -webkit-mask-image: none; mask-image: none; filter: none; transform: scale(.3) rotate(-180deg);
+}
+[data-theme="atomic"] .intro.in .line { transform: none; transition: opacity .6s var(--ease-out) .5s, transform 1.2s cubic-bezier(.34, 1.4, .64, 1) .5s; }
+[data-theme="atomic"] .intro p { color: var(--at-sub); text-shadow: none; letter-spacing: .16em; text-transform: uppercase; font-size: 18px; }

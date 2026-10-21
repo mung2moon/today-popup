@@ -1,0 +1,127 @@
+/*
+ * DECO: 1920년대 아르데코 (개츠비·크라이슬러 빌딩). 검정 칠기 위 금박, 해살처럼 퍼지는 부채꼴, 계단식 모서리,
+ * 가늘고 높은 기하학 글자(Poiret One)와 장식 간판 글자(Limelight), 두 줄 금 테두리
+ */
+@font-face { font-family: 'Poiret One'; font-display: block; src: url(../fonts/PoiretOne.woff2) format('woff2'); }
+@font-face { font-family: 'Limelight'; font-display: block; src: url(../fonts/Limelight.woff2) format('woff2'); }
+
+[data-theme="deco"] {
+  --d-black: #0d0d0e;
+  --d-panel: #141416;
+  --d-gold: #d4af6a;
+  --d-gold-lt: #f1dcaa;
+  --d-gold-dk: #8c6d36;
+  --d-green: #1f4a3f;
+  --d-ivory: #efe6d2;
+  --d-sub: #a89a7c;
+  --foil: linear-gradient(100deg, #8c6d36 0%, #f1dcaa 28%, #c9a158 46%, #fff2cf 58%, #a8813f 80%, #e9cf94 100%);
+  --thin: 'Poiret One', 'Pretendard Variable', sans-serif;
+  --marquee: 'Limelight', 'Pretendard Variable', serif;
+  /* 해살 부채꼴: 아래 가운데에서 퍼지는 금선 */
+  --sunburst: repeating-conic-gradient(from -90deg at 50% 100%, rgba(212, 175, 106, .07) 0 .8deg, transparent .8deg 6deg);
+  --sk-base: rgba(212, 175, 106, .1);
+  --sk-hi: rgba(241, 220, 170, .2);
+  --sheet-r: 0px;
+  color: var(--d-ivory);
+}
+[data-theme="deco"] body { color: var(--d-ivory); }
+
+[data-theme="deco"] .greet, [data-theme="deco"] .date, [data-theme="deco"] .count,
+[data-theme="deco"] .weather .desc, [data-theme="deco"] .todo li.group, [data-theme="deco"] .projects .s,
+[data-theme="deco"] .tile em, [data-theme="deco"] .pin em, [data-theme="deco"] .tuck, [data-theme="deco"] .reveal,
+[data-theme="deco"] .intro p { font-family: var(--thin); font-weight: 400; letter-spacing: .18em; text-transform: uppercase; }
+[data-theme="deco"] .clock, [data-theme="deco"] .card h2::after, [data-theme="deco"] .weather .temp, [data-theme="deco"] .intro h1 { font-family: var(--marquee); font-weight: 400; }
+
+/* --- 판: 칠흑 + 두 줄 금 테두리 + 계단식으로 깎은 네 모서리, 아래에서 퍼지는 해살 -------------- */
+[data-theme="deco"] .glass {
+  position: relative; padding: 26px 26px 22px; border-radius: 0; border: 0;
+  background: var(--sunburst), var(--d-panel); box-shadow: none;
+  clip-path: polygon(14px 0, calc(100% - 14px) 0, calc(100% - 14px) 7px, calc(100% - 7px) 7px, calc(100% - 7px) 14px, 100% 14px,
+    100% calc(100% - 14px), calc(100% - 7px) calc(100% - 14px), calc(100% - 7px) calc(100% - 7px), calc(100% - 14px) calc(100% - 7px), calc(100% - 14px) 100%,
+    14px 100%, 14px calc(100% - 7px), 7px calc(100% - 7px), 7px calc(100% - 14px), 0 calc(100% - 14px), 0 14px, 7px 14px, 7px 7px, 14px 7px);
+}
+/* 두 줄 금 테두리 (바깥 굵게, 안쪽 가늘게) */
+[data-theme="deco"] .panel::before, [data-theme="deco"] .panel::after { content: ''; position: absolute; pointer-events: none; }
+[data-theme="deco"] .panel::before { inset: 9px; border: 2px solid var(--d-gold); }
+[data-theme="deco"] .panel::after { inset: 15px; border: 1px solid rgba(212, 175, 106, .5); }
+[data-theme="deco"] .panel { grid-template-columns: 290px 1fr 300px; gap: 0; }
+[data-theme="deco"] .panel > * { position: relative; z-index: 1; }
+
+/* 왼쪽: 금박 시계, 위아래로 가는 금선 장식 */
+[data-theme="deco"] .hello { padding: 8px 22px 6px 14px; align-items: center; text-align: center; border-right: 1px solid rgba(212, 175, 106, .45); }
+[data-theme="deco"] .greet { font-size: 12px; color: var(--d-sub); }
+[data-theme="deco"] .greet b { display: block; margin-top: 4px; font-family: var(--marquee); text-transform: none; letter-spacing: .06em; font-size: 22px; color: var(--d-gold-lt); }
+[data-theme="deco"] .clock {
+  position: relative; margin-top: 14px; padding: 10px 0; font-size: 70px; line-height: 1; letter-spacing: .02em;
+  background: var(--foil); -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+/* 시계 위아래 가는 금선 + 가운데 마름모 */
+[data-theme="deco"] .clock::before, [data-theme="deco"] .clock::after {
+  content: ''; position: absolute; left: 10%; right: 10%; height: 9px;
+  background: linear-gradient(var(--d-gold), var(--d-gold)) 0 50% / 100% 1px no-repeat,
+    radial-gradient(circle, var(--d-gold) 2.6px, var(--d-panel) 3px, var(--d-panel) 5px, transparent 5.4px) 50% 50% / 14px 9px no-repeat;
+}
+[data-theme="deco"] .clock::before { top: 0; } [data-theme="deco"] .clock::after { bottom: -2px; }
+[data-theme="deco"] .clock .c { -webkit-text-fill-color: var(--d-gold-dk); }
+[data-theme="deco"] .date { margin-top: 10px; font-size: 13px; color: var(--d-gold); }
+[data-theme="deco"] .weather { justify-content: center; margin-top: 10px; }
+[data-theme="deco"] .weather svg { stroke: var(--d-gold); width: 26px; height: 26px; stroke-width: 1.3; }
+[data-theme="deco"] .weather .temp { font-size: 22px; color: var(--d-ivory); }
+[data-theme="deco"] .weather .desc { font-size: 10.5px; color: var(--d-sub); letter-spacing: .12em; }
+[data-theme="deco"] .headline { display: none; }
+[data-theme="deco"] .count { display: flex; justify-content: center; align-items: baseline; gap: 10px; margin-top: auto; font-size: 11px; color: var(--d-sub); }
+[data-theme="deco"] .count b { font-family: var(--marquee); font-size: 30px; letter-spacing: 0; color: var(--d-gold-lt); }
+
+/* 카드: 테두리 없이 칸 나눔. 머리글은 양옆 금선 사이 간판 글자 */
+[data-theme="deco"] .card { background: transparent; box-shadow: none; border-radius: 0; padding: 4px 18px 6px; }
+[data-theme="deco"] .todo { border-right: 1px solid rgba(212, 175, 106, .45); }
+[data-theme="deco"] .card h2 { font-size: 0; padding: 8px 0 12px; display: flex; align-items: center; gap: 12px; }
+[data-theme="deco"] .card h2::before, [data-theme="deco"] .card h2 { --line: linear-gradient(90deg, transparent, var(--d-gold)); }
+[data-theme="deco"] .card h2::after { content: attr(data-en); order: 1; font-size: 20px; letter-spacing: .14em; text-transform: uppercase;
+  background: var(--foil); -webkit-background-clip: text; background-clip: text; color: transparent; }
+[data-theme="deco"] .card h2::before { content: ''; order: 2; flex: 1; height: 1px; background: linear-gradient(90deg, var(--d-gold), transparent); }
+
+[data-theme="deco"] .todo li { border-radius: 0; color: var(--d-ivory); font-size: 14px; letter-spacing: .02em; }
+[data-theme="deco"] .todo li:hover { background: linear-gradient(90deg, rgba(212, 175, 106, .14), transparent); }
+[data-theme="deco"] .todo li.group { font-size: 10.5px; color: var(--d-gold); }
+/* 체크: 금 마름모, 끝내면 금으로 찬다 */
+[data-theme="deco"] .box { width: 15px; height: 15px; margin: 0 4px; border-radius: 0; border: 1px solid var(--d-gold); rotate: 45deg; }
+[data-theme="deco"] .box svg { rotate: -45deg; stroke: var(--d-black); width: 11px; height: 11px; }
+[data-theme="deco"] .todo li.done .box { background: var(--d-gold); border-color: var(--d-gold); }
+[data-theme="deco"] .todo li.done .t { color: #6f6656; text-decoration: line-through 1px var(--d-gold-dk); }
+[data-theme="deco"] .todo code { background: rgba(212, 175, 106, .15); color: var(--d-gold-lt); }
+
+[data-theme="deco"] .projects li { border-radius: 0; color: var(--d-ivory); font-size: 13.5px; border-bottom: 1px solid rgba(212, 175, 106, .14); }
+[data-theme="deco"] .projects li:hover { background: rgba(212, 175, 106, .1); }
+[data-theme="deco"] .projects .s { font-size: 9.5px; padding: 2px 8px; border-radius: 0; background: transparent; border: 1px solid currentColor; }
+[data-theme="deco"] .s.active { color: var(--d-gold-lt); }
+[data-theme="deco"] .s.wait { color: var(--d-black); background: var(--d-gold); border-color: var(--d-gold); }
+[data-theme="deco"] .s.plan { color: #8fb8a8; }
+[data-theme="deco"] .s.paused, [data-theme="deco"] .s.done { color: #6f6656; }
+
+[data-theme="deco"] .tuck, [data-theme="deco"] .reveal { border-radius: 0; background: var(--d-black); color: var(--d-gold-lt); box-shadow: inset 0 0 0 1px var(--d-gold), 0 10px 24px -8px #000; font-size: 11px; }
+[data-theme="deco"] .tuck path { stroke: var(--d-gold-lt); }
+[data-theme="deco"] .reveal .dot { border-radius: 0; background: var(--d-gold); color: var(--d-black); rotate: 0deg; }
+[data-theme="deco"] .grabber::before { border-radius: 0; height: 3px; background: var(--d-gold); }
+[data-theme="deco"] .grabber:hover::before, [data-theme="deco"] .armed .grabber::before { background: var(--d-gold-lt); }
+
+[data-theme="deco"] .tile { border-radius: 0; background: var(--d-black); box-shadow: inset 0 0 0 1px rgba(212, 175, 106, .5); color: var(--d-ivory); }
+[data-theme="deco"] .tile em { color: var(--d-gold); font-size: 10.5px; }
+[data-theme="deco"] .pin { border-radius: 0; background: var(--d-black); box-shadow: inset 0 0 0 1px rgba(212, 175, 106, .45); color: var(--d-ivory); }
+[data-theme="deco"] .pin .ph { margin: 6px 6px 0; }
+[data-theme="deco"] .pin em { color: var(--d-gold); font-size: 9.5px; }
+[data-theme="deco"] .totop { border-radius: 0; background: var(--d-black); color: var(--d-gold); box-shadow: inset 0 0 0 1px var(--d-gold); }
+
+/* --- 인사: 금박 간판 글자, 밑줄 대신 아래에서 펼쳐지는 해살 부채 ------------------------------ */
+[data-theme="deco"] .intro h1 { font-size: 80px; letter-spacing: .06em; text-shadow: none; text-transform: uppercase; line-height: 1.15;
+  background: var(--foil); -webkit-background-clip: text; background-clip: text; color: transparent; }
+[data-theme="deco"] .intro .g { display: block; font-size: 30px; letter-spacing: .4em; }
+[data-theme="deco"] .intro .n { letter-spacing: .1em; }
+[data-theme="deco"] .intro h1 span { background: inherit; -webkit-background-clip: text; background-clip: text; }
+[data-theme="deco"] .intro .line {
+  width: 320px; height: 120px; margin: 14px auto 0; border-radius: 0; filter: none; -webkit-mask-image: none; mask-image: none;
+  background: repeating-conic-gradient(from -90deg at 50% 100%, var(--d-gold) 0 1.4deg, transparent 1.4deg 10deg);
+  clip-path: circle(0 at 50% 100%);
+}
+[data-theme="deco"] .intro.in .line { clip-path: circle(120px at 50% 100%); transition: opacity .3s .4s, clip-path 1.3s var(--ease-out) .45s; }
+[data-theme="deco"] .intro p { color: var(--d-gold); text-shadow: none; font-size: 16px; letter-spacing: .3em; }

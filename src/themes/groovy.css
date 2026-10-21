@@ -1,0 +1,112 @@
+/*
+ * GROOVY: 1970년대. 갈색·주황·겨자·올리브·크림, 둥근 무지개 띠(아치 줄무늬), 통통한 기운 굵은 글자(Shrikhand),
+ * 둥글둥글한 알약 모양. 판 오른쪽 아래로 무지개 아치가 솟는다
+ */
+@font-face { font-family: 'Shrikhand'; font-display: block; src: url(../fonts/Shrikhand.woff2) format('woff2'); }
+
+[data-theme="groovy"] {
+  --g-cream: #f6e7c8;
+  --g-brown: #4a2a17;
+  --g-rust: #c2501f;
+  --g-orange: #e8892b;
+  --g-mustard: #eab634;
+  --g-olive: #7d8a3a;
+  --g-sub: #8a6040;
+  --fat: 'Shrikhand', 'Pretendard Variable', serif;
+  /* 다섯 겹 무지개 아치 */
+  --arch: radial-gradient(circle at 50% 100%, var(--g-cream) 0 22%, var(--g-olive) 22% 36%, var(--g-mustard) 36% 50%, var(--g-orange) 50% 64%, var(--g-rust) 64% 78%, var(--g-brown) 78% 92%, transparent 92%);
+  --sk-base: rgba(74, 42, 23, .08);
+  --sk-hi: rgba(255, 255, 255, .7);
+  --sheet-r: 44px;
+  color: var(--g-brown);
+}
+[data-theme="groovy"] body { color: var(--g-brown); }
+
+[data-theme="groovy"] .clock,
+[data-theme="groovy"] .greet b,
+[data-theme="groovy"] .count b,
+[data-theme="groovy"] .card h2::after,
+[data-theme="groovy"] .weather .temp,
+[data-theme="groovy"] .intro h1 { font-family: var(--fat); font-weight: 400; letter-spacing: 0; }
+
+/* --- 판: 크림, 굵은 갈색 테두리, 아래로 주황·겨자 띠가 겹쳐 보인다 --------------------- */
+[data-theme="groovy"] .glass {
+  position: relative; overflow: hidden; padding: 22px; border-radius: 44px;
+  background: var(--g-cream); border: 4px solid var(--g-brown);
+  box-shadow: 0 8px 0 var(--g-mustard), 0 16px 0 var(--g-orange), 0 24px 0 var(--g-rust), 0 40px 50px -16px rgba(74, 42, 23, .55);
+}
+[data-theme="groovy"] .panel { grid-template-columns: 296px 1fr 300px; gap: 18px; }
+/* 왼쪽 아래에서 솟는 무지개 아치 */
+[data-theme="groovy"] .panel::before {
+  content: ''; position: absolute; left: 150px; bottom: -170px; width: 340px; height: 340px; border-radius: 50%;
+  background: var(--arch); pointer-events: none;
+}
+[data-theme="groovy"] .hello { position: relative; z-index: 1; padding: 0 4px 0 10px; }
+[data-theme="groovy"] .greet { font-size: 14px; color: var(--g-sub); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+[data-theme="groovy"] .greet b { display: block; text-transform: none; font-size: 30px; line-height: 1.1; color: var(--g-rust); margin-top: 2px; }
+[data-theme="groovy"] .clock { margin-top: 4px; font-size: 76px; line-height: 1.05; color: var(--g-brown); text-shadow: 4px 4px 0 var(--g-mustard); }
+[data-theme="groovy"] .clock .c { color: var(--g-orange); text-shadow: none; }
+[data-theme="groovy"] .date { margin-top: 4px; font-size: 15px; font-weight: 700; color: var(--g-sub); }
+[data-theme="groovy"] .weather { margin-top: 8px; }
+[data-theme="groovy"] .weather svg { stroke: var(--g-brown); width: 28px; height: 28px; }
+[data-theme="groovy"] .weather .temp { font-size: 24px; color: var(--g-olive); }
+[data-theme="groovy"] .weather .desc { color: var(--g-sub); }
+[data-theme="groovy"] .headline { display: none; }
+[data-theme="groovy"] .count { display: flex; align-items: baseline; gap: 8px; margin-top: auto; font-size: 13px; font-weight: 700; color: var(--g-cream); }
+[data-theme="groovy"] .count b { font-size: 44px; line-height: 1; color: var(--g-rust); text-shadow: 3px 3px 0 var(--g-mustard); }
+[data-theme="groovy"] .count small { padding: 2px 10px; border-radius: 99px; background: var(--g-brown); }
+
+/* 카드: 할 일은 흰 크림 알약 카드, 프로젝트는 주황 판에 갈색 줄무늬 머리 */
+[data-theme="groovy"] .card { position: relative; z-index: 1; border-radius: 30px; padding: 10px 12px; box-shadow: none; }
+[data-theme="groovy"] .todo { background: #fff6e3; border: 3px solid var(--g-brown); }
+[data-theme="groovy"] .projects {
+  background: linear-gradient(var(--g-rust) 0 10px, var(--g-orange) 10px 20px, var(--g-mustard) 20px 30px, transparent 30px), var(--g-brown);
+  color: var(--g-cream); border: 3px solid var(--g-brown); padding-top: 34px;
+}
+[data-theme="groovy"] .card h2 { font-size: 0; padding: 2px 10px 8px; }
+[data-theme="groovy"] .card h2::after { content: attr(data-en); font-size: 26px; color: var(--g-rust); }
+[data-theme="groovy"] .projects h2::after { color: var(--g-mustard); }
+
+[data-theme="groovy"] .todo li { border-radius: 99px; font-weight: 500; }
+[data-theme="groovy"] .todo li:hover { background: rgba(234, 182, 52, .25); }
+[data-theme="groovy"] .todo li.group { color: var(--g-olive); font-weight: 800; letter-spacing: .1em; text-transform: uppercase; font-size: 11.5px; }
+/* 체크: 겹겹 동그라미 (과녁처럼), 끝내면 주황으로 찬다 */
+[data-theme="groovy"] .box { border-radius: 50%; border: 3px solid var(--g-brown); box-shadow: inset 0 0 0 3px #fff6e3, inset 0 0 0 6px var(--g-mustard); }
+[data-theme="groovy"] .box svg { stroke: var(--g-cream); stroke-width: 3.4; }
+[data-theme="groovy"] .todo li.done .box { background: var(--g-rust); box-shadow: none; }
+[data-theme="groovy"] .todo li.done .t { color: #b89a7c; text-decoration: line-through 3px var(--g-mustard); }
+[data-theme="groovy"] .todo code { background: rgba(234, 182, 52, .3); }
+
+[data-theme="groovy"] .projects li { border-radius: 99px; color: var(--g-cream); font-weight: 500; }
+[data-theme="groovy"] .projects li:hover { background: rgba(246, 231, 200, .12); }
+[data-theme="groovy"] .projects .s { font-weight: 800; border-radius: 99px; }
+[data-theme="groovy"] .s.active { background: var(--g-mustard); color: var(--g-brown); }
+[data-theme="groovy"] .s.wait { background: var(--g-orange); color: var(--g-brown); }
+[data-theme="groovy"] .s.plan { background: var(--g-cream); color: var(--g-brown); }
+[data-theme="groovy"] .s.paused { background: transparent; color: #b89a7c; box-shadow: inset 0 0 0 1.5px #b89a7c; }
+[data-theme="groovy"] .s.done { background: var(--g-olive); color: var(--g-cream); }
+
+[data-theme="groovy"] .tuck, [data-theme="groovy"] .reveal { background: var(--g-brown); color: var(--g-cream); box-shadow: 0 4px 0 var(--g-orange); font-weight: 700; }
+[data-theme="groovy"] .tuck path { stroke: var(--g-cream); }
+[data-theme="groovy"] .reveal .dot { background: var(--g-mustard); color: var(--g-brown); }
+[data-theme="groovy"] .grabber::before { background: var(--g-brown); height: 7px; }
+[data-theme="groovy"] .grabber:hover::before, [data-theme="groovy"] .armed .grabber::before { background: var(--g-orange); }
+
+[data-theme="groovy"] .tile { background: #fff6e3; border: 3px solid var(--g-brown); border-radius: 26px; box-shadow: 0 5px 0 var(--g-mustard); color: var(--g-brown); }
+[data-theme="groovy"] .news .tile:nth-child(2) { background: var(--g-orange); }
+[data-theme="groovy"] .tile em { color: var(--g-rust); font-weight: 800; text-transform: uppercase; letter-spacing: .08em; }
+[data-theme="groovy"] .pin { background: #fff6e3; border: 3px solid var(--g-brown); border-radius: 24px; box-shadow: 0 5px 0 var(--g-orange); color: var(--g-brown); }
+[data-theme="groovy"] .pin em { color: var(--g-olive); font-weight: 800; text-transform: uppercase; }
+[data-theme="groovy"] .totop { background: var(--g-mustard); color: var(--g-brown); border: 3px solid var(--g-brown); }
+
+/* --- 인사: 통통한 글자에 무지개 그림자 세 겹, 밑줄 대신 아치 ------------------------------ */
+[data-theme="groovy"] .intro h1 { font-size: 104px; line-height: 1.05; color: var(--g-mustard);
+  text-shadow: 4px 4px 0 var(--g-orange), 8px 8px 0 var(--g-rust), 12px 12px 0 var(--g-brown); }
+[data-theme="groovy"] .intro .g { display: block; font-size: 64px; }
+[data-theme="groovy"] .intro .line {
+  width: 220px; height: 110px; margin: 18px auto 0; border-radius: 0; filter: none; -webkit-mask-image: none; mask-image: none;
+  background: radial-gradient(circle 110px at 50% 100%, transparent 0 22%, var(--g-olive) 22% 37%, var(--g-mustard) 37% 52%, var(--g-orange) 52% 67%, var(--g-rust) 67% 82%, var(--g-brown) 82% 97%, transparent 97%);
+  transform: scaleY(0); transform-origin: 50% 100%;
+}
+[data-theme="groovy"] .intro.in .line { transform: none; transition: opacity .4s .5s, transform 1s cubic-bezier(.34, 1.4, .64, 1) .5s; }
+[data-theme="groovy"] .intro p { color: var(--g-brown); text-shadow: none; font-weight: 700; }

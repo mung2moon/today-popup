@@ -7,6 +7,12 @@
 @font-face { font-family: 'Archivo Wide'; font-weight: 100 900; font-stretch: 62% 125%; font-display: block; src: url(fonts/ArchivoVar.woff2) format('woff2'); }
 @font-face { font-family: 'Plex Mono'; font-weight: 500; font-display: block; src: url(fonts/PlexMono-Medium.woff2) format('woff2'); }
 @font-face { font-family: 'Instrument Serif'; font-display: block; src: url(fonts/InstrumentSerif.woff2) format('woff2'); }
+@font-face { font-family: 'Righteous'; font-display: block; src: url(fonts/Righteous.woff2) format('woff2'); }
+@font-face { font-family: 'Pacifico'; font-display: block; src: url(fonts/Pacifico.woff2) format('woff2'); }
+@font-face { font-family: 'Shrikhand'; font-display: block; src: url(fonts/Shrikhand.woff2) format('woff2'); }
+@font-face { font-family: 'Audiowide'; font-display: block; src: url(fonts/Audiowide.woff2) format('woff2'); }
+@font-face { font-family: 'Limelight'; font-display: block; src: url(fonts/Limelight.woff2) format('woff2'); }
+@font-face { font-family: 'Poiret One'; font-display: block; src: url(fonts/PoiretOne.woff2) format('woff2'); }
 @font-face { font-family: 'Gaegu'; font-weight: 700; font-display: block; src: url(fonts/Gaegu-Bold.woff2) format('woff2'); }
 
 :root { --ease-out: cubic-bezier(.32, .72, 0, 1); --ease-in: cubic-bezier(1, 0, .68, .28); }
@@ -250,6 +256,15 @@ body { font-family: 'Outfit', sans-serif; -webkit-font-smoothing: antialiased; u
 .riso .bar i { width: 26px; height: 14px; }
 
 /* =========================================================================
+ * 레트로 테마 다섯 가지: 장면은 아직 없고, 테마에 맞는 바탕색만 깐다
+ * ========================================================================= */
+[data-theme="atomic"] body { background: radial-gradient(70% 60% at 70% 70%, #f3d9a6, transparent 70%), #e9dfc6; }
+[data-theme="groovy"] body { background: #ecd9b4; }
+[data-theme="synthwave"] body { background: linear-gradient(#0c0622, #2b1259 60%, #6a1d6e); }
+[data-theme="win95"] body { background: #008080; }
+[data-theme="deco"] body { background: repeating-conic-gradient(from -90deg at 50% 100%, rgba(212, 175, 106, .06) 0 .8deg, transparent .8deg 6deg), #121214; }
+
+/* =========================================================================
  * 공통 시계: 패널이 숨으면 그 자리(위쪽 가운데)에 부드럽게 내려앉고, 열리면 위로 사라진다
  * ========================================================================= */
 .wclock {
@@ -283,6 +298,17 @@ body { font-family: 'Outfit', sans-serif; -webkit-font-smoothing: antialiased; u
   color: #3255a4; text-shadow: 7px 5px 0 rgba(255, 72, 176, .85);
 }
 [data-theme="riso"] .wclock span { font-family: 'Gaegu', cursive; font-weight: 700; font-size: 30px; color: #ff48b0; letter-spacing: 0; }
+
+[data-theme="atomic"] .wclock b { font-family: 'Righteous', sans-serif; font-weight: 400; color: #2e2722; text-shadow: 5px 5px 0 #e9b23c; }
+[data-theme="atomic"] .wclock span { font-family: 'Pacifico', cursive; color: #e5642b; font-size: 26px; }
+[data-theme="groovy"] .wclock b { font-family: 'Shrikhand', serif; font-weight: 400; color: #eab634; text-shadow: 5px 5px 0 #e8892b, 10px 10px 0 #c2501f, 15px 15px 0 #4a2a17; }
+[data-theme="groovy"] .wclock span { color: #4a2a17; font-weight: 600; }
+[data-theme="synthwave"] .wclock b { font-family: 'Audiowide', sans-serif; font-weight: 400; color: #f3e9ff; text-shadow: 0 0 12px #ff3d9a, 0 0 30px #ff3d9a; }
+[data-theme="synthwave"] .wclock span { color: #37e7ff; }
+[data-theme="win95"] .wclock b { font-family: Tahoma, sans-serif; font-weight: 700; color: #fff; text-shadow: 2px 2px 0 #000; letter-spacing: 0; }
+[data-theme="win95"] .wclock span { font-family: Tahoma, sans-serif; color: #fff; }
+[data-theme="deco"] .wclock b { font-family: 'Limelight', serif; font-weight: 400; color: #d4af6a; text-shadow: none; letter-spacing: .04em; }
+[data-theme="deco"] .wclock span { font-family: 'Poiret One', sans-serif; color: #a89a7c; letter-spacing: .3em; text-transform: uppercase; }
 
 @media (prefers-reduced-motion: reduce) {
   .riso .plate.pink { translate: none; transition: none; }

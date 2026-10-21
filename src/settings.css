@@ -35,6 +35,33 @@
 }
 [data-theme="riso"] .settings h2 { font-stretch: 62%; font-weight: 900; font-size: 30px; text-transform: uppercase; text-shadow: 2px 2px 0 rgba(255, 72, 176, .8); }
 [data-theme="riso"] .settings nav button, [data-theme="riso"] .field small, [data-theme="riso"] .settings .note { font-family: 'Gaegu', 'Pretendard Variable', cursive; font-size: 16px; }
+[data-theme="atomic"] {
+  --set-bg: #f5ecd7; --set-ink: #2e2722; --set-sub: #6c5d50; --set-line: rgba(46, 39, 34, .18);
+  --set-field: #fbf5e6; --set-acc: #2f9c95; --set-acc-ink: #fbf5e6;
+  --set-r: 40px; --set-r-in: 14px; --set-border: 2.5px solid #2e2722; --set-head: 'Righteous', 'Pretendard Variable', sans-serif;
+}
+[data-theme="groovy"] {
+  --set-bg: #f6e7c8; --set-ink: #4a2a17; --set-sub: #8a6040; --set-line: rgba(74, 42, 23, .2);
+  --set-field: #fff6e3; --set-acc: #c2501f; --set-acc-ink: #f6e7c8;
+  --set-r: 44px; --set-r-in: 99px; --set-border: 4px solid #4a2a17; --set-head: 'Shrikhand', 'Pretendard Variable', serif;
+  --set-shadow: 0 8px 0 #eab634, 0 16px 0 #e8892b, 0 24px 0 #c2501f;
+}
+[data-theme="synthwave"] {
+  --set-bg: #1a0d3d; --set-ink: #f3e9ff; --set-sub: #b9a6e6; --set-line: rgba(255, 110, 199, .28);
+  --set-field: rgba(255, 255, 255, .06); --set-acc: #ff3d9a; --set-acc-ink: #fff;
+  --set-r: 18px; --set-shadow: 0 0 30px rgba(255, 61, 154, .35), 0 30px 60px -20px #000; --set-head: 'Audiowide', 'Pretendard Variable', sans-serif;
+}
+[data-theme="win95"] {
+  --set-bg: #c0c0c0; --set-ink: #000; --set-sub: #404040; --set-line: #808080;
+  --set-field: #fff; --set-acc: #000080; --set-acc-ink: #fff;
+  --set-r: 0px; --set-r-in: 0px; --set-shadow: inset -1px -1px 0 #0a0a0a, inset 1px 1px 0 #fff, 6px 6px 0 rgba(0, 0, 0, .35);
+  --set-head: Tahoma, 'Gulim', sans-serif;
+}
+[data-theme="deco"] {
+  --set-bg: #141416; --set-ink: #efe6d2; --set-sub: #a89a7c; --set-line: rgba(212, 175, 106, .3);
+  --set-field: #0d0d0e; --set-acc: #d4af6a; --set-acc-ink: #0d0d0e;
+  --set-r: 0px; --set-r-in: 0px; --set-border: 1px solid #d4af6a; --set-head: 'Limelight', serif;
+}
 [data-theme="aurora"] {
   --set-bg: #e8efec; --set-ink: #1d2a27; --set-sub: #56645f; --set-line: rgba(29, 42, 39, .1);
   --set-field: rgba(255, 255, 255, .72); --set-acc: #1d2a27; --set-acc-ink: #fff;
@@ -139,12 +166,12 @@
 [data-theme="neoc"] .switch { box-shadow: inset 0 0 0 2.5px #111214; }
 
 /* 테마 고르기: 작은 미리보기 카드 */
-.themes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.themes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
 .tcard {
   display: grid; gap: 8px; padding: 0; border: 0; background: none; color: var(--set-ink); text-align: left; font-size: 13px; font-weight: 500;
 }
 .tcard i {
-  display: block; height: 72px; border-radius: var(--set-r-in); position: relative; overflow: hidden;
+  display: block; height: 58px; border-radius: var(--set-r-in); position: relative; overflow: hidden;
   box-shadow: inset 0 0 0 1px var(--set-line); transition: box-shadow .2s, transform .2s var(--ease-out);
 }
 .tcard:hover i { transform: translateY(-2px); }
@@ -165,6 +192,24 @@
 .t-riso i { background: radial-gradient(circle, rgba(50, 85, 164, .35) 1.2px, transparent 1.5px) 0 0 / 6px 6px, #f2ede2; }
 .t-riso i::before { left: 14px; top: 8px; content: '21'; font: 900 50px/1 'Archivo Wide', sans-serif; font-stretch: 62%; color: #3255a4; text-shadow: 4px 3px 0 rgba(255, 72, 176, .85); }
 .t-riso i::after { right: 12px; bottom: 10px; width: 56px; height: 36px; background: rgba(255, 72, 176, .82); rotate: 4deg; }
+.t-atomic i { background: linear-gradient(#2f9c95 0 6px, #e9b23c 6px 9px, #f5ecd7 9px); }
+.t-atomic i::before { left: 12px; top: 18px; width: 42px; height: 30px; border-radius: 6px 22px 6px 22px; background: #2f9c95; border: 2px solid #2e2722; }
+.t-atomic i::after { right: 14px; top: 16px; width: 30px; height: 30px; border-radius: 50%;
+  background: radial-gradient(circle, #e5642b 0 5px, transparent 5.5px), repeating-conic-gradient(#2e2722 0 3deg, transparent 3deg 45deg); }
+.t-groovy i { background: #f6e7c8; }
+.t-groovy i::before { left: 50%; bottom: -46px; width: 100px; height: 100px; margin-left: -50px; border-radius: 50%;
+  background: radial-gradient(circle, #f6e7c8 0 20%, #7d8a3a 20% 36%, #eab634 36% 52%, #e8892b 52% 68%, #c2501f 68% 84%, #4a2a17 84%); }
+.t-synthwave i { background: linear-gradient(#120a2e, #2b1259 50%, #c23a7b); }
+.t-synthwave i::before { left: 50%; top: 10px; width: 40px; height: 40px; margin-left: -20px; border-radius: 50%; background: linear-gradient(#ffd23f, #ff3d9a);
+  -webkit-mask: linear-gradient(#000 0 55%, transparent 55% 62%, #000 62% 74%, transparent 74% 80%, #000 80%);
+  mask: linear-gradient(#000 0 55%, transparent 55% 62%, #000 62% 74%, transparent 74% 80%, #000 80%); }
+.t-synthwave i::after { left: 0; right: 0; bottom: 0; height: 14px;
+  background: linear-gradient(90deg, rgba(55, 231, 255, .7) 1px, transparent 1px) 0 0 / 10px 100%, linear-gradient(rgba(55, 231, 255, .7) 1px, transparent 1px) 0 0 / 100% 5px; }
+.t-win95 i { background: #008080; }
+.t-win95 i::before { left: 12px; right: 12px; top: 10px; bottom: 8px; background: linear-gradient(90deg, #000080, #1084d0) 0 0 / 100% 9px no-repeat, #c0c0c0;
+  box-shadow: inset -1px -1px 0 #0a0a0a, inset 1px 1px 0 #fff; }
+.t-deco i { background: repeating-conic-gradient(from -90deg at 50% 100%, rgba(212, 175, 106, .5) 0 1.5deg, transparent 1.5deg 12deg), #141416;
+  box-shadow: inset 0 0 0 2px #d4af6a, inset 0 0 0 5px #141416, inset 0 0 0 6px rgba(212, 175, 106, .6); }
 .t-aurora i { background: radial-gradient(50% 70% at 25% 60%, #74c49d, transparent 70%), radial-gradient(45% 70% at 80% 40%, #b9bdf1, transparent 70%), #e3eae7; }
 
 /* 피드 줄 */
