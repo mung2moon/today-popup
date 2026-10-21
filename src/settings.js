@@ -12,7 +12,7 @@ function settingsHeight() {
 }
 
 const TABS = [['general', '일반'], ['theme', '테마'], ['news', '뉴스'], ['pins', '핀 보드'], ['weather', '날씨'], ['files', '파일']];
-const THEME_NAMES = [['glass', '밝은 유리'], ['orchard', 'Orchard'], ['neoc', 'NEO C'], ['spectrum', 'Spectrum'], ['aurora', 'Aurora']];
+const THEME_NAMES = [['glass', '밝은 유리'], ['orchard', 'Orchard'], ['neoc', 'NEO C'], ['spectrum', 'Spectrum'], ['aurora', 'Aurora'], ['riso', 'Riso']];
 
 // --- 그리기 -------------------------------------------------------------------
 

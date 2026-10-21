@@ -7,6 +7,7 @@
 @font-face { font-family: 'Archivo Wide'; font-weight: 100 900; font-stretch: 62% 125%; font-display: block; src: url(fonts/ArchivoVar.woff2) format('woff2'); }
 @font-face { font-family: 'Plex Mono'; font-weight: 500; font-display: block; src: url(fonts/PlexMono-Medium.woff2) format('woff2'); }
 @font-face { font-family: 'Instrument Serif'; font-display: block; src: url(fonts/InstrumentSerif.woff2) format('woff2'); }
+@font-face { font-family: 'Gaegu'; font-weight: 700; font-display: block; src: url(fonts/Gaegu-Bold.woff2) format('woff2'); }
 
 :root { --ease-out: cubic-bezier(.32, .72, 0, 1); --ease-in: cubic-bezier(1, 0, .68, .28); }
 * { box-sizing: border-box; margin: 0; }
@@ -17,7 +18,7 @@ body { font-family: 'Outfit', sans-serif; -webkit-font-smoothing: antialiased; u
 
 .scene { position: fixed; inset: 0; opacity: 0; visibility: hidden; transition: opacity .8s var(--ease-out), visibility 0s .8s; }
 [data-theme="neoc"] .scene.neoc, [data-theme="glass"] .scene.glass, [data-theme="orchard"] .scene.orchard,
-[data-theme="spectrum"] .scene.spectrum, [data-theme="aurora"] .scene.aurora { opacity: 1; visibility: visible; transition: opacity .8s var(--ease-out); }
+[data-theme="spectrum"] .scene.spectrum, [data-theme="aurora"] .scene.aurora, [data-theme="riso"] .scene.riso { opacity: 1; visibility: visible; transition: opacity .8s var(--ease-out); }
 
 /* 공통: 커서 시차 (깊이 d1~d3 마다 몇 px). NEO C 는 회전과 함께 자기 규칙으로 한다 */
 .scene:not(.neoc) :is(.d1, .d2, .d3) {
@@ -204,6 +205,51 @@ body { font-family: 'Outfit', sans-serif; -webkit-font-smoothing: antialiased; u
 .neoc .run span:nth-child(3n+2) { color: #fff; }
 
 /* =========================================================================
+ * Riso: 리소그래프 인쇄물. 종이 위에 파랑 판과 핑크 판 두 장. 겹친 곳은 곱해져 보라.
+ * 커서를 움직이면 핑크 판만 몇 px 어긋난다 (판 맞춤이 흔들리는 인쇄 그대로)
+ * ========================================================================= */
+[data-theme="riso"] body {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .2 0 0 0 0 .2 0 0 0 0 .3 0 0 0 .16 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E"), #f2ede2;
+}
+.riso { --blue: #3255a4; --pink: #ff48b0; --poster: 'Archivo Wide', sans-serif; }
+.riso .plate { position: absolute; inset: 0; }
+.riso .plate.pink { mix-blend-mode: multiply; translate: calc(var(--mx, 0) * 10px) calc(var(--my, 0) * 7px); transition: translate 1.4s var(--ease-out); }
+/* 큰 날짜: 파랑 판과 핑크 판에 같은 숫자를 비켜 찍는다 */
+.riso .r-day {
+  position: absolute; right: 3vw; bottom: -7vh; font-family: var(--poster); font-stretch: 62%; font-weight: 900;
+  font-size: 58vh; line-height: 1; letter-spacing: -0.02em; color: var(--blue);
+}
+.riso .pink .r-day { color: var(--pink); right: calc(3vw - 16px); bottom: calc(-7vh + 10px); }
+.riso .r-month {
+  position: absolute; left: 16vw; bottom: 6vh; font-family: var(--poster); font-stretch: 62%; font-weight: 900; text-transform: uppercase;
+  font-size: 24vh; line-height: .85; color: var(--pink);
+}
+/* 망점 원: 아주 천천히 돈다 */
+.riso .halftone {
+  position: absolute; left: 24vw; top: 40vh; width: 44vh; height: 44vh; border-radius: 50%;
+  background: radial-gradient(circle, var(--blue) 2.6px, transparent 3.1px) 0 0 / 11px 11px;
+  -webkit-mask: radial-gradient(closest-side, #000 60%, rgba(0,0,0,.35) 85%, transparent);
+  mask: radial-gradient(closest-side, #000 60%, rgba(0,0,0,.35) 85%, transparent);
+  animation: spin 220s linear infinite; will-change: transform;
+}
+/* 핑크 잉크 한 덩이 + 손글씨 요일 */
+.riso .slab { position: absolute; right: 6vw; top: 39vh; width: 300px; height: 150px; background: var(--pink); rotate: 5deg; }
+.riso .r-weekday {
+  position: absolute; right: 8vw; top: 44vh; rotate: -4deg; font-family: 'Gaegu', cursive; font-weight: 700; font-size: 58px; color: var(--blue);
+}
+/* 손으로 그린 낙서와 판 맞춤 표시 */
+.riso .doodle { position: absolute; fill: none; stroke: var(--blue); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.riso .arrow { right: 30vw; bottom: 34vh; width: 190px; height: 120px; }
+.riso .star { left: 12vw; top: 42vh; width: 92px; height: 92px; stroke: var(--pink); stroke-width: 5; }
+.riso .note { position: absolute; right: 37vw; bottom: 47vh; rotate: -7deg; font-family: 'Gaegu', cursive; font-weight: 700; font-size: 34px; color: var(--blue); }
+.riso .reg { position: absolute; width: 38px; height: 38px; stroke: var(--blue); stroke-width: 1.6; fill: none; }
+.riso .reg.a { left: 150px; bottom: 3vh; } .riso .reg.b { right: 2vw; top: 3vh; }
+.riso .pink .reg { stroke: var(--pink); }
+.riso .pink .reg.a { left: 153px; bottom: calc(3vh - 2px); } .riso .pink .reg.b { right: calc(2vw - 3px); top: calc(3vh + 2px); }
+.riso .bar { position: absolute; left: 200px; bottom: calc(3vh + 12px); display: flex; }
+.riso .bar i { width: 26px; height: 14px; }
+
+/* =========================================================================
  * 공통 시계: 패널이 숨으면 그 자리(위쪽 가운데)에 부드럽게 내려앉고, 열리면 위로 사라진다
  * ========================================================================= */
 .wclock {
@@ -231,6 +277,14 @@ body { font-family: 'Outfit', sans-serif; -webkit-font-smoothing: antialiased; u
   background: #1f5bff; border: 3px solid #111214; border-radius: 8px; padding: 4px 12px; box-shadow: 4px 4px 0 #111214; rotate: 3deg; margin-top: 8px;
 }
 
+/* Riso: 좁은 포스터 숫자, 핑크 판이 비켜 찍힘 */
+[data-theme="riso"] .wclock b {
+  font-family: 'Archivo Wide', sans-serif; font-stretch: 62%; font-weight: 900; font-size: 168px; line-height: .9; letter-spacing: 0;
+  color: #3255a4; text-shadow: 7px 5px 0 rgba(255, 72, 176, .85);
+}
+[data-theme="riso"] .wclock span { font-family: 'Gaegu', cursive; font-weight: 700; font-size: 30px; color: #ff48b0; letter-spacing: 0; }
+
 @media (prefers-reduced-motion: reduce) {
+  .riso .plate.pink { translate: none; transition: none; }
   .neoc .card, .neoc .sticker, .wclock { transition: opacity .3s !important; transform: rotate(var(--r, 0deg)) !important; }
 }

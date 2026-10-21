@@ -61,6 +61,11 @@ function dayChanged(d) {
   // Spectrum
   $('sBig').innerHTML = `<small>${weekdayLong}</small>${mon[0]}${mon.slice(1).toLowerCase()} ${pad(d.getDate())}`;
   $('sDate').textContent = `Week ${week}`;
+  // Riso
+  $('rDay').textContent = $('rDayP').textContent = pad(d.getDate());
+  $('rMonth').textContent = mon;
+  $('rWeekday').textContent = weekdayLong.toLowerCase();
+  $('rNote').textContent = 'today!';
 }
 tick();
 
