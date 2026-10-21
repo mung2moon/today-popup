@@ -11,8 +11,6 @@
 @font-face { font-family: 'Pacifico'; font-display: block; src: url(fonts/Pacifico.woff2) format('woff2'); }
 @font-face { font-family: 'Shrikhand'; font-display: block; src: url(fonts/Shrikhand.woff2) format('woff2'); }
 @font-face { font-family: 'Audiowide'; font-display: block; src: url(fonts/Audiowide.woff2) format('woff2'); }
-@font-face { font-family: 'Limelight'; font-display: block; src: url(fonts/Limelight.woff2) format('woff2'); }
-@font-face { font-family: 'Poiret One'; font-display: block; src: url(fonts/PoiretOne.woff2) format('woff2'); }
 @font-face { font-family: 'Gaegu'; font-weight: 700; font-display: block; src: url(fonts/Gaegu-Bold.woff2) format('woff2'); }
 
 :root { --ease-out: cubic-bezier(.32, .72, 0, 1); --ease-in: cubic-bezier(1, 0, .68, .28); }
@@ -256,13 +254,12 @@ body { font-family: 'Outfit', sans-serif; -webkit-font-smoothing: antialiased; u
 .riso .bar i { width: 26px; height: 14px; }
 
 /* =========================================================================
- * 레트로 테마 다섯 가지: 장면은 아직 없고, 테마에 맞는 바탕색만 깐다
+ * 레트로 테마 네 가지: 장면은 아직 없고, 테마에 맞는 바탕색만 깐다
  * ========================================================================= */
 [data-theme="atomic"] body { background: radial-gradient(70% 60% at 70% 70%, #f3d9a6, transparent 70%), #e9dfc6; }
 [data-theme="groovy"] body { background: #ecd9b4; }
 [data-theme="synthwave"] body { background: linear-gradient(#0c0622, #2b1259 60%, #6a1d6e); }
 [data-theme="win95"] body { background: #008080; }
-[data-theme="deco"] body { background: repeating-conic-gradient(from -90deg at 50% 100%, rgba(212, 175, 106, .06) 0 .8deg, transparent .8deg 6deg), #121214; }
 
 /* =========================================================================
  * 공통 시계: 패널이 숨으면 그 자리(위쪽 가운데)에 부드럽게 내려앉고, 열리면 위로 사라진다
@@ -307,8 +304,6 @@ body { font-family: 'Outfit', sans-serif; -webkit-font-smoothing: antialiased; u
 [data-theme="synthwave"] .wclock span { color: #37e7ff; }
 [data-theme="win95"] .wclock b { font-family: Tahoma, sans-serif; font-weight: 700; color: #fff; text-shadow: 2px 2px 0 #000; letter-spacing: 0; }
 [data-theme="win95"] .wclock span { font-family: Tahoma, sans-serif; color: #fff; }
-[data-theme="deco"] .wclock b { font-family: 'Limelight', serif; font-weight: 400; color: #d4af6a; text-shadow: none; letter-spacing: .04em; }
-[data-theme="deco"] .wclock span { font-family: 'Poiret One', sans-serif; color: #a89a7c; letter-spacing: .3em; text-transform: uppercase; }
 
 @media (prefers-reduced-motion: reduce) {
   .riso .plate.pink { translate: none; transition: none; }
