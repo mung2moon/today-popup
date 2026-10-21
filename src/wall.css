@@ -261,27 +261,18 @@ body { font-family: 'Outfit', sans-serif; -webkit-font-smoothing: antialiased; u
 [data-theme="atomic"] body { background: radial-gradient(70% 60% at 70% 70%, #f3d9a6, transparent 70%), #e9dfc6; }
 
 /* =========================================================================
- * Groovy 70s: 크림 벽에 칠한 슈퍼그래픽. 오른쪽 아래 무지개 아치, 아래로 S자로 흐르는 네 줄 띠, 천천히 도는 데이지
+ * Groovy 70s: 크림 벽에 칠한 슈퍼그래픽. 오른쪽 아래 무지개 아치와 요일 글자
  * ========================================================================= */
 [data-theme="groovy"] body { background: radial-gradient(80% 60% at 30% 30%, #f6e7c8, #ecd9b4 70%); }
 .groovy .arch {
   position: absolute; right: -12vw; bottom: -48vw; width: 86vw; height: 86vw; border-radius: 50%;
   background: radial-gradient(circle closest-side, transparent 0 34%, #7d8a3a 34% 47%, #eab634 47% 60%, #e8892b 60% 73%, #c2501f 73% 86%, #4a2a17 86% 99%, transparent 99.5%);
 }
-.groovy .waves { position: absolute; left: 0; bottom: 2vh; width: 100vw; height: 30vh; fill: none; overflow: visible; }
-.groovy .waves path { stroke-width: 34; stroke-linecap: round; }
 .groovy .gy-day {
   position: absolute; left: 13vw; bottom: 40vh; font-family: 'Shrikhand', serif; font-size: 14vh; line-height: 1; color: #eab634;
   text-shadow: 5px 5px 0 #e8892b, 10px 10px 0 #c2501f, 15px 15px 0 #4a2a17;
 }
 .groovy .gy-date { position: absolute; left: 13.5vw; bottom: 35vh; font-family: 'Outfit', sans-serif; font-weight: 700; font-size: 3vh; letter-spacing: .3em; text-transform: uppercase; color: #4a2a17; }
-.groovy .daisy { position: absolute; }
-.groovy .daisy .loop { width: 100%; height: 100%; animation: spin 40s linear infinite; will-change: transform; }
-.groovy .daisy svg { width: 100%; height: 100%; display: block; }
-.groovy .f1 { left: 4vw; top: 46vh; width: 100px; height: 100px; }
-.groovy .f2 { right: 30vw; bottom: 8vh; width: 80px; height: 80px; }
-.groovy .f2 .loop { animation-duration: 30s; animation-direction: reverse; }
-.groovy .f3 { right: 4vw; top: 38vh; width: 64px; height: 64px; }
 
 /* =========================================================================
  * Synthwave: 남보라 하늘에서 핑크 노을, 가로줄로 잘린 해, 철망 산, 지평선에서 다가오는 격자 바닥, 야자수 그림자
