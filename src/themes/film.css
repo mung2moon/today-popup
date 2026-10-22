@@ -95,8 +95,8 @@
 [data-theme="film"] .intro .line { height: 5px; margin-top: 6px; border-radius: 3px; filter: none; background: linear-gradient(90deg, var(--f-red), var(--f-orange)); box-shadow: 0 2px 14px rgba(0, 0, 0, .5); }
 [data-theme="film"] .intro p { font-family: 'Outfit', sans-serif; font-size: 18px; letter-spacing: .3em; text-transform: uppercase; color: var(--f-cream); text-shadow: 0 2px 12px rgba(0, 0, 0, .7); }
 
-/* --- 좌우 작은 탭: 같은 연기빛 판, 조금 더 짙게 ----------------------------------------- */
-[data-theme="film"] .wing { padding: 16px; border-radius: 22px; background: linear-gradient(160deg, rgba(40, 22, 12, .6), rgba(14, 9, 7, .7)); }
+/* --- 좌우 작은 탭: 가운데 판과 같은 연기빛 판 ---------------------------------------------------- */ */
+[data-theme="film"] .wing { padding: 16px; }   /* 색·알갱이·테두리·모서리는 가운데 판(.glass)과 같게 */
 [data-theme="film"] .mu-head span { font-family: 'Outfit', sans-serif; color: var(--f-orange); }
 [data-theme="film"] .mu-head { opacity: 1; }
 [data-theme="film"] .mu-head em { font-family: var(--serif); font-style: italic; font-size: 14px; color: var(--f-sub); }
