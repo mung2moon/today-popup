@@ -32,7 +32,7 @@
   border: 1px solid rgba(244, 233, 211, .28);
   box-shadow: inset 0 1px 0 rgba(255, 240, 215, .18), 0 30px 60px -20px rgba(0, 0, 0, .7);
 }
-[data-theme="film"] .panel { grid-template-columns: 250px 1fr; gap: 18px; }
+[data-theme="film"] .panel { grid-template-columns: 236px 1fr; gap: 16px; }
 
 /* 왼쪽: 기울인 세리프 인사와 큰 시계 */
 [data-theme="film"] .hello { padding: 0 6px 0 10px; }
