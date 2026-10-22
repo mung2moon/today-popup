@@ -1,4 +1,17 @@
 // 좌우 작은 탭. app.js 다음에 읽는다.
+// 왼쪽: 프로젝트 칸. 탭이 있는 테마에서는 판 안의 프로젝트 카드를 왼쪽 탭으로 옮기고, 아니면 제자리로 돌려놓는다
+const leftWing = document.querySelector('.wing.left');
+const projectsCard = document.querySelector('.card.projects');
+const panelEl = document.querySelector('.panel');
+function placeProjects() {
+  const wings = getComputedStyle(leftWing).display !== 'none';
+  if (wings && projectsCard.parentElement !== leftWing) leftWing.prepend(projectsCard);
+  else if (!wings && projectsCard.parentElement !== panelEl) panelEl.append(projectsCard);
+}
+// 테마가 바뀔 때마다 (켤 때·잠금 해제·설정에서 고를 때 모두 data-theme 이 바뀐다)
+new MutationObserver(placeProjects).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+placeProjects();
+
 // 오른쪽: 지금 재생 중인 음악. 탭이 보이는 테마이고 패널이 열려 있을 때만 2초마다 묻는다.
 const music = $('music');
 let muKey = '';
