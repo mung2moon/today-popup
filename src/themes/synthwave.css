@@ -100,7 +100,7 @@
 [data-theme="synthwave"] .progress i { display: block; height: 100%; background: linear-gradient(90deg, var(--sw-cyan), var(--sw-pink)); box-shadow: 0 0 10px var(--sw-pink); transition: width .6s var(--ease-out); }
 
 /* 카드: 반투명 남보라 유리, 네온 머리글 */
-[data-theme="synthwave"] .card { background: rgba(18, 10, 46, .62); border: 1px solid rgba(55, 231, 255, .35); border-radius: 12px; padding: 10px; box-shadow: inset 0 0 22px rgba(55, 231, 255, .08); backdrop-filter: blur(4px); }
+[data-theme="synthwave"] .card { background: rgba(18, 10, 46, .62); border: 1px solid rgba(55, 231, 255, .35); border-radius: 12px; padding: 10px; box-shadow: inset 0 0 22px rgba(55, 231, 255, .08); }
 [data-theme="synthwave"] .projects { border-color: rgba(255, 110, 199, .45); box-shadow: inset 0 0 22px rgba(255, 61, 154, .1); }
 [data-theme="synthwave"] .card h2 { font-size: 0; padding: 4px 8px 10px; }
 [data-theme="synthwave"] .card h2::after { content: attr(data-en); font-size: 17px; text-transform: uppercase; color: var(--sw-cyan); text-shadow: 0 0 8px rgba(55, 231, 255, .8); }
@@ -155,3 +155,6 @@
 }
 [data-theme="synthwave"] .intro.in .line { transform: none; transition: opacity .8s var(--ease-out) .5s, transform 1.4s var(--ease-out) .5s; }
 [data-theme="synthwave"] .intro p { color: var(--sw-cyan); text-shadow: 0 0 10px rgba(55, 231, 255, .8); font-size: 16px; text-transform: uppercase; }
+
+/* 펼친 영역도 .glass 라서 판의 overflow: hidden 을 받는다. 펼친 영역은 다시 세로 스크롤 (Orchard·Spectrum 과 같은 처리) */
+[data-theme="synthwave"] .more.glass { overflow-x: hidden; overflow-y: auto; }

@@ -571,6 +571,9 @@ async function refreshWeather() {
   renderWeather(w);
   if (!w) setTimeout(refreshWeather, 60_000);
 }
+// 테마 글꼴을 미리 읽어 둔다. 처음 쓰는 글꼴로 테마가 바뀌면 그 순간 글자가 잠깐 사라졌다 나타난다 (font-display: block)
+['Archivo Wide', 'Instrument Serif', 'Plex Mono', 'Gaegu', 'Righteous', 'Pacifico', 'Shrikhand', 'Audiowide', 'Mr Dafoe']
+  .forEach((f) => document.fonts.load(`700 16px "${f}"`).catch(() => {}));
 tick();
 setInterval(tick, 10_000);
 setInterval(refresh, 60_000);                   // WORKLOG·README 가 바뀌면 1분 안에 반영

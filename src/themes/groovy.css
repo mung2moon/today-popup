@@ -110,3 +110,6 @@
 }
 [data-theme="groovy"] .intro.in .line { transform: none; transition: opacity .4s .5s, transform 1s cubic-bezier(.34, 1.4, .64, 1) .5s; }
 [data-theme="groovy"] .intro p { color: var(--g-brown); text-shadow: none; font-weight: 700; }
+
+/* 펼친 영역도 .glass 라서 판의 overflow: hidden 을 받는다. 펼친 영역은 다시 세로 스크롤 (Orchard·Spectrum 과 같은 처리) */
+[data-theme="groovy"] .more.glass { overflow-x: hidden; overflow-y: auto; }

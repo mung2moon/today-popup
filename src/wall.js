@@ -24,6 +24,10 @@ if (tauri) {
   addEventListener('mousemove', (e) => pointer(e.clientX, e.clientY));
 }
 
+// 장면 글꼴을 미리 읽어 둔다 (테마가 바뀌는 순간 큰 글자가 깜빡이지 않게)
+['Archivo Wide', 'Plex Mono', 'Instrument Serif', 'Gaegu', 'Righteous', 'Pacifico', 'Shrikhand', 'Audiowide', 'Mr Dafoe']
+  .forEach((f) => document.fonts.load(`700 16px "${f}"`).catch(() => {}));
+
 // --- 시계·날짜 (분이 바뀔 때만 다시 쓴다) ---------------------------------------
 
 let lastDay = '';

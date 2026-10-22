@@ -178,7 +178,7 @@
 
 /* --- 손잡이: 안개 유리 알약, 초록 LED --------------------------------------- */
 [data-theme="aurora"] .tuck, [data-theme="aurora"] .reveal {
-  background: rgba(232, 240, 237, .82); color: var(--a-ink); backdrop-filter: blur(16px);
+  background: rgba(232, 240, 237, .94); color: var(--a-ink);
   box-shadow: inset 0 1px 0 #fff, 0 10px 24px -10px rgba(20, 40, 34, .5);
 }
 [data-theme="aurora"] .tuck path { stroke: var(--a-ink); }
