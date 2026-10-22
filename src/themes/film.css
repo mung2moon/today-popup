@@ -32,13 +32,13 @@
   border: 1px solid rgba(244, 233, 211, .28);
   box-shadow: inset 0 1px 0 rgba(255, 240, 215, .18), 0 30px 60px -20px rgba(0, 0, 0, .7);
 }
-[data-theme="film"] .panel { grid-template-columns: 300px 1fr 300px; gap: 18px; }
+[data-theme="film"] .panel { grid-template-columns: 228px 1fr 236px; gap: 16px; }
 
 /* 왼쪽: 기울인 세리프 인사와 큰 시계 */
 [data-theme="film"] .hello { padding: 0 6px 0 10px; }
 [data-theme="film"] .greet { font-family: var(--serif); font-style: italic; font-size: 22px; color: var(--f-sub); }
 [data-theme="film"] .greet b { font-weight: 400; color: var(--f-cream); }
-[data-theme="film"] .clock { font-family: var(--serif); font-weight: 400; font-size: 96px; line-height: .95; letter-spacing: -0.02em; margin-top: 4px; color: var(--f-cream); text-shadow: 0 4px 22px rgba(0, 0, 0, .5); }
+[data-theme="film"] .clock { font-family: var(--serif); font-weight: 400; font-size: 84px; line-height: .95; letter-spacing: -0.02em; margin-top: 4px; color: var(--f-cream); text-shadow: 0 4px 22px rgba(0, 0, 0, .5); }
 [data-theme="film"] .clock .c { color: var(--f-orange); }
 [data-theme="film"] .date { font-family: 'Outfit', sans-serif; font-size: 13px; letter-spacing: .24em; text-transform: uppercase; color: var(--f-sub); margin-top: 6px; }
 [data-theme="film"] .weather { margin-top: 12px; }
@@ -94,3 +94,15 @@
 [data-theme="film"] .intro .n { font-style: italic; }
 [data-theme="film"] .intro .line { height: 5px; margin-top: 6px; border-radius: 3px; filter: none; background: linear-gradient(90deg, var(--f-red), var(--f-orange)); box-shadow: 0 2px 14px rgba(0, 0, 0, .5); }
 [data-theme="film"] .intro p { font-family: 'Outfit', sans-serif; font-size: 18px; letter-spacing: .3em; text-transform: uppercase; color: var(--f-cream); text-shadow: 0 2px 12px rgba(0, 0, 0, .7); }
+
+/* --- 좌우 작은 탭: 같은 연기빛 판, 조금 더 짙게 ----------------------------------------- */
+[data-theme="film"] .wing { padding: 16px; border-radius: 22px; background: linear-gradient(160deg, rgba(40, 22, 12, .6), rgba(14, 9, 7, .7)); }
+[data-theme="film"] .mu-head span { font-family: 'Outfit', sans-serif; color: var(--f-orange); }
+[data-theme="film"] .mu-head { opacity: 1; }
+[data-theme="film"] .mu-head em { font-family: var(--serif); font-style: italic; font-size: 14px; color: var(--f-sub); }
+[data-theme="film"] .mu-art { border-radius: 10px; box-shadow: 0 8px 20px -8px rgba(0, 0, 0, .8); }
+[data-theme="film"] .mu-title { font-family: var(--serif); font-weight: 400; font-size: 19px; line-height: 1.15; }
+[data-theme="film"] .mu-artist { color: var(--f-sub); opacity: 1; }
+[data-theme="film"] .mu-bar i { background: linear-gradient(90deg, var(--f-red), var(--f-orange)); }
+[data-theme="film"] .mu-ctl .mu-play { background: var(--f-cream); color: #1a0f0a; }
+[data-theme="film"] .wing-soon { color: var(--f-cream); }

@@ -3,7 +3,8 @@ const $ = (id) => document.getElementById(id);
 const stage = $('stage');
 const more = $('more');
 
-const OPEN_W = 1180;              // 패널 1120 + 그림자 여유
+// 열린 창 너비: 무대 너비 + 그림자 여유. 좌우 탭이 있는 테마는 무대가 더 넓다
+const openW = () => stage.offsetWidth + 60;
 const HIDDEN = [440, 64];         // 숨었을 때 창 크기: 알약이 내려올 자리만
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -304,13 +305,13 @@ const place = (width, height) => invoke('place', { width, height });
 function fitWindow() {
   if (stage.classList.contains('hidden')) return;
   const h = expanded || stage.classList.contains('peeking') || stage.classList.contains('dragging') ? fullHeight() : openHeight();
-  place(OPEN_W, Math.max(h, window.settingsHeight?.() || 0));   // 설정 창이 열려 있으면 그 높이까지
+  place(openW(), Math.max(h, window.settingsHeight?.() || 0));   // 설정 창이 열려 있으면 그 높이까지
 }
 
 // --- 열기·숨기기·펼치기 ---------------------------------------------------------
 
 async function open() {
-  await place(OPEN_W, openHeight());
+  await place(openW(), openHeight());
   await wait(30);                               // 창이 커진 다음 그려야 잘리지 않는다
   stage.classList.remove('hidden');
   tellWall();
@@ -365,7 +366,7 @@ async function collapse() {
   await wait(450);
   if (!expanded) {
     emptySheet();
-    await place(OPEN_W, openHeight());
+    await place(openW(), openHeight());
   }
   busy = false;
 }
@@ -438,7 +439,7 @@ const setReveal = (px) => more.style.setProperty('--reveal', `${px}px`);
 // 창을 먼저 늘려 둔다 (확장 영역이 들어갈 자리). 이미 늘렸으면 그대로
 async function makeRoom() {
   more.hidden = false;
-  await place(OPEN_W, fullHeight());
+  await place(openW(), fullHeight());
 }
 
 function dragOut(dy) {
@@ -480,7 +481,7 @@ async function settleClosed() {
   if (expanded || peeking || stage.classList.contains('dragging') || stage.classList.contains('hidden')) return;
   stage.classList.remove('peeking');
   emptySheet();
-  await place(OPEN_W, openHeight());
+  await place(openW(), openHeight());
 }
 
 // 손잡이 줄이나 드러난 부분 위에 있는 동안 살짝 보여준다

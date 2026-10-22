@@ -332,3 +332,39 @@ button { font: inherit; cursor: default; }
   .reveal, .hotzone:hover .reveal { transform: none; transition: none; }
   .intro .g, .intro .n, .intro p, .intro .line { transform: none !important; }
 }
+
+/* --- 좌우 작은 탭 (왼쪽: 준비 중, 오른쪽: 지금 재생 중인 음악) ----------------------------- */
+/* 켜는 테마는 아래 :is(...) 목록에 더한다. 무대가 1328 로 넓어지고 가운데 판은 840 으로 줄어든다 */
+.wing { display: none; }
+:is([data-theme="film"]) .stage { width: 1328px; }
+:is([data-theme="film"]) .panel-wrap { display: grid; grid-template-columns: 230px 1fr 230px; gap: 14px; align-items: center; }
+:is([data-theme="film"]) .wing { display: flex; flex-direction: column; min-height: 290px; }
+:is([data-theme="film"]) .tuck.gear { right: calc(230px + 14px + 32px); }
+.wing { transform-origin: 50% 0; transition: transform .55s var(--ease-out), opacity .4s var(--ease-out); }
+.wing.left { transition-delay: .05s; }
+.wing.right { transition-delay: .08s; }
+.hidden .wing { transform: translateY(calc(-100% - 60px)) scale(.94); opacity: 0; pointer-events: none;
+  transition: transform .45s var(--ease-in), opacity .45s var(--ease-in); transition-delay: 0s; }
+.setting .wing { opacity: 0; }
+
+.wing-soon { flex: 1; display: grid; place-content: center; justify-items: center; gap: 8px; border: 1.5px dashed currentColor; border-radius: 16px; opacity: .35; font-size: 12px; }
+.wing-soon svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+
+.music { gap: 8px; }
+.mu-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 11px; letter-spacing: .16em; text-transform: uppercase; opacity: .7; }
+.mu-head em { font-style: normal; letter-spacing: .04em; text-transform: none; }
+.mu-art { aspect-ratio: 16 / 9; border-radius: 12px; background: rgba(127, 127, 127, .18) center / cover no-repeat; overflow: hidden; }
+.mu-art.empty { display: grid; place-items: center; }
+.mu-art.empty::after { content: ''; width: 42%; aspect-ratio: 1; border-radius: 50%; opacity: .6;
+  background: radial-gradient(circle, currentColor 0 7%, transparent 8% 30%, rgba(127, 127, 127, .5) 31% 33%, transparent 34% 48%, rgba(127, 127, 127, .5) 49% 51%, transparent 52%), rgba(0, 0, 0, .35); }
+.mu-title { font-size: 14px; font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.6em; }
+.mu-artist { font-size: 12px; opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 1.2em; margin-top: -4px; }
+.mu-bar { height: 3px; border-radius: 2px; background: rgba(127, 127, 127, .3); overflow: hidden; }
+.mu-bar i { display: block; height: 100%; width: 0; background: currentColor; transition: width 1s linear; }
+.mu-ctl { display: flex; justify-content: center; align-items: center; gap: 14px; margin-top: auto; }
+.mu-ctl button { width: 32px; height: 32px; border: 0; border-radius: 50%; background: none; color: inherit; display: grid; place-items: center; }
+.mu-ctl button:active { transform: scale(.92); }
+.mu-ctl svg { width: 18px; height: 18px; fill: currentColor; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
+.mu-ctl .mu-play { width: 42px; height: 42px; }
+.mu-ctl .mu-play svg { width: 20px; height: 20px; }
+.music.idle .mu-ctl, .music.idle .mu-bar { opacity: .3; pointer-events: none; }

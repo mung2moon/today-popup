@@ -1,0 +1,59 @@
+// 좌우 작은 탭. app.js 다음에 읽는다.
+// 오른쪽: 지금 재생 중인 음악. 탭이 보이는 테마이고 패널이 열려 있을 때만 2초마다 묻는다.
+const music = $('music');
+let muKey = '';
+let mu = null;          // 마지막으로 받은 재생 정보
+let muAt = 0;           // 받은 시각 (재생 중이면 그 뒤로 흐른 시간만큼 진행 막대를 민다)
+
+const PLAY = 'M8 5l11 7-11 7z';
+const PAUSE = 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z';
+const wingsShown = () => getComputedStyle(music).display !== 'none' && !stage.classList.contains('hidden');
+
+async function pollMusic() {
+  if (!wingsShown()) return;
+  let np = null;
+  try { np = await invoke('now_playing', { have: muKey }); } catch {}
+  mu = np; muAt = performance.now();
+  music.classList.toggle('idle', !np);
+  if (!np) {
+    muKey = '';
+    $('muTitle').textContent = '재생 중인 음악 없음';
+    $('muArtist').textContent = '';
+    $('muApp').textContent = '';
+    $('muArt').style.backgroundImage = '';
+    $('muArt').classList.add('empty');
+    $('muBar').style.width = '0';
+    return;
+  }
+  if (np.key !== muKey) {
+    muKey = np.key;
+    $('muTitle').textContent = np.title;
+    $('muArtist').textContent = np.artist;
+    $('muApp').textContent = np.app;
+    $('muArt').style.backgroundImage = np.thumb ? `url("${np.thumb}")` : '';
+    $('muArt').classList.toggle('empty', !np.thumb);
+  }
+  $('muIcon').setAttribute('d', np.playing ? PAUSE : PLAY);
+  drawBar();
+}
+
+function drawBar() {
+  if (!mu || !mu.duration) { $('muBar').style.width = '0'; return; }
+  const pos = mu.position + (mu.playing ? (performance.now() - muAt) / 1000 : 0);
+  $('muBar').style.width = `${Math.min(100, (pos / mu.duration) * 100)}%`;
+}
+
+music.querySelector('.mu-ctl').addEventListener('click', async (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.act === 'toggle' && mu) {      // 누르자마자 아이콘부터 바꾼다 (응답을 기다리지 않는다)
+    mu.playing = !mu.playing;
+    $('muIcon').setAttribute('d', mu.playing ? PAUSE : PLAY);
+  }
+  await invoke('media_control', { action: b.dataset.act }).catch(() => {});
+  setTimeout(pollMusic, 400);
+});
+
+setInterval(pollMusic, 2000);
+setInterval(() => { if (mu?.playing && wingsShown()) drawBar(); }, 1000);
+pollMusic();

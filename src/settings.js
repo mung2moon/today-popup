@@ -147,7 +147,7 @@ async function openSettings() {
   if (expanded || stage.classList.contains('peeking') || stage.classList.contains('dragging')) { resetSheet(); emptySheet(); }
   setOpen = true;
   stage.classList.add('setting');
-  await place(OPEN_W, Math.max(openHeight(), settingsHeight()));
+  await place(openW(), Math.max(openHeight(), settingsHeight()));
   await wait(30);
   tab = 'general';
   renderSettings();

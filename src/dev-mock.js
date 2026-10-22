@@ -32,6 +32,12 @@ if (!window.__TAURI__) {
     picks: [{ source: 'Dezeen', url: 'https://www.dezeen.com/design/furniture/feed/' }, { source: 'Yanko Design', url: 'https://www.yankodesign.com/feed/' }],
   };
   data.save_config = ({ cfg }) => { data.get_config = cfg; };
+  data.now_playing = ({ have }) => {
+    const key = 'Interstellar Overdrive|Pink Floyd - Topic|Chrome';
+    return { key, title: 'Interstellar Overdrive (2011 Remaster)', artist: 'Pink Floyd - Topic', app: 'Chrome', playing: true, position: 142, duration: 581,
+      thumb: have === key ? null : 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="#3a2418"/><circle cx="160" cy="90" r="60" fill="#e0432e"/></svg>') };
+  };
+  data.media_control = () => {};
   window.__MOCK__ = true;
   // 핀 보드: 쪽마다 비율이 제각각인 예시 이미지 24장
   data.pins = () => Array.from({ length: 24 }, (_, i) => {
