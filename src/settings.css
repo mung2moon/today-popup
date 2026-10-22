@@ -57,6 +57,12 @@
   --set-r: 0px; --set-r-in: 0px; --set-shadow: inset -1px -1px 0 #0a0a0a, inset 1px 1px 0 #fff, 6px 6px 0 rgba(0, 0, 0, .35);
   --set-head: Tahoma, 'Gulim', sans-serif;
 }
+[data-theme="film"] {
+  --set-bg: #1d140f; --set-ink: #f4e9d3; --set-sub: rgba(244, 233, 211, .65); --set-line: rgba(244, 233, 211, .18);
+  --set-field: rgba(0, 0, 0, .3); --set-acc: #e0432e; --set-acc-ink: #fff;
+  --set-r: 28px; --set-shadow: 0 30px 60px -20px rgba(0, 0, 0, .7); --set-head: 'Instrument Serif', serif;
+}
+[data-theme="film"] .settings h2 { font-weight: 400; font-style: italic; font-size: 30px; }
 [data-theme="aurora"] {
   --set-bg: #e8efec; --set-ink: #1d2a27; --set-sub: #56645f; --set-line: rgba(29, 42, 39, .1);
   --set-field: rgba(255, 255, 255, .72); --set-acc: #1d2a27; --set-acc-ink: #fff;
@@ -203,6 +209,7 @@
 .t-win95 i { background: #008080; }
 .t-win95 i::before { left: 12px; right: 12px; top: 10px; bottom: 8px; background: linear-gradient(90deg, #000080, #1084d0) 0 0 / 100% 9px no-repeat, #c0c0c0;
   box-shadow: inset -1px -1px 0 #0a0a0a, inset 1px 1px 0 #fff; }
+.t-film i { background: url(wallpapers/film67.jpg) 50% 40% / cover, #3a2a1f; }
 .t-aurora i { background: radial-gradient(50% 70% at 25% 60%, #74c49d, transparent 70%), radial-gradient(45% 70% at 80% 40%, #b9bdf1, transparent 70%), #e3eae7; }
 
 /* 피드 줄 */
