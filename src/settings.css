@@ -71,8 +71,11 @@
 }
 
 /* --- 설정 알약: 숨기기 알약과 같은 모양, 오른쪽 위 가장자리 ---------------------- */
-.tuck.gear { left: auto; right: 32px; translate: none; }
-.gear svg { width: 12px; height: 12px; }
+.tuck.gear { left: auto; right: 32px; translate: none; width: 28px; height: 28px; top: -14px; padding: 0; justify-content: center; font-size: 0; gap: 0; }
+.gear svg { width: 13px; height: 13px; }
+/* 설정은 잘 보일 필요가 없다: 위쪽 가장자리의 오른쪽 구석에 갔을 때만 흐리게, 아이콘에 올리면 진하게 */
+.panel-wrap.near-gear .tuck.gear { opacity: .55; }
+.panel-wrap.near-gear .tuck.gear:hover { opacity: 1; }
 .setting .tuck { opacity: 0 !important; pointer-events: none; }
 
 /* 설정 창이 덮는 동안 패널은 살짝 물러난다 */

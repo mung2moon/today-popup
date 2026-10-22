@@ -145,7 +145,8 @@ button { font: inherit; cursor: default; }
   box-shadow: 0 8px 20px -6px rgba(0,0,0,.4);
   opacity: 0; transition: opacity .2s, transform .12s ease-out;
 }
-.panel-wrap:hover .tuck { opacity: 1; }
+/* 판 위쪽 가장자리(48px)에 마우스가 왔을 때만 나타난다 (판 전체에 올리는 내내 떠 있으면 거슬린다). wings.js 가 클래스를 붙인다 */
+.panel-wrap.near-top .tuck:not(.gear) { opacity: 1; }
 .tuck:active { transform: scale(.95); }
 .hidden .tuck { opacity: 0 !important; pointer-events: none; }
 

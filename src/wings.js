@@ -70,3 +70,16 @@ music.querySelector('.mu-ctl').addEventListener('click', async (e) => {
 setInterval(pollMusic, 2000);
 setInterval(() => { if (mu?.playing && wingsShown()) drawBar(); }, 1000);
 pollMusic();
+
+// 숨기기·설정 버튼: 판 위쪽 가장자리에 왔을 때만 보인다. 설정은 그중 오른쪽 구석에서만
+const wrapEl = $('wrap');
+const gearEl = $('gear');
+wrapEl.addEventListener('mousemove', (e) => {
+  const r = wrapEl.getBoundingClientRect();
+  const top = e.clientY - r.top < 48;
+  const g = gearEl.getBoundingClientRect();
+  wrapEl.classList.toggle('near-top', top);
+  wrapEl.classList.toggle('near-gear', top && Math.abs(e.clientX - (g.left + g.width / 2)) < 90);
+});
+wrapEl.addEventListener('mouseleave', () => wrapEl.classList.remove('near-top', 'near-gear'));
+
