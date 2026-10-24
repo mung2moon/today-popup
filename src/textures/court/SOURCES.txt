@@ -1,0 +1,8 @@
+Court 테마 질감 — 모두 Poly Haven (https://polyhaven.com) 의 CC0 사진. 출처 표시 의무 없음.
+tools/make_court_textures.py 로 받아서 색을 빼고 결만 남겼다.
+
+clay.jpg       baseball_playground  (Guillaume Monsergent)
+hard.jpg       clean_asphalt        (Dimitrios Savva)
+stone.jpg      beige_wall_001       (Dimitrios Savva, Rico Cilliers)
+clay_wide.jpg  dirt_aerial_03       (Poly Haven)
+hard_wide.jpg  aerial_asphalt_01    (Poly Haven)

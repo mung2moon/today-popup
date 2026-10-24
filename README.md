@@ -1,6 +1,6 @@
 # today-popup
 
-> **상태: 사용 중 — 테마 열한 가지, Film '67 좌우 탭(음악) 실재생 확인 대기, 아토믹 미완** (2026-10-22)
+> **상태: 사용 중 — 테마 열세 가지(Court 추가), 아토믹 미완** (2026-10-24)
 
 바탕화면 위쪽 가운데에 붙어 있는 "오늘" 위젯. 바탕화면의 일부처럼 동작한다.
 `C:\dev\WORKLOG.md` 의 가장 최근 **"다음에 할 것"**, 프로젝트 상태, 시각, 뉴스를 보여준다.
@@ -174,6 +174,12 @@ npm run tauri build               # 배포용 exe
     사진 `src/wallpapers/livery.jpg`·`livery-car.webp` 는 git 에 올리지 않는다
   - (지금은 꺼 둠 — 2026-10-24 사용자 결정. `livery.css` 의 `--glass-frost` 두 줄 주석을 풀면 켜진다) Livery 121 의 판·좌우 탭·펼친 영역용 **간유리**: 판 뒤 바탕화면 사진을 미리 흐리게 만든 그림(`python tools/make_frost.py src/wallpapers/livery.jpg src/wallpapers/livery-frost.jpg`)을 판마다 화면 위치에 맞춰 깐다 (`src/glass.js`).
     실시간으로 흐리게 하면(backdrop-filter + SVG 굴절 필터) 그래픽 메모리를 약 300MB 더 써서 이렇게 바꿨다 (2026-10-24 실측: 실시간 1,009MB → 미리 흐림 730MB, 유리 없음 715MB)
+  - `court` Court: 코트 위에 선 **숫자 조형물의 그림자가 시계**다. 배경은 사진이 아니라 `src/court.js` 가 1분마다 캔버스에 그린다
+    (남쪽 하늘에서 15° 기울여 내려다본 망원 시점, 실사 질감 위에 숫자·네트·라켓·공과 그 그림자).
+    해는 늘 낮다고 가정해 그림자가 화면 대부분을 채우고, 서울의 실제 일출~일몰 사이에 방향만 돈다(`src/court-sun.js`). 밤에는 남쪽 조명 하나의 그림자 + 늘 황혼인 색.
+    판은 각진 전광판(안쪽 코트 선, 노란 전광 숫자)이고 같은 해를 따라 낮 초록 → 노을 올리브 → 밤 보라로 바뀌며 그림자도 해 반대쪽으로 진다(`src/court-tab.js`).
+    질감은 Poly Haven 의 CC0 사진에서 색을 뺀 결(`src/textures/court/`, `python tools/make_court_textures.py` 로 다시 만든다).
+    미리보기: `wall.html?theme=court&t=20:30` (시각 고정). 메모리: 위젯 전체 WebView2 약 810MB (2026-10-24 실측, 같은 방법으로 잰 Livery 유리 없음 715MB)
   - 사진 배경 테마(Film '67·Livery 121)와 앞으로 만드는 테마의 배경은, 따로 정하지 않으면 마우스에 반응하지 않는다
   - 하나로 고정: `config.json` 에 `"theme": "orchard"` 처럼 적는다 (지우면 다시 순환)
   - 미리보기: `.claude/launch.json` 의 `today-popup` 서버에서 `?theme=orchard`

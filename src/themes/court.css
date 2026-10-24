@@ -1,0 +1,135 @@
+/*
+ * COURT: 코트 위에 선 숫자 조형물의 그림자가 시계인 테마 (배경은 wall 의 court.js).
+ * 판은 각진 경기장 전광판 — 모서리 없음, 안쪽에 코트 선 같은 흰 줄, 남은 개수는 노란 전광 숫자.
+ * 시간에 따라 반응한다 (court-tab.js 가 1분마다 --ct-k·--ct-gold·그림자 방향을 정한다):
+ *   낮 = 하드코트 초록, 해 지기 전 = 올리브빛으로 따뜻하게, 밤 = 바탕과 같은 황혼 보라 + 조명의 호박색.
+ *   판 그림자는 바탕의 숫자 그림자처럼 해 반대쪽으로 진다
+ */
+@font-face { font-family: 'Archivo Wide'; font-weight: 100 900; font-stretch: 62% 125%; font-display: block; src: url(../fonts/ArchivoVar.woff2) format('woff2'); }
+
+[data-theme="court"] {
+  --ct-k: 1; --ct-gold: 0; --ct-shx: 0px; --ct-shy: -6px;
+  --ct-day: color-mix(in oklab, rgba(26, 62, 38, .9), rgba(66, 62, 28, .9) calc(var(--ct-gold) * 55%));
+  --ct-bg: color-mix(in oklab, var(--ct-day) calc(var(--ct-k) * 100%), rgba(34, 31, 62, .9));
+  --ct-deep: color-mix(in oklab, rgba(12, 32, 18, .42) calc(var(--ct-k) * 100%), rgba(16, 13, 34, .45));
+  --ct-ink: color-mix(in oklab, #f6f3ea calc(var(--ct-k) * 100%), #f4ead8);
+  --ct-sub: color-mix(in oklab, rgba(246, 243, 234, .66) calc(var(--ct-k) * 100%), rgba(244, 234, 216, .62));
+  --ct-paint: color-mix(in oklab, rgba(255, 255, 255, .82) calc(var(--ct-k) * 100%), rgba(214, 206, 255, .5));
+  --ct-line: color-mix(in oklab, rgba(255, 255, 255, .16) calc(var(--ct-k) * 100%), rgba(214, 206, 255, .16));
+  --ct-hot: color-mix(in oklab, #e7774f calc(var(--ct-k) * 100%), #ffb877);    /* 낮 = 클레이, 밤 = 조명 */
+  --ct-ball: #d8e33c;
+  --ct-led: #ecef4f;
+  --ct-shadow: color-mix(in oklab, rgba(22, 26, 60, .42) calc(var(--ct-k) * 100%), rgba(10, 6, 24, .5));
+  --wide: 'Archivo Wide', 'Pretendard Variable', sans-serif;
+  --sk-base: rgba(255, 255, 255, .07);
+  --sk-hi: rgba(255, 255, 255, .16);
+  --sheet-r: 0px;
+  color: var(--ct-ink);
+}
+[data-theme="court"] body { color: var(--ct-ink); }
+
+/* --- 판: 각진 전광판. 안쪽 10px 에 코트 선, 그림자는 해 반대쪽으로 ---------------------------------- */
+[data-theme="court"] .glass {
+  padding: 24px; border-radius: 0;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .06 0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E"),
+    linear-gradient(var(--ct-bg), var(--ct-bg));
+  border: 0;
+  outline: 2px solid var(--ct-paint); outline-offset: -10px;
+  box-shadow: var(--ct-shx) var(--ct-shy) 26px -4px var(--ct-shadow), 0 1px 0 rgba(255, 255, 255, .06) inset;
+  transition: box-shadow 2s ease, outline-color 2s ease;
+}
+[data-theme="court"] .panel { grid-template-columns: 236px 1fr; gap: 0; }
+[data-theme="court"] .wing { padding: 22px 20px; }
+
+/* 왼쪽: 인사·시계·날씨·남은 개수. 오른쪽 할 일과는 코트 가운데 선처럼 흰 세로줄로 나뉜다 */
+[data-theme="court"] .hello { padding: 4px 22px 4px 8px; border-right: 2px solid var(--ct-paint); margin-right: 18px; }
+[data-theme="court"] .greet { font-family: 'Outfit', sans-serif; font-size: 11.5px; font-weight: 600; letter-spacing: .22em; text-transform: uppercase; color: var(--ct-sub); }
+[data-theme="court"] .greet b { display: block; margin-top: 3px; font-family: var(--wide); font-stretch: 100%; font-weight: 700; font-size: 18px; letter-spacing: .02em; text-transform: none; color: var(--ct-ink); }
+[data-theme="court"] .clock {
+  margin-top: 10px; font-family: var(--wide); font-stretch: 87.5%; font-weight: 800; font-size: 74px; line-height: .92;
+  letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--ct-ink);
+}
+[data-theme="court"] .clock .c { color: var(--ct-ball); }
+[data-theme="court"] .date { font-family: 'Outfit', sans-serif; font-size: 12px; font-weight: 500; letter-spacing: .24em; text-transform: uppercase; color: var(--ct-sub); margin-top: 8px; }
+[data-theme="court"] .weather { margin-top: 12px; }
+[data-theme="court"] .weather svg { stroke: var(--ct-ink); width: 26px; height: 26px; }
+[data-theme="court"] .weather .temp { font-family: var(--wide); font-stretch: 87.5%; font-weight: 700; font-size: 26px; color: var(--ct-ink); }
+[data-theme="court"] .weather .desc { color: var(--ct-sub); }
+[data-theme="court"] .headline { display: none; }
+/* 남은 개수: 경기장 점수판처럼 검은 칸에 노란 전광 숫자 */
+[data-theme="court"] .count { display: flex; align-items: center; gap: 12px; margin-top: auto; font-family: 'Outfit', sans-serif; font-size: 11px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: var(--ct-sub); }
+[data-theme="court"] .count b {
+  min-width: 48px; padding: 4px 10px 2px; text-align: center;
+  font-family: var(--wide); font-stretch: 87.5%; font-weight: 800; font-size: 28px; line-height: 1.1; font-variant-numeric: tabular-nums;
+  color: var(--ct-led); background: #0d0f0c; text-shadow: 0 0 10px rgba(236, 239, 79, .45);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1), 0 6px 14px -6px rgba(0, 0, 0, .6);
+}
+/* 진행: 흰 선 위를 굴러가는 공 */
+[data-theme="court"] .progress { display: block; position: relative; height: 2px; margin: 14px 6px 4px 0; background: var(--ct-line); }
+[data-theme="court"] .progress i { display: block; position: relative; height: 100%; background: var(--ct-paint); transition: width .6s var(--ease-out); }
+[data-theme="court"] .progress i::after { content: ''; position: absolute; right: -6px; top: -5px; width: 12px; height: 12px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #f3fa7a, var(--ct-ball) 55%, #8e9a1e); box-shadow: 0 2px 4px rgba(0, 0, 0, .4); }
+
+/* 카드: 바탕 없이 판에 바로. 머리글은 넓은 굵은 대문자 + 공 하나 */
+[data-theme="court"] .card { background: none; border: 0; border-radius: 0; padding: 4px 0; box-shadow: none; }
+[data-theme="court"] .card h2 { font-size: 0; padding: 2px 4px 12px; }
+[data-theme="court"] .card h2::after {
+  content: attr(data-en); display: inline-flex; align-items: center; gap: 10px;
+  font-family: var(--wide); font-stretch: 112%; font-weight: 800; font-size: 15px; letter-spacing: .14em; text-transform: uppercase; color: var(--ct-ink);
+}
+[data-theme="court"] .card h2::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 10px; border-radius: 50%; vertical-align: 2px;
+  background: radial-gradient(circle at 35% 35%, #f3fa7a, var(--ct-ball) 55%, #8e9a1e); }
+
+[data-theme="court"] .todo li { color: var(--ct-ink); border-radius: 0; }
+[data-theme="court"] .todo li:hover { background: rgba(255, 255, 255, .07); }
+[data-theme="court"] .todo li.group { font-family: 'Outfit', sans-serif; font-size: 10.5px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: var(--ct-hot); }
+[data-theme="court"] .box { border-radius: 0; border: 2px solid var(--ct-paint); }
+[data-theme="court"] .box svg { stroke: #1b2412; }
+[data-theme="court"] .todo li.done .box { background: var(--ct-ball); border-color: var(--ct-ball); }
+[data-theme="court"] .todo li.done .t { color: var(--ct-sub); opacity: .7; text-decoration: line-through var(--ct-ball); }
+[data-theme="court"] .todo code { background: rgba(255, 255, 255, .1); color: var(--ct-ink); border-radius: 0; }
+
+[data-theme="court"] .projects li { color: var(--ct-ink); border-radius: 0; }
+[data-theme="court"] .projects li:hover { background: rgba(255, 255, 255, .07); }
+[data-theme="court"] .projects .s { font-family: 'Outfit', sans-serif; font-size: 10.5px; font-weight: 600; letter-spacing: .06em; padding: 1px 8px; border-radius: 0; background: transparent; border: 1.5px solid currentColor; }
+[data-theme="court"] .s.active { color: var(--ct-ball); }
+[data-theme="court"] .s.wait { color: var(--ct-hot); }
+[data-theme="court"] .s.plan { color: var(--ct-ink); }
+[data-theme="court"] .s.paused, [data-theme="court"] .s.done { color: var(--ct-sub); opacity: .7; }
+[data-theme="court"] .wing .card.projects h2 { padding: 0 2px 10px; }
+[data-theme="court"] .wing .card.projects li { padding-left: 4px; padding-right: 2px; }
+
+/* --- 음악 탭 ------------------------------------------------------------------- */
+[data-theme="court"] .mu-head { opacity: 1; }
+[data-theme="court"] .mu-head span { font-family: var(--wide); font-stretch: 112%; font-weight: 800; letter-spacing: .14em; color: var(--ct-ink); }
+[data-theme="court"] .mu-head em { color: var(--ct-sub); }
+[data-theme="court"] .mu-art { border-radius: 0; box-shadow: 0 8px 20px -8px rgba(0, 0, 0, .7); }
+[data-theme="court"] .mu-title { font-family: var(--wide); font-stretch: 87.5%; font-weight: 700; font-size: 18px; line-height: 1.3; }
+[data-theme="court"] .music.idle .mu-title { font-size: 14px; }
+[data-theme="court"] .mu-artist { color: var(--ct-sub); opacity: 1; }
+[data-theme="court"] .mu-bar { border-radius: 0; height: 2px; }
+[data-theme="court"] .mu-bar i { background: var(--ct-ball); }
+[data-theme="court"] .mu-ctl button { border-radius: 0; }
+[data-theme="court"] .mu-ctl .mu-play { background: var(--ct-ball); color: #1b2412; }
+[data-theme="court"] .wing-soon { color: var(--ct-ink); border-radius: 0; }
+
+/* --- 손잡이 ---------------------------------------------------------------------- */
+[data-theme="court"] .tuck, [data-theme="court"] .reveal { border-radius: 0; background: var(--ct-bg); color: var(--ct-ink); border: 1.5px solid var(--ct-paint); }
+[data-theme="court"] .tuck path { stroke: var(--ct-ink); }
+[data-theme="court"] .reveal .dot { border-radius: 0; background: var(--ct-ball); color: #1b2412; }
+[data-theme="court"] .grabber::before { border-radius: 0; background: var(--ct-paint); }
+[data-theme="court"] .grabber:hover::before, [data-theme="court"] .armed .grabber::before { background: var(--ct-ball); }
+
+/* --- 펼친 영역 ------------------------------------------------------------------- */
+[data-theme="court"] .tile, [data-theme="court"] .pin { border-radius: 0; background: var(--ct-deep); border: 1px solid var(--ct-line); color: var(--ct-ink); box-shadow: none; }
+[data-theme="court"] .tile em, [data-theme="court"] .pin em { color: var(--ct-ball); }
+[data-theme="court"] .totop { border-radius: 0; background: var(--ct-ball); color: #1b2412; }
+[data-theme="court"] .pull-hint { color: var(--ct-ink); }
+[data-theme="court"] .more.glass { overflow-x: hidden; overflow-y: auto; }
+
+/* --- 인사: 넓고 굵은 흰 대문자, 아래에 공 색 줄 하나 ------------------------------------------- */
+[data-theme="court"] .intro h1 { font-family: var(--wide); font-stretch: 112%; font-weight: 800; font-size: 76px; line-height: 1; letter-spacing: -0.01em; text-transform: uppercase; color: #f6f3ea; text-shadow: 0 8px 30px rgba(0, 0, 0, .45); }
+[data-theme="court"] .intro .n { color: var(--ct-ball); }
+[data-theme="court"] .intro .line { height: 4px; width: 140px; margin: 22px auto 0; border-radius: 0; filter: none; -webkit-mask-image: none; mask-image: none; background: #f6f3ea; }
+[data-theme="court"] .intro p { font-family: 'Outfit', sans-serif; font-size: 16px; font-weight: 600; letter-spacing: .34em; text-transform: uppercase; color: #f6f3ea; text-shadow: 0 2px 12px rgba(0, 0, 0, .6); }

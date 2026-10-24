@@ -63,6 +63,13 @@
   --set-r: 26px; --set-shadow: 0 30px 60px -20px rgba(0, 0, 0, .7); --set-head: 'Anton', sans-serif;
 }
 [data-theme="livery"] .settings h2 { font-weight: 400; font-style: italic; font-size: 26px; text-transform: uppercase; }
+[data-theme="court"] {
+  --set-bg: color-mix(in oklab, #1b3a25 calc(var(--ct-k) * 100%), #23203e); --set-ink: var(--ct-ink); --set-sub: var(--ct-sub); --set-line: var(--ct-line);
+  --set-field: rgba(0, 0, 0, .25); --set-acc: var(--ct-ball); --set-acc-ink: #1b2412;
+  --set-r: 0px; --set-r-in: 0px; --set-border: 2px solid var(--ct-paint); --set-shadow: var(--ct-shx) var(--ct-shy) 30px -6px var(--ct-shadow);
+  --set-head: 'Archivo Wide', sans-serif;
+}
+[data-theme="court"] .settings h2 { font-stretch: 112%; font-weight: 800; font-size: 22px; letter-spacing: .08em; text-transform: uppercase; }
 [data-theme="film"] {
   --set-bg: #1d140f; --set-ink: #f4e9d3; --set-sub: rgba(244, 233, 211, .65); --set-line: rgba(244, 233, 211, .18);
   --set-field: rgba(0, 0, 0, .3); --set-acc: #e0432e; --set-acc-ink: #fff;
@@ -220,6 +227,9 @@
   box-shadow: inset -1px -1px 0 #0a0a0a, inset 1px 1px 0 #fff; }
 .t-film i { background: url(wallpapers/film67.jpg) 50% 40% / cover, #3a2a1f; }
 .t-livery i { background: url(wallpapers/livery.jpg) 50% 70% / cover, #2b2a29; }
+.t-court i { background: linear-gradient(90deg, transparent 49%, rgba(255, 255, 255, .9) 49% 51%, transparent 51%) 50% 50% / 64% 54% no-repeat,
+  linear-gradient(#7ba54a, #7ba54a) 50% 50% / calc(64% - 4px) calc(54% - 4px) no-repeat, linear-gradient(#f2f0e8, #f2f0e8) 50% 50% / 64% 54% no-repeat, #b8543f; }
+.t-court i::before { left: 26%; bottom: 7px; content: '12:40'; font: 800 15px/1 'Archivo Wide', sans-serif; letter-spacing: .04em; color: #efe9dc; text-shadow: 0 -6px 0 rgba(30, 30, 60, .35); }
 .t-aurora i { background: radial-gradient(50% 70% at 25% 60%, #74c49d, transparent 70%), radial-gradient(45% 70% at 80% 40%, #b9bdf1, transparent 70%), #e3eae7; }
 
 /* 피드 줄 */

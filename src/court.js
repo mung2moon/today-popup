@@ -1,0 +1,333 @@
+// Court 테마: 코트 위에 선 숫자 조형물과 그 그림자로 시각을 보여 준다. wall.js · court-sun.js 다음에 읽는다.
+// 캔버스 한 장에 1분에 한 번 그린다. 바닥(실사 질감)은 화면 크기가 바뀔 때만 한 번 만들어 둔다.
+// 세상 좌표: x 동쪽, y 북쪽, z 위 (미터). 원점 = 코트 가운데. 카메라는 남쪽 하늘에서 15° 기울여 내려다본다 (직교 투영 = 망원 렌즈)
+// 해는 늘 낮다고 가정한다(그림자 = 높이 × 3.1). 밤에는 카메라 뒤쪽(남쪽)의 조명 하나가 그림자를 만들고, 색은 늘 황혼
+(() => {
+  const R = Math.PI / 180, { sin, cos, min } = Math;
+  const clamp = (v, a, b) => Math.max(a, min(b, v)), mix = (a, b, t) => a + (b - a) * t;
+  const mixC = (a, b, t) => a.map((v, i) => Math.round(mix(v, b[i], t)));
+  const rgb = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+
+  const box = document.querySelector('.scene.court');
+  const TILT = 15 * R, LONG = 3.1;
+  const CW = 23.77, CH = 10.97;                                    // 복식 코트
+  const FPX = 100, HM = 5.2, DEPTH = .7, Y0 = -CH / 2 - 4.2;       // 숫자: 높이 5.2m, 두께 0.7m, 코트 남쪽 4.2m 앞 클레이 위
+  const LAMP = { x: 2, y: -27, h: 9 };                              // 밤 조명: 카메라 뒤쪽 높은 기둥 하나
+  const FONT = `800 ${FPX}px "Archivo Wide"`;
+  let W, H, DPR, S, CX, CY;
+
+  const P = (x, y, z) => [CX + S * x, CY - S * (y * cos(TILT) + z * sin(TILT))];
+  // (u,v) → 세상 좌표가 선형이면 화면 좌표도 아핀이다. 세 점으로 행렬을 만든다
+  function affine(map) {
+    const o = P(...map(0, 0)), a = P(...map(1, 0)), b = P(...map(0, 1));
+    return [a[0] - o[0], a[1] - o[1], b[0] - o[0], b[1] - o[1], o[0], o[1]];
+  }
+  const layer = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return [c, c.getContext('2d')]; };
+  const free = (...cs) => cs.forEach((c) => { c.width = c.height = 0; });     // 큰 캔버스는 다 쓰면 바로 메모리를 돌려준다
+  function noise(w, h, lo, hi) {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const x = c.getContext('2d'), d = x.createImageData(w, h);
+    for (let i = 0; i < d.data.length; i += 4) { d.data[i] = d.data[i + 1] = d.data[i + 2] = lo + Math.random() * (hi - lo); d.data[i + 3] = 255; }
+    x.putImageData(d, 0, 0); return c;
+  }
+  const grainTile = noise(256, 256, 40, 215), stoneGrain = noise(256, 256, 70, 190);
+
+  // --- 질감 (색을 뺀 결 지도, 평균 회색). 바닥을 만든 뒤에는 숫자용(stone)만 남기고 놓아준다 -----------
+  const TEX = {};
+  const loadTex = (n) => TEX[n] ? Promise.resolve() : new Promise((ok) => {
+    const i = new Image(); i.onload = () => { TEX[n] = i; ok(); }; i.onerror = ok; i.src = `textures/court/${n}.jpg`;
+  });
+  function texFill(g, name, sizeM, alpha, op, rect, rot = 0, off = [0, 0]) {
+    if (!TEX[name]) return;
+    const p = g.createPattern(TEX[name], 'repeat');
+    p.setTransform(new DOMMatrix().translate(off[0], off[1]).rotate(rot).scale(sizeM / TEX[name].width));
+    g.globalCompositeOperation = op; g.globalAlpha = alpha; g.fillStyle = p; g.fillRect(...rect);
+    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+  }
+
+  // --- 바닥: 세상 좌표(미터, 그리기 좌표의 y 는 아래 = 남쪽)로 그린다 -------------------------------
+  let ground = null;
+  function buildGround() {
+    const [c, g] = layer();
+    g.setTransform(...affine((a, b) => [a, -b, 0]));
+    const all = [-40, -40, 80, 80];
+    g.fillStyle = '#b8543f'; g.fillRect(...all);
+    // 클레이: 야구장 흙(3m)을 두 번 돌려 얹어 반복 무늬를 지우고, 드론으로 찍은 다진 흙(25m 한 장)으로 비질·발자국·얼룩
+    texFill(g, 'clay', 3, .9, 'overlay', all);
+    texFill(g, 'clay', 4.3, .45, 'soft-light', all, 37, [1.3, .7]);
+    texFill(g, 'clay_wide', 25, .75, 'overlay', all, 0, [-7, -4]);
+    // 하드코트: 아스팔트 근접 결(2.1m) + 드론으로 찍은 포장면(30m 한 장)의 미끄럼 자국
+    const court = [-CW / 2 - 1.2, -CH / 2 - 1.2, CW + 2.4, CH + 2.4];
+    g.fillStyle = '#7ba54a'; g.fillRect(...court);
+    g.save(); g.beginPath(); g.rect(...court); g.clip();
+    texFill(g, 'hard', 2.1, .9, 'overlay', court);
+    texFill(g, 'hard', 3.4, .4, 'soft-light', court, 51, [.6, 1.1]);
+    texFill(g, 'hard_wide', 30, .85, 'overlay', court, 90, [3, -2]);
+    // 선수가 서는 자리(베이스라인 가운데)가 닳아서 밝다
+    g.globalCompositeOperation = 'screen';
+    for (const sx of [-1, 1]) {
+      const px = sx * (CW / 2 - .6), rg = g.createRadialGradient(px, 0, 0, px, 0, 3.2);
+      rg.addColorStop(0, 'rgba(205,215,165,.28)'); rg.addColorStop(1, 'rgba(205,215,165,0)');
+      g.fillStyle = rg; g.fillRect(px - 4, -4, 8, 8);
+    }
+    g.restore();
+    // 선: 흰 칠도 바닥 결을 따라 살짝 얼룩진다
+    const hx = CW / 2, hy = CH / 2, sy = 4.115, sv = 6.40, lines = new Path2D();
+    const L = (x1, y1, x2, y2, w = .05) => { const r = w / 2; x1 === x2 ? lines.rect(x1 - r, -Math.max(y1, y2), w, Math.abs(y2 - y1)) : lines.rect(Math.min(x1, x2), -y1 - r, Math.abs(x2 - x1), w); };
+    L(-hx, -hy, hx, -hy); L(-hx, hy, hx, hy); L(-hx, -sy, hx, -sy); L(-hx, sy, hx, sy);
+    L(-hx, -hy, -hx, hy, .1); L(hx, -hy, hx, hy, .1);
+    L(-sv, -sy, -sv, sy); L(sv, -sy, sv, sy); L(-sv, 0, sv, 0); L(-hx, 0, -hx + .2, 0); L(hx - .2, 0, hx, 0);
+    g.fillStyle = 'rgba(238,236,226,.94)'; g.fill(lines);
+    g.save(); g.clip(lines); texFill(g, 'hard', 2.1, .45, 'overlay', all); texFill(g, 'hard_wide', 30, .35, 'overlay', all, 90, [3, -2]); g.restore();
+    ['clay', 'hard', 'clay_wide', 'hard_wide'].forEach((n) => delete TEX[n]);
+    return c;
+  }
+
+  // --- 코트 위 소품: 눕혀 둔 라켓 하나 + 공 하나 (라켓 원점 = 손잡이 끝, u = 길이 방향, v = 폭 방향, 미터) ----
+  const RK = { x: 9.3, y: -3.1, rot: 28 * R, h: .022 }, BALL = { x: 8.75, y: -2.15, r: .0335 };
+  const rk = (() => {
+    const head = new Path2D(), inner = new Path2D(), handle = new Path2D(), throat = new Path2D(), strings = new Path2D();
+    const hu = .515, ra = .172, rb = .13, fw = .014;
+    head.ellipse(hu, 0, ra, rb, 0, 0, 7); head.ellipse(hu, 0, ra - fw, rb - fw, 0, 0, 7);
+    inner.ellipse(hu, 0, ra - fw, rb - fw, 0, 0, 7);
+    handle.rect(0, -.016, .21, .032); handle.rect(0, -.019, .012, .038);
+    for (const sv of [-1, 1]) { throat.moveTo(.2, sv * .014); throat.quadraticCurveTo(.3, sv * .03, hu - ra * .86, sv * rb * .55); }
+    for (let v = -rb; v <= rb; v += .017) { strings.moveTo(hu - ra, v); strings.lineTo(hu + ra, v); }
+    for (let u = hu - ra; u <= hu + ra; u += .017) { strings.moveTo(u, -rb); strings.lineTo(u, rb); }
+    return { head, inner, handle, throat, strings };
+  })();
+  const rkMap = (ox, oy, z) => (a, b) => [RK.x + ox + a * cos(RK.rot) - b * sin(RK.rot), RK.y + oy + a * sin(RK.rot) + b * cos(RK.rot), z];
+  function racketSolid(c, map) {   // 라켓의 단단한 부분 (틀·목·손잡이)
+    c.setTransform(...affine(map));
+    c.fill(rk.head, 'evenodd'); c.fill(rk.handle);
+    c.lineWidth = .013; c.lineCap = 'round'; c.stroke(rk.throat);
+  }
+  function drawProps(c, lit) {
+    c.save(); c.setTransform(...affine(rkMap(0, 0, RK.h * .6))); c.clip(rk.inner);
+    c.strokeStyle = 'rgba(236,236,226,.8)'; c.lineWidth = .0024; c.stroke(rk.strings); c.restore();
+    c.fillStyle = c.strokeStyle = '#272b35'; racketSolid(c, rkMap(0, 0, RK.h));
+    c.setTransform(...affine(rkMap(0, 0, RK.h)));
+    c.fillStyle = '#ebe7dc'; c.fillRect(.014, -.016, .19, .032);                        // 흰 그립
+    c.strokeStyle = 'rgba(120,115,105,.5)'; c.lineWidth = .002; c.beginPath();
+    for (let u = .03; u < .2; u += .022) { c.moveTo(u, -.016); c.lineTo(u + .012, .016); } c.stroke();
+    c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = .004; c.beginPath(); c.ellipse(.515, 0, .168, .126, 0, Math.PI * .9, Math.PI * 1.6); c.stroke();
+    // 공: 빛이 오는 쪽이 밝은 펠트 공 + 흰 솔기
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    const [bx, by] = P(BALL.x, BALL.y, BALL.r), br = BALL.r * S;
+    const bg = c.createRadialGradient(bx + lit[0] * br * .45, by - lit[1] * br * .45, br * .1, bx, by, br * 1.05);
+    bg.addColorStop(0, '#f3fa7a'); bg.addColorStop(.6, '#d6e23a'); bg.addColorStop(1, '#8e9a1e');
+    c.fillStyle = bg; c.beginPath(); c.arc(bx, by, br, 0, 7); c.fill();
+    c.strokeStyle = 'rgba(255,255,250,.85)'; c.lineWidth = br * .14; c.beginPath(); c.arc(bx - br * .9, by - br * .2, br * .75, -.9, .9); c.stroke();
+  }
+  // 그림자 층에 소품 그림자를 그리고, 소품 자체가 놓인 자리는 지운다 (자기 그림자가 자기를 덮지 않게)
+  function propShadows(s, off) {
+    const [ox, oy] = off(RK.x, RK.y, RK.h);
+    racketSolid(s, rkMap(ox, oy, 0));
+    s.save(); s.setTransform(...affine(rkMap(ox * .8, oy * .8, 0))); s.clip(rk.inner);
+    s.globalAlpha = .3; s.lineWidth = .003; s.stroke(rk.strings); s.restore(); s.globalAlpha = 1;
+    // 공의 그림자: 빛 방향으로 늘어난 타원, 공이 바닥에 닿은 점에서 시작
+    const o = off(BALL.x, BALL.y, BALL.r), L = Math.hypot(o[0], o[1]) / BALL.r, dx = o[0] / (L * BALL.r), dy = o[1] / (L * BALL.r);
+    const maj = BALL.r * Math.sqrt(1 + L * L), cx = BALL.x + o[0], cy = BALL.y + o[1];
+    s.setTransform(...affine((a, b) => [cx + a * maj * dx - b * BALL.r * dy, cy + a * maj * dy + b * BALL.r * dx, 0]));
+    s.beginPath(); s.arc(0, 0, 1, 0, 7); s.fill();
+    s.globalCompositeOperation = 'destination-out';
+    racketSolid(s, rkMap(0, 0, RK.h));
+    s.setTransform(1, 0, 0, 1, 0, 0); const [bx, by] = P(BALL.x, BALL.y, BALL.r);
+    s.beginPath(); s.arc(bx, by, BALL.r * S, 0, 7); s.fill();
+    s.globalCompositeOperation = 'source-over';
+  }
+
+  // --- 한 장 그리기 ----------------------------------------------------------------------------
+  function render(now) {
+    const { dayK, dev, golden } = courtSun(now), nightK = 1 - dayK;
+    const sx = sin(dev), sy = cos(dev);
+    const [cv, ctx] = layer();
+    const fnt = (c) => { c.font = FONT; c.fontStretch = 'semi-condensed'; c.textBaseline = 'alphabetic'; };
+    fnt(ctx);
+    // 글자 배치. 둥근 숫자는 기준선 아래로 살짝 내려가므로(오버슈트) 글자 맨 아래를 바닥에 맞춘다 (desc)
+    const str = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const cap = ctx.measureText('0').actualBoundingBoxAscent, m = HM / cap, track = 8;
+    const glyphs = []; let u = 0;
+    for (const ch of str) { const mt = ctx.measureText(ch); glyphs.push({ ch, u, w: mt.width, desc: mt.actualBoundingBoxDescent }); u += mt.width + track; }
+    const total = (u - track) * m;
+    glyphs.forEach((g) => { g.x0 = -total / 2 + g.u * m; g.xc = g.x0 + g.w * m / 2; });
+
+    // 1) 바닥과 소품
+    ctx.drawImage(ground, 0, 0);
+    drawProps(ctx, dayK > .5 ? [-sx, -sy] : [0, -1]);
+
+    // 2) 그림자: 한 장에 모아 그린 뒤(겹친 곳이 두 번 어두워지지 않게) 곱하기로 얹는다
+    let off;   // (x, y, 높이) → 그 점의 그림자가 바닥에서 밀려나는 양
+    const shadow = (mapFor, color, alpha, blur) => {
+      const [sc, s] = layer(); fnt(s); s.fillStyle = s.strokeStyle = '#000';
+      for (const g of glyphs) for (let i = 0; i <= 8; i++) { s.setTransform(...affine(mapFor(g, DEPTH * i / 8))); s.fillText(g.ch, 0, -g.desc); }
+      // 네트 (그물이라 빛이 대부분 통과한다: 옅은 띠 + 위 줄과 기둥만 진하게)
+      s.setTransform(1, 0, 0, 1, 0, 0);
+      const ny = CH / 2 + .9, mid = (y) => mix(.914, 1.07, Math.abs(y) / ny);
+      const top = (y) => { const o = off(0, y, mid(y)); return P(o[0], y + o[1], 0); };
+      s.globalAlpha = .12; s.beginPath(); s.moveTo(...P(0, -ny, 0)); for (let y = -ny; y <= ny + .01; y += ny / 8) s.lineTo(...top(y)); s.lineTo(...P(0, ny, 0)); s.fill();
+      s.globalAlpha = 1; s.lineWidth = 2.6 * DPR; s.beginPath(); for (let y = -ny; y <= ny + .01; y += ny / 8) s.lineTo(...top(y)); s.stroke();
+      for (const y of [-ny, ny]) { s.beginPath(); s.moveTo(...P(0, y, 0)); s.lineTo(...top(y)); s.lineWidth = 3.4 * DPR; s.stroke(); }
+      s.globalCompositeOperation = 'source-in'; s.fillStyle = color; s.fillRect(0, 0, W, H);
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = alpha;
+      ctx.filter = `blur(${blur * DPR}px)`; ctx.drawImage(sc, 0, 0);
+      // 작은 소품의 그림자는 덜 흐리게
+      s.setTransform(1, 0, 0, 1, 0, 0); s.globalCompositeOperation = 'source-over'; s.clearRect(0, 0, W, H);
+      propShadows(s, off);
+      s.setTransform(1, 0, 0, 1, 0, 0); s.globalCompositeOperation = 'source-in'; s.fillStyle = color; s.fillRect(0, 0, W, H);
+      ctx.filter = `blur(${.5 * DPR}px)`; ctx.globalAlpha = alpha * 1.1; ctx.drawImage(sc, 0, 0);
+      ctx.filter = 'none'; ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+      free(sc);
+    };
+    const sunMap = (g, d) => (a, b) => [g.x0 + a * m - b * m * LONG * sx, Y0 + d - b * m * LONG * sy, 0];
+    const lampMap = (g, d) => {
+      const k = 1 / (LAMP.h - HM * .55), dx = (g.xc - LAMP.x) * k, dy = (Y0 - LAMP.y) * k;
+      return (a, b) => [g.x0 + a * m - b * m * dx, Y0 + d - b * m * dy, 0];
+    };
+
+    // 3) 낮: 따뜻한 햇빛을 곱하고 해 그림자
+    const sunTint = mixC([255, 246, 232], [255, 214, 160], golden);
+    if (dayK > 0) {
+      ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = dayK; ctx.fillStyle = rgb(sunTint); ctx.fillRect(0, 0, W, H);
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+      off = (x, y, h) => [h * LONG * sx, h * LONG * sy];
+      shadow(sunMap, '#3e4470', dayK * mix(.6, .66, golden), mix(1.2, 2, golden));
+    }
+    //    밤(늘 황혼): 푸른 보랏빛으로 어둡게 + 남쪽 조명의 따뜻한 빛 + 그 조명의 그림자 하나 + 서쪽 하늘의 노을빛
+    if (nightK > 0) {
+      ctx.globalCompositeOperation = 'saturation'; ctx.globalAlpha = nightK * .15; ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, W, H);
+      const tw = ctx.createLinearGradient(0, 0, 0, H);
+      tw.addColorStop(0, '#5f78c0'); tw.addColorStop(.6, '#7c88c4'); tw.addColorStop(1, '#9c90bc');
+      ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = nightK; ctx.fillStyle = tw; ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = '#16142c'; ctx.fillRect(0, 0, W, H);
+      const [lx, ly] = P(LAMP.x, LAMP.y + 8, 0);
+      const pool = ctx.createRadialGradient(lx, ly, 0, lx, ly, H * 1.15);
+      pool.addColorStop(0, 'rgba(255,190,120,.62)'); pool.addColorStop(.45, 'rgba(255,172,110,.3)'); pool.addColorStop(1, 'rgba(255,170,120,0)');
+      ctx.fillStyle = pool; ctx.fillRect(0, 0, W, H);
+      const sky = ctx.createLinearGradient(0, 0, 0, H * .7);
+      sky.addColorStop(0, 'rgba(255,120,110,.22)'); sky.addColorStop(1, 'rgba(255,120,110,0)');
+      ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+      off = (x, y, h) => { const k = h / (LAMP.h - h); return [(x - LAMP.x) * k, (y - LAMP.y) * k]; };
+      shadow(lampMap, '#241a3a', nightK * .6, 2.4);
+      const glow = ctx.createRadialGradient(-W * .1, -H * .2, 0, -W * .1, -H * .2, W * .95);
+      glow.addColorStop(0, 'rgba(255,128,96,.5)'); glow.addColorStop(.45, 'rgba(236,110,140,.2)'); glow.addColorStop(1, 'rgba(200,100,160,0)');
+      ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = nightK; ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    }
+    // 발밑 그림자: 글자 모양을 발밑 띠로 납작하게 눌러서 (잉크가 있는 자리만 어두워지게)
+    {
+      const [ac, a2] = layer(); fnt(a2); a2.fillStyle = '#000';
+      for (const g of glyphs) { a2.setTransform(...affine((a, b) => [g.x0 + a * m, Y0 + DEPTH * .5 - b * m * (DEPTH * 1.3 / HM), 0])); a2.fillText(g.ch, 0, -g.desc); }
+      ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = .4; ctx.filter = `blur(${2.5 * DPR}px)`; ctx.drawImage(ac, 0, 0);
+      ctx.filter = 'none'; ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+      free(ac);
+    }
+
+    // 4) 네트: 기둥 둘 + 그물(반투명) + 흰 띠
+    const ny = CH / 2 + .9;
+    ctx.fillStyle = 'rgba(20,22,20,.38)'; ctx.beginPath();
+    [P(0, -ny, 0), P(0, ny, 0), P(0, ny, 1.07), P(0, 0, .914), P(0, -ny, 1.07)].forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(238,236,228,.95)'; ctx.lineWidth = 2.2 * DPR; ctx.beginPath();
+    ctx.moveTo(...P(0, -ny, 1.07)); ctx.lineTo(...P(0, 0, .914)); ctx.lineTo(...P(0, ny, 1.07)); ctx.stroke();
+    ctx.strokeStyle = '#1c1d1b'; ctx.lineWidth = 3 * DPR;
+    for (const y of [-ny, ny]) { ctx.beginPath(); ctx.moveTo(...P(0, y, 0)); ctx.lineTo(...P(0, y, 1.07)); ctx.stroke(); }
+
+    // 5) 숫자: 뒤(북쪽)에서 앞으로 겹겹이 쌓아 두께(윗면)를 만들고 맨 앞에 얼굴을 그린다.
+    //    명암: 앞면(남향)은 하늘 절반 + 해·조명을 정면으로, 윗면은 하늘 전체 + 스치는 빛 (해가 낮으니 윗면이 더 어둡다)
+    const ALB = [222, 217, 206], E = Math.atan(1 / LONG);
+    const shade = (n, amb, ambC, lc) => ALB.map((a, i) => Math.round(clamp(a * (amb * ambC[i] + n * .8 * lc[i]), 0, 255)));
+    const lv = [LAMP.x, LAMP.y - Y0, LAMP.h - HM * .5], ll = Math.hypot(...lv);
+    const dFront = [sy * cos(E), -lv[1] / ll], dTop = [sin(E), lv[2] / ll];         // [낮, 밤]
+    const sunC = sunTint.map((v) => v / 255 * .95), skyC = [.72, .76, .86], lampC = [1, .74, .5], duskC = [.42, .42, .6];
+    const face = mixC(shade(dFront[1], .4, duskC, lampC), shade(dFront[0], .45, skyC, sunC), dayK);
+    const side = mixC(shade(dTop[1], .75, duskC, lampC), shade(dTop[0], .62, skyC, sunC), dayK);
+    const [dc, d] = layer(); fnt(d);
+    for (const g of glyphs) {
+      for (let i = 26; i >= 1; i--) {
+        const t = i / 26;
+        d.setTransform(...affine((a, b) => [g.x0 + a * m, Y0 + DEPTH * t, -b * m]));
+        d.fillStyle = rgb(mixC(side, mixC(side, [40, 40, 60], .25), t * .3)); d.fillText(g.ch, 0, -g.desc);
+      }
+      d.setTransform(...affine((a, b) => [g.x0 + a * m, Y0 + .03, -b * m]));        // 앞면 위 모서리에 스치는 빛
+      d.fillStyle = rgb(mixC(face, [255, 250, 240], .55)); d.fillText(g.ch, 0, -g.desc);
+      d.setTransform(...affine((a, b) => [g.x0 + a * m, Y0, -b * m]));
+      const fg = d.createLinearGradient(0, -cap, 0, 0);                            // 아래쪽은 바닥 반사로 살짝 어둡게
+      fg.addColorStop(0, rgb(face)); fg.addColorStop(.7, rgb(face)); fg.addColorStop(1, rgb(mixC(face, side, .3)));
+      d.fillStyle = fg; d.fillText(g.ch, 0, -g.desc);
+    }
+    // 미장 벽 결 + 고운 알갱이. 겹치기 모드는 빈 곳에도 칠하므로 글자 모양으로 다시 오린다
+    d.setTransform(1, 0, 0, 1, 0, 0);
+    const [mc, mk] = layer(); mk.drawImage(dc, 0, 0);
+    if (TEX.stone) {
+      const p = d.createPattern(TEX.stone, 'repeat'); p.setTransform(new DOMMatrix().scale(3 * S / TEX.stone.width));
+      d.globalCompositeOperation = 'overlay'; d.globalAlpha = .8; d.fillStyle = p; d.fillRect(0, 0, W, H);
+    }
+    d.globalCompositeOperation = 'overlay'; d.globalAlpha = .14; d.fillStyle = d.createPattern(stoneGrain, 'repeat'); d.fillRect(0, 0, W, H);
+    d.globalAlpha = 1; d.globalCompositeOperation = 'destination-in'; d.drawImage(mc, 0, 0);
+    free(mc);
+    ctx.drawImage(dc, 0, 0);
+    if (nightK > 0) {   // 조명을 받은 숫자 얼굴이 렌즈에서 살짝 번진다
+      ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = nightK * .28; ctx.filter = `blur(${10 * DPR}px)`; ctx.drawImage(dc, 0, 0);
+      ctx.filter = 'none'; ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    }
+    free(dc);
+
+    // 6) 렌즈: 가장자리 어둡게 + 고운 필름 결
+    const vg = ctx.createRadialGradient(W / 2, H * .5, H * .35, W / 2, H * .5, W * .75);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.35)');
+    ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = .1; ctx.fillStyle = ctx.createPattern(grainTile, 'repeat'); ctx.fillRect(0, 0, W, H);
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    return cv;
+  }
+
+  // --- 언제 그리나: 테마가 court 일 때, 1분마다(분이 바뀌는 순간), 화면이 가려져 있으면 다시 보일 때 ---------
+  const root = document.documentElement, q = new URLSearchParams(location.search);
+  const fixedTime = q.get('t');      // 미리보기: wall.html?theme=court&t=20:30
+  let timer = 0, busy = false, dirty = false, lastKey = '';
+  const active = () => root.dataset.theme === 'court';
+
+  async function draw() {
+    clearTimeout(timer);
+    if (!active()) return;
+    if (document.body.classList.contains('paused')) { dirty = true; return; }
+    if (busy) { dirty = true; return; }
+    busy = true; dirty = false;
+    try {
+      const dpr = devicePixelRatio || 1, w = Math.round(innerWidth * dpr), h = Math.round(innerHeight * dpr);
+      const key = `${w}x${h}`;
+      if (!ground || key !== lastKey) {
+        if (ground) free(ground);
+        DPR = dpr; W = w; H = h; S = 42 * DPR * innerWidth / 1440; CX = W / 2; CY = H * .44;
+        await Promise.all([document.fonts.load(FONT), ...['clay', 'hard', 'clay_wide', 'hard_wide', 'stone'].map(loadTex)]);
+        ground = buildGround(); lastKey = key;
+      }
+      let now = new Date();
+      if (fixedTime) { const [hh, mm] = fixedTime.split(':').map(Number); now = new Date(now.setHours(hh, mm)); }
+      show(render(now));
+    } finally { busy = false; }
+    if (dirty) draw();
+    else if (!fixedTime) timer = setTimeout(draw, 60000 - (Date.now() % 60000) + 50);
+  }
+  // 새 그림을 위에 올려 0.9초 동안 서서히 나타나게 하고, 아래 그림은 다 덮인 뒤 메모리째 버린다
+  function show(cv) {
+    const old = [...box.querySelectorAll('canvas')];
+    box.append(cv);
+    requestAnimationFrame(() => requestAnimationFrame(() => cv.classList.add('on')));
+    setTimeout(() => old.forEach((c) => { c.remove(); free(c); }), 1000);
+  }
+  // 다른 테마로 바뀌면 장면이 사라진 뒤 그림과 바닥을 모두 놓아준다 (court 가 아닐 때는 메모리를 쓰지 않는다)
+  function release() {
+    if (active()) return;
+    clearTimeout(timer);
+    box.querySelectorAll('canvas').forEach((c) => { c.remove(); free(c); });
+    if (ground) { free(ground); ground = null; }
+    delete TEX.stone;
+  }
+  new MutationObserver(() => (active() ? draw() : setTimeout(release, 1000))).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+  new MutationObserver(() => { if (dirty && !document.body.classList.contains('paused')) draw(); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(draw, 300); });
+  draw();
+})();
