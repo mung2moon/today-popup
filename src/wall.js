@@ -9,6 +9,7 @@ const root = document.documentElement;
 
 function apply({ theme, open }) {
   if (theme) root.dataset.theme = theme;
+  root.classList.toggle('closed', open === false);     // Livery 시계: 패널이 닫히면 차 뒤에서 솟는다
   $('wclock').classList.toggle('show', open === false);
 }
 
@@ -35,6 +36,8 @@ function tick() {
   const d = new Date();
   $('wTime').textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
   $('wDate').textContent = d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  $('lvTime').textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  $('lvDate').textContent = $('wDate').textContent;
   // Windows 95 바늘 시계 (초침은 CSS 가 60초에 한 바퀴)
   $('w95H').style.transform = `rotate(${(d.getHours() % 12) * 30 + d.getMinutes() / 2}deg)`;
   $('w95M').style.transform = `rotate(${d.getMinutes() * 6}deg)`;

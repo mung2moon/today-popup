@@ -25,7 +25,7 @@ body { font-family: 'Outfit', sans-serif; -webkit-font-smoothing: antialiased; u
 [data-theme="neoc"] .scene.neoc, [data-theme="glass"] .scene.glass, [data-theme="orchard"] .scene.orchard,
 [data-theme="spectrum"] .scene.spectrum, [data-theme="aurora"] .scene.aurora, [data-theme="riso"] .scene.riso,
 [data-theme="groovy"] .scene.groovy, [data-theme="synthwave"] .scene.synthwave, [data-theme="win95"] .scene.win95,
-[data-theme="film"] .scene.film { opacity: 1; visibility: visible; transition: opacity .8s var(--ease-out); }
+[data-theme="film"] .scene.film, [data-theme="livery"] .scene.livery { opacity: 1; visibility: visible; transition: opacity .8s var(--ease-out); }
 
 /* 공통: 커서 시차 (깊이 d1~d3 마다 몇 px). NEO C 는 회전과 함께 자기 규칙으로 한다 */
 .scene:not(.neoc) :is(.d1, .d2, .d3) {
@@ -371,6 +371,25 @@ body { font-family: 'Outfit', sans-serif; -webkit-font-smoothing: antialiased; u
   animation: breathe 70s ease-in-out infinite alternate; will-change: transform; }
 @keyframes breathe { to { transform: scale(1.02); } }
 .film .vignette { position: absolute; inset: 0; background: radial-gradient(120% 95% at 50% 50%, transparent 55%, rgba(10, 6, 4, .55)); }
+
+/* =========================================================================
+ * Livery: 사진(2:1)을 화면 너비에 맞춰 아래에 붙이고, 위쪽 빈 곳은 사진 맨 윗줄 색으로 이어 칠한다.
+ * 층: 사진 → 세로로 긴 시계 → 차만 오린 그림. 시계 상자는 차 몸통 윗부분(사진 높이의 54%)에서 끝나서,
+ * 시계가 아래로 내려가면 차 뒤로 들어가 사라지고 올라오면 차 지붕 위로 솟는다
+ * ========================================================================= */
+[data-theme="livery"] body { background: linear-gradient(90deg, #262626, #2a2928 35%, #2f2b2a 65%, #2e2a2a); }
+.livery .lv-photo, .livery .lv-car { position: absolute; left: 0; bottom: 0; width: 100vw; height: 50vw; background: url(wallpapers/livery.jpg) 0 0 / 100% 100% no-repeat; }
+.livery .lv-photo { -webkit-mask-image: linear-gradient(transparent, #000 5%); mask-image: linear-gradient(transparent, #000 5%); }
+.livery .lv-car { z-index: 2; background-image: url(wallpapers/livery-car.webp); }
+.livery .lv-clock { position: absolute; left: 0; right: 0; top: 0; bottom: 23vw; z-index: 1; overflow: hidden; display: flex; justify-content: center; align-items: flex-end; }
+.livery .lv-rise { display: flex; flex-direction: column; align-items: center; transform: translateY(105%); transition: transform .7s var(--ease-in); }
+.closed .livery .lv-rise { transform: none; transition: transform 1.5s var(--ease-out) .25s; }
+.livery .lv-date { font-family: 'Outfit', sans-serif; font-size: 1.25vw; letter-spacing: .5em; text-transform: uppercase; color: rgba(243, 245, 248, .78); margin-bottom: calc(30vw * .76 * .4 + 1.4vw); }
+.livery .lv-time {
+  font-family: 'Archivo Wide', sans-serif; font-stretch: 62%; font-weight: 800; font-size: 30vw; line-height: .76; letter-spacing: -0.01em;
+  color: rgba(246, 247, 249, .96); transform: scaleY(1.4); transform-origin: 50% 100%; text-shadow: 0 1vw 4vw rgba(0, 0, 0, .35);
+}
+[data-theme="livery"] .wclock { display: none; }
 
 /* =========================================================================
  * 공통 시계: 패널이 숨으면 그 자리(위쪽 가운데)에 부드럽게 내려앉고, 열리면 위로 사라진다
