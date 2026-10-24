@@ -21,42 +21,95 @@
   <div class="ticker"><div class="run" id="nRun"></div></div>
 </div>
 
-<!-- 밝은 유리: 파스텔 빛덩이가 천천히 떠다니고, 반투명 유리판 두 장, 커서 주변이 은은하게 밝다 -->
-<div class="scene glass">
-  <div class="orb o1 loop"></div><div class="orb o2 loop"></div><div class="orb o3 loop"></div>
-  <div class="light"></div>
-  <div class="pane p1 d1"></div>
-  <div class="pane p2 d2"><b id="gDay"></b><span id="gMonth"></span></div>
-  <div class="chip d3"><span id="gWeek"></span><i>↗</i></div>
-</div>
-
-<!-- Orchard: 잡지 지면 같은 색 블록 격자, 세리프 큰 숫자, 고정폭 라벨, 커서를 따라가는 가는 십자선 -->
-<div class="scene orchard">
-  <div class="blk lav"></div><div class="blk cream"></div><div class="blk lime"></div><div class="blk green"></div>
-  <div class="o-num" id="oDay"></div>
-  <div class="o-month" id="oMonth"></div>
-  <div class="o-label l1" id="oWeekday"></div>
-  <div class="o-label l2" id="oWeek"></div>
-  <div class="o-label l3" id="oYear"></div>
-  <div class="o-hi"></div>
-  <i class="cross x"></i><i class="cross y"></i>
-</div>
-
-<!-- Spectrum: 차콜, 왼쪽 아래 화면 밖으로 걸친 거대한 무지개 고리(천천히 돈다), 오른쪽 위 가는 동심원 -->
-<div class="scene spectrum">
-  <div class="ring-wrap d1"><div class="ring loop"></div></div>
-  <div class="circles d2"></div>
-  <div class="s-big d2" id="sBig"></div>
-  <div class="s-pill d3"><span id="sDate"></span><i>↗</i></div>
-</div>
-
 <!-- Aurora: 안개 민트 위에 초록·라벤더·청록 색덩이가 천천히 떠다닌다 -->
 <div class="scene aurora">
   <div class="glow g1 loop d1"></div><div class="glow g2 loop d2"></div><div class="glow g3 loop d3"></div>
 </div>
 
+<!-- Riso: 종이 위에 파랑 판·핑크 판 두 장. 핑크 판은 곱하기로 겹치고, 커서에 따라 몇 px 어긋난다 -->
+<div class="scene riso">
+  <div class="plate blue">
+    <div class="halftone loop"></div>
+    <div class="r-day" id="rDay"></div>
+    <svg class="doodle arrow d2" viewBox="0 0 190 120"><path d="M8 20c40-14 92-10 120 22s30 50 44 66"/><path d="M146 92l26 18 2-32"/></svg>
+    <div class="note d3" id="rNote"></div>
+    <svg class="reg a" viewBox="0 0 38 38"><circle cx="19" cy="19" r="11"/><path d="M19 0v38M0 19h38"/></svg>
+    <svg class="reg b" viewBox="0 0 38 38"><circle cx="19" cy="19" r="11"/><path d="M19 0v38M0 19h38"/></svg>
+    <div class="bar"><i style="background:#3255a4"></i><i style="background:rgba(50,85,164,.6)"></i><i style="background:rgba(50,85,164,.3)"></i></div>
+  </div>
+  <div class="plate pink">
+    <div class="r-day" id="rDayP"></div>
+    <div class="r-month d1" id="rMonth"></div>
+    <div class="slab d1"></div>
+    <svg class="doodle star d3" viewBox="0 0 92 92"><path d="M46 6l9 28 30 2-24 18 9 30-24-18-25 17 10-29L8 36l30-1z"/></svg>
+    <svg class="reg a" viewBox="0 0 38 38"><circle cx="19" cy="19" r="11"/><path d="M19 0v38M0 19h38"/></svg>
+    <svg class="reg b" viewBox="0 0 38 38"><circle cx="19" cy="19" r="11"/><path d="M19 0v38M0 19h38"/></svg>
+    <div class="bar" style="left:278px"><i style="background:#ff48b0"></i><i style="background:rgba(255,72,176,.6)"></i><i style="background:rgba(255,72,176,.3)"></i></div>
+  </div>
+  <div class="r-weekday d2" id="rWeekday"></div>
+</div>
+
+<!-- Groovy 70s: 무지개 아치, 통통한 요일 글자 -->
+<div class="scene groovy">
+  <div class="arch d1"></div>
+  <div class="gy-day d3" id="gyDay"></div>
+  <div class="gy-date d3" id="gyDate"></div>
+</div>
+
+<!-- Synthwave: 별, 가로줄 해, 철망 산, 다가오는 격자 바닥, 야자수, 네온 요일 -->
+<div class="scene synthwave">
+  <div class="stars"></div>
+  <div class="sun d1"></div>
+  <svg class="mtn d2" viewBox="0 0 1440 200" preserveAspectRatio="none">
+    <path d="M0 200 L120 90 L210 150 L330 40 L470 170 L540 120 L620 200 Z M820 200 L900 130 L990 170 L1110 50 L1230 150 L1320 80 L1440 160 L1440 200 Z"/>
+  </svg>
+  <div class="floor"><div class="plane"><div class="grid loop"></div></div></div>
+  <svg class="palm p1" viewBox="0 0 200 400"><path d="M104 400 C 100 300, 96 220, 108 140 L 116 140 C 106 220, 112 300, 118 400 Z"/><path d="M112 140 C 70 100, 30 110, 0 150 C 40 120, 80 120, 112 140 Z M112 140 C 80 80, 40 60, 10 70 C 50 80, 86 100, 112 140 Z M112 140 C 120 80, 150 50, 190 50 C 160 70, 130 100, 112 140 Z M112 140 C 160 110, 190 130, 200 170 C 170 140, 140 135, 112 140 Z M112 140 C 110 90, 100 50, 80 20 C 110 50, 120 90, 112 140 Z"/></svg>
+  <svg class="palm p2" viewBox="0 0 200 400"><path d="M104 400 C 100 300, 96 220, 108 140 L 116 140 C 106 220, 112 300, 118 400 Z"/><path d="M112 140 C 70 100, 30 110, 0 150 C 40 120, 80 120, 112 140 Z M112 140 C 80 80, 40 60, 10 70 C 50 80, 86 100, 112 140 Z M112 140 C 120 80, 150 50, 190 50 C 160 70, 130 100, 112 140 Z M112 140 C 160 110, 190 130, 200 170 C 170 140, 140 135, 112 140 Z M112 140 C 110 90, 100 50, 80 20 C 110 50, 120 90, 112 140 Z"/></svg>
+  <div class="sw-day d3" id="swDay"></div>
+  <div class="sw-date d3" id="swDate"></div>
+</div>
+
+<!-- Windows 95: 날짜/시간 등록 정보 대화 상자(달력 + 바늘 시계), 솔리테어를 이겼을 때 튀어 오르는 카드 자국 -->
+<div class="scene win95">
+  <div class="cards d2" id="w95Cards"></div>
+  <div class="dlg d1">
+    <div class="bar"><span>날짜/시간 등록 정보</span><i>?</i><i>×</i></div>
+    <div class="tabs"><b>날짜 및 시간</b><span>표준 시간대</span></div>
+    <div class="body">
+      <fieldset><legend>날짜</legend>
+        <div class="sel"><span id="w95Month"></span><span id="w95Year"></span></div>
+        <div class="cal" id="w95Cal"></div>
+      </fieldset>
+      <fieldset><legend>시간</legend>
+        <div class="face"><i class="h" id="w95H"></i><i class="m" id="w95M"></i><i class="s loop" id="w95S"></i><b></b></div>
+        <div class="digi" id="w95T"></div>
+      </fieldset>
+    </div>
+    <div class="btns"><span>확인</span><span>취소</span><span>적용(A)</span></div>
+  </div>
+</div>
+
+<!-- Film '67: 사용자 사진 한 장 (src/wallpapers/film67.jpg, git 에 없음). 가장자리를 어둡게, 아주 천천히 숨 쉬듯 -->
+<div class="scene film">
+  <div class="photo"><div class="loop"></div></div>
+  <div class="vignette"></div>
+</div>
+
+<!-- Livery: 사진 + 차만 오린 층. 그 사이에 세로로 긴 시계가 있어서, 패널을 닫으면 차 뒤에서 솟아오르고 열면 차 뒤로 가라앉는다 -->
+<div class="scene livery">
+  <div class="lv-photo"></div>
+  <div class="lv-clock"><div class="lv-rise"><div class="lv-date" id="lvDate"></div><div class="lv-time" id="lvTime"></div></div></div>
+  <div class="lv-car"></div>
+</div>
+
+<!-- Court: 코트 위에 선 숫자 조형물과 그 그림자가 시계다. court.js 가 1분마다 캔버스에 그린다 (패널을 열어도 아래쪽 숫자는 보인다) -->
+<div class="scene court"></div>
+
 <!-- 패널을 숨기면 위쪽 가운데에 나타나는 시계 (모든 테마 공통) -->
 <div class="wclock" id="wclock"><b id="wTime"></b><span id="wDate"></span></div>
 <script src="wall.js"></script>
+<script src="court-sun.js"></script>
+<script src="court.js"></script>
 </body>
 </html>

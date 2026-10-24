@@ -1,0 +1,140 @@
+/*
+ * LIVERY: 사용자 사진(스튜디오의 파란 레이싱 911)을 아이콘 뒤 배경으로 쓰는 테마. Film '67 처럼 사진이 주인공이고 위젯은 물러선다.
+ * 차가운 회색 연기빛 유리 판, 흰 글자, 포인트는 차의 파랑(리버리)과 옆 표시등의 빨강 한 점.
+ * 글자는 아주 굵고 좁은 광고판 고딕(Anton)을 세로로 길게 — 레이스 번호판·리버리 글자 느낌. 남은 개수는 번호판처럼 흰 판에
+ * 사진은 src/wallpapers/livery.jpg + 차만 오린 livery-car.webp (git 에 올리지 않는다)
+ */
+@font-face { font-family: 'Anton'; font-display: block; src: url(../fonts/Anton.woff2) format('woff2'); }
+
+[data-theme="livery"] {
+  /* 간유리: 미리 흐리게 만든 바탕화면 사진(tools/make_frost.py)과 그 위쪽 빈 곳 색 (밝기 0.82 를 같이 적용한 색).
+     2026-10-24 끔 (사용자 결정: 여러 문제로 간유리 없이 쓴다). 다시 켜려면 아래 두 줄의 주석을 푼다
+  --glass-frost: 'wallpapers/livery-frost.jpg';
+  --glass-frost-base: linear-gradient(90deg, #1f1f1f, #222221 35%, #262323 65%, #262222); */
+  --lv-text: #f3f5f8;
+  --lv-sub: rgba(243, 245, 248, .62);
+  --lv-blue: #2a7bea;
+  --lv-blue-hi: #5ea2ff;
+  --lv-red: #e8332b;
+  --lv-line: rgba(255, 255, 255, .16);
+  --tall: 'Anton', 'Pretendard Variable', sans-serif;
+  --sk-base: rgba(255, 255, 255, .07);
+  --sk-hi: rgba(255, 255, 255, .16);
+  --sheet-r: 26px;
+  color: var(--lv-text);
+}
+[data-theme="livery"] body { color: var(--lv-text); }
+
+[data-theme="livery"] .clock, [data-theme="livery"] .count b, [data-theme="livery"] .card h2::after,
+[data-theme="livery"] .weather .temp, [data-theme="livery"] .mu-title, [data-theme="livery"] .intro h1 {
+  font-family: var(--tall); font-weight: 400; letter-spacing: .01em;
+}
+
+/* --- 판: 차가운 회색 연기빛 유리, 가는 흰 테두리, 고운 알갱이 ----------------------------------- */
+[data-theme="livery"] .glass {
+  padding: 22px; border-radius: 26px;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E"),
+    linear-gradient(165deg, rgba(52, 55, 62, .44), rgba(14, 15, 18, .6));
+  border: 1px solid rgba(255, 255, 255, .22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 30px 60px -20px rgba(0, 0, 0, .7);
+}
+[data-theme="livery"] .panel { grid-template-columns: 236px 1fr; gap: 16px; }
+[data-theme="livery"] .wing { padding: 16px; }
+
+/* 왼쪽: 대문자 인사, 세로로 긴 시계, 번호판 같은 남은 개수 */
+[data-theme="livery"] .hello { padding: 0 6px 0 10px; }
+[data-theme="livery"] .greet { font-size: 11.5px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: var(--lv-sub); }
+[data-theme="livery"] .greet b { display: block; margin-top: 2px; font-size: 17px; letter-spacing: .04em; text-transform: none; color: var(--lv-text); }
+[data-theme="livery"] .clock {
+  margin-top: 10px; font-weight: 400; font-size: 80px; line-height: .95; color: var(--lv-text);
+  transform: scaleY(1.18); transform-origin: 0 0; margin-bottom: 14px;
+}
+[data-theme="livery"] .clock .c { color: var(--lv-blue-hi); }
+[data-theme="livery"] .date { font-family: 'Outfit', sans-serif; font-size: 12px; letter-spacing: .26em; text-transform: uppercase; color: var(--lv-sub); margin-top: 4px; }
+[data-theme="livery"] .weather { margin-top: 12px; }
+[data-theme="livery"] .weather svg { stroke: var(--lv-text); width: 26px; height: 26px; }
+[data-theme="livery"] .weather .temp { font-weight: 400; font-size: 27px; color: var(--lv-text); }
+[data-theme="livery"] .weather .desc { color: var(--lv-sub); }
+[data-theme="livery"] .headline { display: none; }
+[data-theme="livery"] .count { display: flex; align-items: center; gap: 12px; margin-top: auto; font-size: 11px; letter-spacing: .2em; text-transform: uppercase; color: var(--lv-sub); }
+/* 번호판: 흰 판에 검정 좁은 숫자 (사진 속 '121' 처럼) */
+[data-theme="livery"] .count b {
+  min-width: 46px; padding: 2px 10px 0; border-radius: 6px; text-align: center;
+  font-weight: 400; font-size: 30px; line-height: 1.2; color: #0f1012; background: #f4f4f2;
+  box-shadow: inset 0 0 0 1.5px rgba(0, 0, 0, .7), 0 6px 14px -6px rgba(0, 0, 0, .7);
+}
+[data-theme="livery"] .progress { display: block; height: 3px; margin-top: 10px; border-radius: 2px; background: var(--lv-line); overflow: hidden; }
+[data-theme="livery"] .progress i { display: block; height: 100%; background: var(--lv-blue); transition: width .6s var(--ease-out); }
+
+/* 카드: 더 짙은 유리, 머리글은 기울인 좁은 대문자 + 짧은 파란 줄 */
+[data-theme="livery"] .card { background: rgba(8, 9, 11, .3); border: 1px solid var(--lv-line); border-radius: 18px; padding: 10px; box-shadow: none; }
+[data-theme="livery"] .card h2 { font-size: 0; padding: 6px 10px 12px; }
+[data-theme="livery"] .card h2::after {
+  content: attr(data-en); display: inline-block; font-weight: 400; font-style: italic; font-size: 22px; line-height: 1; text-transform: uppercase; color: var(--lv-text);
+  padding-bottom: 6px; background: linear-gradient(var(--lv-blue), var(--lv-blue)) 0 100% / 28px 3px no-repeat;
+}
+
+[data-theme="livery"] .todo li { color: var(--lv-text); border-radius: 10px; }
+[data-theme="livery"] .todo li:hover { background: rgba(255, 255, 255, .07); }
+[data-theme="livery"] .todo li.group { font-size: 10.5px; letter-spacing: .2em; text-transform: uppercase; color: var(--lv-blue-hi); }
+[data-theme="livery"] .box { border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, .5); }
+[data-theme="livery"] .box svg { stroke: #fff; }
+[data-theme="livery"] .todo li.done .box { background: var(--lv-blue); border-color: var(--lv-blue); }
+[data-theme="livery"] .todo li.done .t { color: rgba(243, 245, 248, .38); text-decoration: line-through rgba(243, 245, 248, .5); }
+[data-theme="livery"] .todo code { background: rgba(255, 255, 255, .1); color: var(--lv-text); }
+
+[data-theme="livery"] .projects li { color: var(--lv-text); border-radius: 10px; }
+[data-theme="livery"] .projects li:hover { background: rgba(255, 255, 255, .07); }
+[data-theme="livery"] .projects .s { font-size: 10.5px; padding: 1px 9px; border-radius: 99px; background: transparent; border: 1px solid currentColor; }
+[data-theme="livery"] .s.active { color: var(--lv-blue-hi); }
+[data-theme="livery"] .s.wait { color: #f4f4f2; }
+[data-theme="livery"] .s.plan { color: var(--lv-sub); }
+[data-theme="livery"] .s.paused, [data-theme="livery"] .s.done { color: rgba(243, 245, 248, .38); }
+[data-theme="livery"] .wing .card.projects h2 { padding: 0 2px 10px; }
+[data-theme="livery"] .wing .card.projects li { padding-left: 4px; padding-right: 2px; }
+
+/* --- 음악 탭 ------------------------------------------------------------------- */
+[data-theme="livery"] .mu-head { opacity: 1; }
+[data-theme="livery"] .mu-head span { font-family: 'Outfit', sans-serif; color: var(--lv-blue-hi); }
+[data-theme="livery"] .mu-head em { color: var(--lv-sub); }
+[data-theme="livery"] .mu-art { border-radius: 10px; box-shadow: 0 8px 20px -8px rgba(0, 0, 0, .8); }
+[data-theme="livery"] .mu-title { font-weight: 400; font-size: 20px; line-height: 1.3; }
+[data-theme="livery"] .music.idle .mu-title { font-size: 15px; }
+[data-theme="livery"] .mu-artist { color: var(--lv-sub); opacity: 1; }
+[data-theme="livery"] .mu-bar i { background: var(--lv-blue); }
+[data-theme="livery"] .mu-ctl .mu-play { background: #f4f4f2; color: #0f1012; }
+[data-theme="livery"] .wing-soon { color: var(--lv-text); }
+
+/* --- 손잡이 ---------------------------------------------------------------------- */
+[data-theme="livery"] .tuck, [data-theme="livery"] .reveal { background: rgba(14, 15, 18, .86); color: var(--lv-text); border: 1px solid rgba(255, 255, 255, .26); }
+[data-theme="livery"] .tuck path { stroke: var(--lv-text); }
+[data-theme="livery"] .reveal .dot { background: var(--lv-blue); color: #fff; }
+[data-theme="livery"] .grabber::before { background: rgba(255, 255, 255, .5); }
+[data-theme="livery"] .grabber:hover::before, [data-theme="livery"] .armed .grabber::before { background: var(--lv-blue-hi); }
+
+/* --- 펼친 영역 ------------------------------------------------------------------- */
+[data-theme="livery"] .tile { background: rgba(8, 9, 11, .55); border: 1px solid var(--lv-line); color: var(--lv-text); box-shadow: none; }
+[data-theme="livery"] .tile em { color: var(--lv-blue-hi); }
+[data-theme="livery"] .pin { background: rgba(8, 9, 11, .6); border: 1px solid var(--lv-line); color: var(--lv-text); box-shadow: none; }
+[data-theme="livery"] .pin em { color: var(--lv-blue-hi); }
+[data-theme="livery"] .totop { background: var(--lv-blue); color: #fff; }
+[data-theme="livery"] .pull-hint { color: var(--lv-text); }
+[data-theme="livery"] .more.glass { overflow-x: hidden; overflow-y: auto; }
+
+/* --- 인사: 좁고 굵은 흰 대문자, 이름은 세로로 길게, 밑줄은 파란 줄 하나 ------------------------- */
+[data-theme="livery"] .intro h1 { font-weight: 400; font-size: 84px; line-height: 1; text-transform: uppercase; color: var(--lv-text); text-shadow: 0 6px 30px rgba(0, 0, 0, .55); }
+[data-theme="livery"] .intro .n { font-size: 132px; transform-origin: 50% 100%; }
+[data-theme="livery"] .intro.in .n { transform: scaleY(1.15); }
+[data-theme="livery"] .intro .line { height: 4px; width: 120px; margin: 22px auto 0; border-radius: 2px; filter: none; -webkit-mask-image: none; mask-image: none; background: var(--lv-blue); }
+[data-theme="livery"] .intro p { font-family: 'Outfit', sans-serif; font-size: 16px; letter-spacing: .34em; text-transform: uppercase; color: var(--lv-text); text-shadow: 0 2px 12px rgba(0, 0, 0, .7); }
+
+/* --- 간유리 판 (판·좌우 탭·아래로 펼친 영역) ------------------------------------------------------
+ * 바탕은 glass.js 가 미리 흐린 사진을 화면 위치에 맞춰 깐다. 여기서는 빛 받는 왼쪽 위 가는 테와 그림자만 */
+.real-glass[data-theme="livery"] .panel.glass, .real-glass[data-theme="livery"] .wing.glass, .real-glass[data-theme="livery"] .more.glass {
+  border: 0; background-color: transparent;
+  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, .35), inset -1px -1px 0 rgba(255, 255, 255, .08), 0 20px 40px -20px rgba(0, 0, 0, .6);
+}
+.real-glass[data-theme="livery"] .card { background: rgba(0, 0, 0, .16); border: 0; }
+.real-glass[data-theme="livery"] .wing .card.projects { background: none; }
+.real-glass[data-theme="livery"] .tile, .real-glass[data-theme="livery"] .pin { background: rgba(0, 0, 0, .22); border: 0; }

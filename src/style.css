@@ -145,7 +145,8 @@ button { font: inherit; cursor: default; }
   box-shadow: 0 8px 20px -6px rgba(0,0,0,.4);
   opacity: 0; transition: opacity .2s, transform .12s ease-out;
 }
-.panel-wrap:hover .tuck { opacity: 1; }
+/* 판 위쪽 가장자리(48px)에 마우스가 왔을 때만 나타난다 (판 전체에 올리는 내내 떠 있으면 거슬린다). wings.js 가 클래스를 붙인다 */
+.panel-wrap.near-top .tuck:not(.gear) { opacity: 1; }
 .tuck:active { transform: scale(.95); }
 .hidden .tuck { opacity: 0 !important; pointer-events: none; }
 
@@ -332,3 +333,52 @@ button { font: inherit; cursor: default; }
   .reveal, .hotzone:hover .reveal { transform: none; transition: none; }
   .intro .g, .intro .n, .intro p, .intro .line { transform: none !important; }
 }
+
+/* --- 좌우 작은 탭 (왼쪽: 준비 중, 오른쪽: 지금 재생 중인 음악) ----------------------------- */
+/* 켜는 테마는 아래 :is(...) 목록에 더한다. 무대가 1180, 가운데 판 680 + 좌우 236 (1 : 2.9 : 1) */
+.wing { display: none; }
+:is([data-theme="film"], [data-theme="livery"], [data-theme="court"]) .stage { width: 1180px; }
+:is([data-theme="film"], [data-theme="livery"], [data-theme="court"]) .panel-wrap { display: grid; grid-template-columns: 236px 1fr 236px; gap: 14px; align-items: stretch; }
+/* 탭 높이 = 가운데 판 높이. contain: size 로 탭 내용이 줄 높이를 키우지 못하게 하고, 넘치는 목록은 탭 안에서 스크롤 */
+:is([data-theme="film"], [data-theme="livery"], [data-theme="court"]) .wing { display: flex; flex-direction: column; contain: size; }
+:is([data-theme="film"], [data-theme="livery"], [data-theme="court"]) .tuck.gear { right: calc(236px + 14px + 28px); }
+.wing { transform-origin: 50% 0; transition: transform .55s var(--ease-out), opacity .4s var(--ease-out); }
+.wing.left { transition-delay: .05s; }
+.wing.right { transition-delay: .08s; }
+.hidden .wing { transform: translateY(calc(-100% - 60px)) scale(.94); opacity: 0; pointer-events: none;
+  transition: transform .45s var(--ease-in), opacity .45s var(--ease-in); transition-delay: 0s; }
+.setting .wing { opacity: 0; }
+
+/* 프로젝트 칸이 왼쪽 탭으로 옮겨 오면 (wings.js) 판 안 카드 모양을 벗고 탭을 채운다 */
+.wing .card.projects { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0; background: none; border: 0; box-shadow: none; transform: none; }
+.wing .card.projects ul { flex: 1; min-height: 0; max-height: none; }
+.wing .card.projects + .wing-soon { display: none; }
+.wing-soon { flex: 1; display: grid; place-content: center; justify-items: center; gap: 8px; border: 1.5px dashed currentColor; border-radius: 16px; opacity: .35; font-size: 12px; }
+.wing-soon svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+
+.music { gap: 8px; }
+.mu-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 11px; letter-spacing: .16em; text-transform: uppercase; opacity: .7; }
+.mu-head em { font-style: normal; letter-spacing: .04em; text-transform: none; }
+.mu-art { aspect-ratio: 16 / 9; border-radius: 12px; background: rgba(127, 127, 127, .18) center / cover no-repeat; overflow: hidden; }
+.mu-art.empty { display: grid; place-items: center; }
+.mu-art.empty::after { content: ''; width: 42%; aspect-ratio: 1; border-radius: 50%; opacity: .6;
+  background: radial-gradient(circle, currentColor 0 7%, transparent 8% 30%, rgba(127, 127, 127, .5) 31% 33%, transparent 34% 48%, rgba(127, 127, 127, .5) 49% 51%, transparent 52%), rgba(0, 0, 0, .35); }
+/* 제목은 한 줄. 넘치면 처음에서 잠깐 멈췄다가 왼쪽으로 흘러가고, 끝 뒤에 이어 붙인 같은 제목이 따라 들어와 처음 자리로 이어진다 (wings.js 가 .roll 과 거리·시간을 정한다) */
+.mu-title { font-size: 14px; font-weight: 600; line-height: 1.35; white-space: nowrap; overflow: hidden; padding: 2px 0; }
+.mu-title span { display: inline-block; }
+.mu-title.roll { -webkit-mask-image: linear-gradient(90deg, transparent, #000 10px, #000 calc(100% - 16px), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 10px, #000 calc(100% - 16px), transparent); padding-left: 6px; margin-left: -6px; }
+.mu-title.roll span { animation: mu-roll var(--t, 10s) ease-in-out infinite; }
+.mu-title span i { display: inline-block; width: 48px; }
+@keyframes mu-roll { 0%, 18% { transform: none; } 100% { transform: translateX(var(--d, 0px)); } }
+.music.idle .mu-title { font-size: 12px; opacity: .7; }
+.mu-artist { font-size: 12px; opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 1.2em; margin-top: -4px; }
+.mu-bar { height: 3px; border-radius: 2px; background: rgba(127, 127, 127, .3); overflow: hidden; }
+.mu-bar i { display: block; height: 100%; width: 0; background: currentColor; transition: width 1s linear; }
+.mu-ctl { display: flex; justify-content: center; align-items: center; gap: 14px; margin-top: auto; }
+.mu-ctl button { width: 32px; height: 32px; border: 0; border-radius: 50%; background: none; color: inherit; display: grid; place-items: center; }
+.mu-ctl button:active { transform: scale(.92); }
+.mu-ctl svg { width: 18px; height: 18px; fill: currentColor; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
+.mu-ctl .mu-play { width: 42px; height: 42px; }
+.mu-ctl .mu-play svg { width: 20px; height: 20px; }
+.music.idle .mu-ctl, .music.idle .mu-bar { opacity: .3; pointer-events: none; }

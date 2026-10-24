@@ -3,6 +3,7 @@
 mod data;
 mod desktop;
 mod extra;
+mod media;
 mod news;
 mod thumb;
 
@@ -127,6 +128,17 @@ fn save_config(state: State<AppState>, cfg: data::Config) -> Result<(), String> 
     Ok(())
 }
 
+/// 지금 재생 중인 음악. `have` 는 화면이 가진 곡 열쇠 (같으면 썸네일을 빼고 보낸다)
+#[tauri::command]
+async fn now_playing(have: String) -> Result<Option<media::NowPlaying>, ()> {
+    Ok(tauri::async_runtime::spawn_blocking(move || media::now(&have)).await.ok().flatten())
+}
+
+#[tauri::command]
+async fn media_control(action: String) {
+    let _ = tauri::async_runtime::spawn_blocking(move || media::control(&action)).await;
+}
+
 #[tauri::command]
 fn open_link(link: String) {
     news::open(&link);
@@ -228,7 +240,7 @@ fn main() {
             });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![today, set_check, place, news, weather, pins, open_link, start_wall, stop_wall, get_config, save_config])
+        .invoke_handler(tauri::generate_handler![today, set_check, place, news, weather, pins, open_link, start_wall, stop_wall, get_config, save_config, now_playing, media_control])
         .build(tauri::generate_context!())
         .expect("tauri 실행 실패")
         .run(|_, event| match event {

@@ -1,0 +1,123 @@
+/*
+ * WIN95: 1995년 데스크톱. 회색 창, 돋을새김·오목새김 테두리(위왼쪽 흰색, 아래오른쪽 진회색), 남색→파랑 제목 표시줄,
+ * 굴림·Tahoma, 칸칸이 끊긴 파란 진행 막대, 묶음 상자(이름표가 테두리에 걸린 상자). 인사는 대화 상자로 뜬다
+ */
+[data-theme="win95"] {
+  --w-face: #c0c0c0;
+  --w-hi: #ffffff;
+  --w-lo: #808080;
+  --w-dk: #0a0a0a;
+  --w-navy: #000080;
+  --w-title: linear-gradient(90deg, #000080, #1084d0);
+  --w-font: Tahoma, 'Gulim', '굴림', 'Microsoft Sans Serif', sans-serif;
+  /* 돋을새김(버튼·창)과 오목새김(입력 칸) */
+  --w-out: inset -1px -1px 0 var(--w-dk), inset 1px 1px 0 var(--w-hi), inset -2px -2px 0 var(--w-lo), inset 2px 2px 0 #dfdfdf;
+  --w-in: inset -1px -1px 0 var(--w-hi), inset 1px 1px 0 var(--w-lo), inset -2px -2px 0 #dfdfdf, inset 2px 2px 0 var(--w-dk);
+  --sk-base: rgba(0, 0, 0, .08);
+  --sk-hi: rgba(255, 255, 255, .6);
+  --sheet-r: 0px;
+  color: #000;
+}
+[data-theme="win95"] body { color: #000; -webkit-font-smoothing: none; }
+[data-theme="win95"] .glass, [data-theme="win95"] .tuck, [data-theme="win95"] .reveal,
+[data-theme="win95"] .intro, [data-theme="win95"] .settings { font-family: var(--w-font); }
+
+/* --- 창: 회색 판 + 제목 표시줄 + 오른쪽 위 단추 세 개 ---------------------------------- */
+[data-theme="win95"] .glass {
+  position: relative; padding: 32px 10px 10px; border-radius: 0; border: 0;
+  background: var(--w-face); box-shadow: var(--w-out), 6px 6px 0 rgba(0, 0, 0, .35);
+}
+[data-theme="win95"] .panel::before {
+  content: '오늘 - Today.exe'; position: absolute; left: 3px; right: 3px; top: 3px; height: 22px; padding: 0 6px;
+  display: flex; align-items: center; background: var(--w-title); color: #fff; font-weight: 700; font-size: 13px;
+}
+[data-theme="win95"] .panel::after {
+  content: '01r'; position: absolute; right: 7px; top: 7px; width: 54px; height: 14px; padding-left: 3px;
+  font-family: Marlett, sans-serif; font-size: 9px; line-height: 14px; letter-spacing: 11px; white-space: nowrap; overflow: hidden; color: #000;
+  background:
+    linear-gradient(var(--w-face), var(--w-face)) 0 0 / 16px 14px no-repeat,
+    linear-gradient(var(--w-face), var(--w-face)) 18px 0 / 16px 14px no-repeat,
+    linear-gradient(var(--w-face), var(--w-face)) 38px 0 / 16px 14px no-repeat;
+}
+[data-theme="win95"] .panel { grid-template-columns: 300px 1fr 300px; gap: 10px; }
+
+/* 왼쪽: 오목한 흰 칸에 시계, 날씨, 진행 막대 */
+[data-theme="win95"] .hello { padding: 10px 12px; box-shadow: var(--w-in); background: #fff; }
+[data-theme="win95"] .greet { font-size: 13px; color: #000; }
+[data-theme="win95"] .greet b { color: var(--w-navy); font-weight: 700; }
+[data-theme="win95"] .clock { font-family: var(--w-font); font-weight: 700; font-size: 64px; letter-spacing: -0.02em; margin-top: 6px; color: #000; }
+[data-theme="win95"] .clock .c { color: var(--w-navy); }
+[data-theme="win95"] .date { font-family: var(--w-font); font-size: 13px; color: #000; margin-top: 2px; }
+[data-theme="win95"] .weather { margin-top: 10px; gap: 6px; }
+[data-theme="win95"] .weather svg { width: 24px; height: 24px; stroke: var(--w-navy); stroke-width: 2; }
+[data-theme="win95"] .weather .temp { font-family: var(--w-font); font-weight: 700; font-size: 18px; }
+[data-theme="win95"] .weather .desc { font-size: 12px; color: #000; }
+[data-theme="win95"] .headline { display: none; }
+[data-theme="win95"] .count { display: flex; align-items: baseline; gap: 6px; margin-top: auto; padding-top: 8px; font-size: 12px; }
+[data-theme="win95"] .count b { font-size: 16px; }
+/* 칸칸이 끊긴 진행 막대 */
+[data-theme="win95"] .progress { display: block; height: 20px; margin-top: 4px; padding: 3px; background: #fff; box-shadow: var(--w-in); }
+[data-theme="win95"] .progress i { display: block; height: 100%; background: repeating-linear-gradient(90deg, var(--w-navy) 0 9px, transparent 9px 11px); transition: width .6s steps(8); }
+
+/* 묶음 상자: 오목새김 선 위에 이름표 */
+[data-theme="win95"] .card { position: relative; margin-top: 8px; padding: 14px 6px 6px; border-radius: 0; background: transparent;
+  box-shadow: inset 1px 1px 0 var(--w-lo), inset -1px -1px 0 var(--w-hi), inset 2px 2px 0 var(--w-hi), inset -2px -2px 0 var(--w-lo); }
+[data-theme="win95"] .card h2 { position: absolute; left: 8px; top: -8px; padding: 0 4px; background: var(--w-face); font-size: 13px; font-weight: 400; }
+[data-theme="win95"] .todo ul, [data-theme="win95"] .projects ul { background: #fff; box-shadow: var(--w-in); padding: 3px; max-height: 250px; }
+[data-theme="win95"] .todo li { min-height: 26px; padding: 3px 6px; gap: 8px; border-radius: 0; font-size: 13px; }
+[data-theme="win95"] .todo li:hover { background: var(--w-navy); color: #fff; }
+[data-theme="win95"] .todo li.group { padding: 6px 6px 2px; font-size: 12px; font-weight: 700; color: var(--w-lo); }
+/* 체크 상자: 13px 오목 칸, 검정 체크 */
+[data-theme="win95"] .box { width: 13px; height: 13px; border: 0; border-radius: 0; background: #fff; box-shadow: var(--w-in); }
+[data-theme="win95"] .box svg { width: 9px; height: 9px; stroke: #000; stroke-width: 3; }
+[data-theme="win95"] .todo li.done .box { background: #fff; }
+[data-theme="win95"] .todo li:hover .box svg { stroke: #000; }
+[data-theme="win95"] .todo li.done .t { color: var(--w-lo); text-decoration: line-through; }
+[data-theme="win95"] .todo li:hover.done .t { color: #c0c0c0; }
+[data-theme="win95"] .todo code { background: var(--w-face); border-radius: 0; }
+
+[data-theme="win95"] .projects li { min-height: 24px; padding: 2px 6px; border-radius: 0; font-size: 13px; }
+[data-theme="win95"] .projects li:hover { background: var(--w-navy); color: #fff; }
+[data-theme="win95"] .projects .s { border-radius: 0; font-size: 11px; padding: 1px 6px; background: var(--w-face); color: #000; box-shadow: var(--w-out); }
+[data-theme="win95"] .s.active::before { content: '▶ '; color: #008000; }
+[data-theme="win95"] .s.wait::before { content: '⌛ '; }
+[data-theme="win95"] .s.done { color: var(--w-lo); box-shadow: none; background: transparent; }
+[data-theme="win95"] .s.paused { color: var(--w-lo); }
+
+/* --- 손잡이: 돋을새김 단추 (누르면 오목하게) -------------------------------------------- */
+[data-theme="win95"] .tuck, [data-theme="win95"] .reveal { border-radius: 0; background: var(--w-face); color: #000; box-shadow: var(--w-out); font-size: 12px; font-weight: 700; }
+[data-theme="win95"] .tuck:active, [data-theme="win95"] .reveal:active { box-shadow: var(--w-in); }
+[data-theme="win95"] .tuck path { stroke: #000; }
+[data-theme="win95"] .reveal .dot { border-radius: 0; background: var(--w-navy); color: #fff; }
+[data-theme="win95"] .grabber::before { border-radius: 0; height: 8px; background: var(--w-face); box-shadow: var(--w-out); }
+[data-theme="win95"] .grabber::after { border-radius: 0; background: #ffffe1; color: #000; box-shadow: 0 0 0 1px #000; }
+
+[data-theme="win95"] .more.glass { padding-top: 10px; }
+[data-theme="win95"] .tile { border-radius: 0; background: #fff; box-shadow: var(--w-in); color: #000; }
+[data-theme="win95"] .tile em { color: var(--w-navy); font-weight: 700; }
+[data-theme="win95"] .pin { border-radius: 0; background: var(--w-face); box-shadow: var(--w-out); color: #000; }
+[data-theme="win95"] .pin .ph { margin: 4px; box-shadow: var(--w-in); }
+[data-theme="win95"] .pin em { color: var(--w-navy); font-weight: 700; }
+[data-theme="win95"] .totop { border-radius: 0; background: var(--w-face); color: #000; box-shadow: var(--w-out); }
+
+/* --- 인사: 대화 상자 창이 뜨고, 진행 막대가 찬다 -------------------------------------------- */
+[data-theme="win95"] .intro > div {
+  position: relative; padding: 46px 40px 26px; background: var(--w-face); box-shadow: var(--w-out), 8px 8px 0 rgba(0, 0, 0, .4);
+  opacity: 0; transform: scale(.96); transition: opacity .15s, transform .15s;
+}
+[data-theme="win95"] .intro.in > div { opacity: 1; transform: none; }
+[data-theme="win95"] .intro.out > div { opacity: 0; transition: opacity .2s .2s; }
+[data-theme="win95"] .intro > div::before {
+  content: '환영합니다'; position: absolute; left: 3px; right: 3px; top: 3px; height: 24px; padding: 0 8px; text-align: left;
+  display: flex; align-items: center; background: var(--w-title); color: #fff; font-weight: 700; font-size: 14px;
+}
+[data-theme="win95"] .intro h1 { font-family: var(--w-font); font-weight: 700; font-size: 44px; letter-spacing: 0; color: #000; text-shadow: none; }
+[data-theme="win95"] .intro .n { color: var(--w-navy); }
+[data-theme="win95"] .intro .g, [data-theme="win95"] .intro .n, [data-theme="win95"] .intro p { transform: none; }
+[data-theme="win95"] .intro .line {
+  height: 22px; margin-top: 18px; padding: 3px; border-radius: 0; filter: none; -webkit-mask-image: none; mask-image: none;
+  background: repeating-linear-gradient(90deg, var(--w-navy) 0 11px, transparent 11px 14px) 3px 3px / 0 16px no-repeat, #fff;
+  box-shadow: var(--w-in); transform: none; opacity: 1;
+}
+[data-theme="win95"] .intro.in .line { background-size: calc(100% - 6px) 16px; transition: background-size 1.6s steps(14) .3s; }
+[data-theme="win95"] .intro p { font-family: var(--w-font); font-size: 14px; color: #000; text-shadow: none; margin-top: 12px; }

@@ -6,6 +6,9 @@
  * 레이아웃: 왼쪽 초록 타일에 시계를 가운데 정렬, 아래 줄은 "432 Hz | ● 95% | Autoplay" 처럼
  * 날짜 | 남은 개수 알약 | 날씨. 프로젝트 상태 개수는 독 모양 알약으로.
  */
+@font-face { font-family: 'Plex Mono'; font-weight: 400; font-display: block; src: url(../fonts/PlexMono.woff2) format('woff2'); }
+@font-face { font-family: 'Plex Mono'; font-weight: 500; font-display: block; src: url(../fonts/PlexMono-Medium.woff2) format('woff2'); }
+
 [data-theme="aurora"] {
   --a-mist: #e3eae7;
   --a-mist-2: #d3dcd9;
@@ -178,7 +181,7 @@
 
 /* --- 손잡이: 안개 유리 알약, 초록 LED --------------------------------------- */
 [data-theme="aurora"] .tuck, [data-theme="aurora"] .reveal {
-  background: rgba(232, 240, 237, .82); color: var(--a-ink); backdrop-filter: blur(16px);
+  background: rgba(232, 240, 237, .94); color: var(--a-ink);
   box-shadow: inset 0 1px 0 #fff, 0 10px 24px -10px rgba(20, 40, 34, .5);
 }
 [data-theme="aurora"] .tuck path { stroke: var(--a-ink); }

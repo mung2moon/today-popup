@@ -9,6 +9,7 @@ const root = document.documentElement;
 
 function apply({ theme, open }) {
   if (theme) root.dataset.theme = theme;
+  root.classList.toggle('closed', open === false);     // Livery 시계: 패널이 닫히면 차 뒤에서 솟는다
   $('wclock').classList.toggle('show', open === false);
 }
 
@@ -24,6 +25,10 @@ if (tauri) {
   addEventListener('mousemove', (e) => pointer(e.clientX, e.clientY));
 }
 
+// 장면 글꼴을 미리 읽어 둔다 (테마가 바뀌는 순간 큰 글자가 깜빡이지 않게)
+['Archivo Wide', 'Plex Mono', 'Instrument Serif', 'Gaegu', 'Righteous', 'Pacifico', 'Shrikhand', 'Audiowide', 'Mr Dafoe']
+  .forEach((f) => document.fonts.load(`700 16px "${f}"`).catch(() => {}));
+
 // --- 시계·날짜 (분이 바뀔 때만 다시 쓴다) ---------------------------------------
 
 let lastDay = '';
@@ -31,6 +36,12 @@ function tick() {
   const d = new Date();
   $('wTime').textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
   $('wDate').textContent = d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  $('lvTime').textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  $('lvDate').textContent = $('wDate').textContent;
+  // Windows 95 바늘 시계 (초침은 CSS 가 60초에 한 바퀴)
+  $('w95H').style.transform = `rotate(${(d.getHours() % 12) * 30 + d.getMinutes() / 2}deg)`;
+  $('w95M').style.transform = `rotate(${d.getMinutes() * 6}deg)`;
+  $('w95T').textContent = d.toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' });
   const day = d.toDateString();
   if (day !== lastDay) { lastDay = day; dayChanged(d); }
   setTimeout(tick, 60000 - (Date.now() % 60000) + 20);
@@ -47,22 +58,59 @@ function dayChanged(d) {
 
   const monthLong = d.toLocaleDateString('en-GB', { month: 'long' });
   const weekdayLong = d.toLocaleDateString('en-GB', { weekday: 'long' });
-  const week = Math.ceil(((d - new Date(d.getFullYear(), 0, 1)) / 864e5 + new Date(d.getFullYear(), 0, 1).getDay() + 1) / 7);
-  // 밝은 유리
-  $('gDay').textContent = pad(d.getDate());
-  $('gMonth').textContent = `${monthLong} ${d.getFullYear()}`;
-  $('gWeek').textContent = weekdayLong;
-  // Orchard
-  $('oDay').textContent = pad(d.getDate());
-  $('oMonth').textContent = monthLong;
-  $('oWeekday').textContent = weekdayLong;
-  $('oWeek').textContent = `Week ${week}`;
-  $('oYear').textContent = `${mon} ${d.getFullYear()}`;
-  // Spectrum
-  $('sBig').innerHTML = `<small>${weekdayLong}</small>${mon[0]}${mon.slice(1).toLowerCase()} ${pad(d.getDate())}`;
-  $('sDate').textContent = `Week ${week}`;
+  // Riso
+  $('rDay').textContent = $('rDayP').textContent = pad(d.getDate());
+  $('rMonth').textContent = mon;
+  $('rWeekday').textContent = weekdayLong.toLowerCase();
+  $('rNote').textContent = 'today!';
+  // Groovy · Synthwave
+  $('gyDay').textContent = weekdayLong;
+  $('gyDate').textContent = `${d.getDate()} ${monthLong}`;
+  $('swDay').textContent = weekdayLong;
+  $('swDate').textContent = `${pad(d.getDate())}.${pad(d.getMonth() + 1)}`;
+  // Windows 95 달력: 이번 달, 오늘은 남색
+  $('w95Month').textContent = `${d.getMonth() + 1}월`;
+  $('w95Year').textContent = d.getFullYear();
+  const first = new Date(d.getFullYear(), d.getMonth(), 1).getDay();
+  const days = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  $('w95Cal').innerHTML = ['일', '월', '화', '수', '목', '금', '토'].map((w) => `<i class="wd">${w}</i>`).join('')
+    + '<i></i>'.repeat(first)
+    + Array.from({ length: days }, (_, i) => `<i${i + 1 === d.getDate() ? ' class="today"' : ''}>${i + 1}</i>`).join('');
 }
 tick();
+$('w95S').style.animationDelay = `-${new Date().getSeconds()}s`;
+
+// Windows 95 솔리테어: 카드 네 장이 튀며 남긴 자국 (한 번만 그린다)
+(function solitaire() {
+  const box = $('w95Cards');
+  const W = innerWidth, H = innerHeight;
+  const faces = [];
+  [['A', '♥', 1], ['A', '♠', 0], ['A', '♦', 1], ['A', '♣', 0]].forEach(([v, s, red], k) => {
+    let x = W * (.1 + k * .035), y = H * (.4 + k * .05), vx = 3.2 + k * 1.5, vy = -2 - k;
+    const trail = [];
+    for (let i = 0; i < 64; i++) {
+      trail.push([x, y]);
+      x += vx; y += vy; vy += 1.05;
+      if (y > H - 104) { y = H - 104; vy *= -.74; }
+    }
+    const [ex, ey] = trail[trail.length - 1];
+    // 지나온 자리: 빈 카드 한 장의 그림자 여러 겹 (앞쪽일수록 위에 그려지게 거꾸로)
+    const ghost = document.createElement('div');
+    ghost.className = 'card';
+    Object.assign(ghost.style, { left: ex + 'px', top: ey + 'px' });
+    ghost.style.boxShadow = trail.slice(0, -1).reverse().map(([tx, ty]) =>
+      `${tx - ex}px ${ty - ey}px 0 0 #fff, ${tx - ex}px ${ty - ey}px 0 1px #000`).join(',');
+    box.prepend(ghost);
+    // 카드 앞면은 모든 자국보다 위에
+    const card = document.createElement('div');
+    card.className = 'card' + (red ? ' red' : '');
+    card.textContent = v + s;
+    card.dataset.s = s;
+    Object.assign(card.style, { left: ex + 'px', top: ey + 'px' });
+    faces.push(card);
+  });
+  box.append(...faces);
+})();
 
 // --- 커서: 몇 px 시차, 가까운 것만 들썩 ----------------------------------------
 
@@ -83,10 +131,6 @@ function frame() {
   queued = false;
   root.style.setProperty('--mx', ((px / innerWidth) - .5).toFixed(3));   // 시차 (모든 장면)
   root.style.setProperty('--my', ((py / innerHeight) - .5).toFixed(3));
-  root.style.setProperty('--cx', `${px.toFixed(0)}px`);                  // 유리 빛·Orchard 십자선
-  root.style.setProperty('--cy', `${py.toFixed(0)}px`);
-  const rowH = innerHeight * .06;                                          // Orchard 형광펜: 6vh 줄에 맞춰 붙는다
-  root.style.setProperty('--row', `${Math.floor(py / rowH) * rowH}px`);
   if (root.dataset.theme !== 'neoc') return;
   movers.forEach((el, i) => {
     const [cx, cy] = centers[i] || [0, 0];

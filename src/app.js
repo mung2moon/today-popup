@@ -3,7 +3,8 @@ const $ = (id) => document.getElementById(id);
 const stage = $('stage');
 const more = $('more');
 
-const OPEN_W = 1180;              // 패널 1120 + 그림자 여유
+// 열린 창 너비: 무대 너비 + 그림자 여유. 좌우 탭이 있는 테마는 무대가 더 넓다
+const openW = () => stage.offsetWidth + 60;
 const HIDDEN = [440, 64];         // 숨었을 때 창 크기: 알약이 내려올 자리만
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -304,13 +305,13 @@ const place = (width, height) => invoke('place', { width, height });
 function fitWindow() {
   if (stage.classList.contains('hidden')) return;
   const h = expanded || stage.classList.contains('peeking') || stage.classList.contains('dragging') ? fullHeight() : openHeight();
-  place(OPEN_W, Math.max(h, window.settingsHeight?.() || 0));   // 설정 창이 열려 있으면 그 높이까지
+  place(openW(), Math.max(h, window.settingsHeight?.() || 0));   // 설정 창이 열려 있으면 그 높이까지
 }
 
 // --- 열기·숨기기·펼치기 ---------------------------------------------------------
 
 async function open() {
-  await place(OPEN_W, openHeight());
+  await place(openW(), openHeight());
   await wait(30);                               // 창이 커진 다음 그려야 잘리지 않는다
   stage.classList.remove('hidden');
   tellWall();
@@ -365,7 +366,7 @@ async function collapse() {
   await wait(450);
   if (!expanded) {
     emptySheet();
-    await place(OPEN_W, openHeight());
+    await place(openW(), openHeight());
   }
   busy = false;
 }
@@ -438,7 +439,7 @@ const setReveal = (px) => more.style.setProperty('--reveal', `${px}px`);
 // 창을 먼저 늘려 둔다 (확장 영역이 들어갈 자리). 이미 늘렸으면 그대로
 async function makeRoom() {
   more.hidden = false;
-  await place(OPEN_W, fullHeight());
+  await place(openW(), fullHeight());
 }
 
 function dragOut(dy) {
@@ -480,7 +481,7 @@ async function settleClosed() {
   if (expanded || peeking || stage.classList.contains('dragging') || stage.classList.contains('hidden')) return;
   stage.classList.remove('peeking');
   emptySheet();
-  await place(OPEN_W, openHeight());
+  await place(openW(), openHeight());
 }
 
 // 손잡이 줄이나 드러난 부분 위에 있는 동안 살짝 보여준다
@@ -521,10 +522,10 @@ more.addEventListener('click', (e) => {
 // --- 테마 -------------------------------------------------------------------
 
 // 잠금을 풀 때마다 다음 테마로. 주소에 ?theme=이름 을 붙이면 그 테마로 고정 (미리보기용)
-const THEMES = ['glass', 'orchard', 'neoc', 'spectrum', 'aurora'];
+const THEMES = ['neoc', 'aurora', 'riso', 'groovy', 'synthwave', 'win95', 'film', 'livery', 'court'];
 function nextTheme() {
   const fixed = new URLSearchParams(location.search).get('theme') || pinnedTheme;
-  if (fixed) return fixed;
+  if (fixed && THEMES.includes(fixed)) return fixed;      // 지운 테마 이름이 설정에 남아 있으면 무시하고 순환
   let i = 0;
   try { i = Number(localStorage.getItem('theme-i') || 0); localStorage.setItem('theme-i', i + 1); } catch {}
   return THEMES[i % THEMES.length];
@@ -571,6 +572,9 @@ async function refreshWeather() {
   renderWeather(w);
   if (!w) setTimeout(refreshWeather, 60_000);
 }
+// 테마 글꼴을 미리 읽어 둔다. 처음 쓰는 글꼴로 테마가 바뀌면 그 순간 글자가 잠깐 사라졌다 나타난다 (font-display: block)
+['Archivo Wide', 'Instrument Serif', 'Plex Mono', 'Gaegu', 'Righteous', 'Pacifico', 'Shrikhand', 'Audiowide', 'Mr Dafoe']
+  .forEach((f) => document.fonts.load(`700 16px "${f}"`).catch(() => {}));
 tick();
 setInterval(tick, 10_000);
 setInterval(refresh, 60_000);                   // WORKLOG·README 가 바뀌면 1분 안에 반영

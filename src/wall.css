@@ -7,6 +7,13 @@
 @font-face { font-family: 'Archivo Wide'; font-weight: 100 900; font-stretch: 62% 125%; font-display: block; src: url(fonts/ArchivoVar.woff2) format('woff2'); }
 @font-face { font-family: 'Plex Mono'; font-weight: 500; font-display: block; src: url(fonts/PlexMono-Medium.woff2) format('woff2'); }
 @font-face { font-family: 'Instrument Serif'; font-display: block; src: url(fonts/InstrumentSerif.woff2) format('woff2'); }
+@font-face { font-family: 'Righteous'; font-display: block; src: url(fonts/Righteous.woff2) format('woff2'); }
+@font-face { font-family: 'Pacifico'; font-display: block; src: url(fonts/Pacifico.woff2) format('woff2'); }
+@font-face { font-family: 'Shrikhand'; font-display: block; src: url(fonts/Shrikhand.woff2) format('woff2'); }
+@font-face { font-family: 'Audiowide'; font-display: block; src: url(fonts/Audiowide.woff2) format('woff2'); }
+@font-face { font-family: 'Mr Dafoe'; font-display: block; src: url(fonts/MrDafoe.woff2) format('woff2'); }
+@font-face { font-family: 'Anton'; font-display: block; src: url(fonts/Anton.woff2) format('woff2'); }
+@font-face { font-family: 'Gaegu'; font-weight: 700; font-display: block; src: url(fonts/Gaegu-Bold.woff2) format('woff2'); }
 
 :root { --ease-out: cubic-bezier(.32, .72, 0, 1); --ease-in: cubic-bezier(1, 0, .68, .28); }
 * { box-sizing: border-box; margin: 0; }
@@ -16,8 +23,9 @@ body { font-family: 'Outfit', sans-serif; -webkit-font-smoothing: antialiased; u
 .paused *, .paused *::before, .paused *::after { animation-play-state: paused !important; }
 
 .scene { position: fixed; inset: 0; opacity: 0; visibility: hidden; transition: opacity .8s var(--ease-out), visibility 0s .8s; }
-[data-theme="neoc"] .scene.neoc, [data-theme="glass"] .scene.glass, [data-theme="orchard"] .scene.orchard,
-[data-theme="spectrum"] .scene.spectrum, [data-theme="aurora"] .scene.aurora { opacity: 1; visibility: visible; transition: opacity .8s var(--ease-out); }
+[data-theme="neoc"] .scene.neoc, [data-theme="aurora"] .scene.aurora, [data-theme="riso"] .scene.riso,
+[data-theme="groovy"] .scene.groovy, [data-theme="synthwave"] .scene.synthwave, [data-theme="win95"] .scene.win95,
+[data-theme="film"] .scene.film, [data-theme="livery"] .scene.livery, [data-theme="court"] .scene.court { opacity: 1; visibility: visible; transition: opacity .8s var(--ease-out); }
 
 /* 공통: 커서 시차 (깊이 d1~d3 마다 몇 px). NEO C 는 회전과 함께 자기 규칙으로 한다 */
 .scene:not(.neoc) :is(.d1, .d2, .d3) {
@@ -28,105 +36,11 @@ body { font-family: 'Outfit', sans-serif; -webkit-font-smoothing: antialiased; u
 /* 계속 도는 움직임(.loop)은 transform 만 쓴다. 배터리일 때 멈춘다 */
 .battery .loop, .battery .neoc .run { animation-play-state: paused; }
 
-/* =========================================================================
- * 밝은 유리 (Branja): 옅은 회청색, 파스텔 빛덩이, 반투명 흰 유리판, 검정 알약, 커서 주변 은은한 빛
- * ========================================================================= */
-[data-theme="glass"] body { background: linear-gradient(160deg, #eef1f5, #dde2ea 60%, #d3d9e3); }
-.glass .orb { position: absolute; border-radius: 50%; }
-.glass .o1 { width: 62vw; height: 62vw; left: -8vw; top: 38vh; background: radial-gradient(closest-side, rgba(247, 205, 222, .9), transparent); animation: drift1 36s ease-in-out infinite alternate; }
-.glass .o2 { width: 58vw; height: 58vw; right: -14vw; top: 22vh; background: radial-gradient(closest-side, rgba(196, 216, 250, .95), transparent); animation: drift2 44s ease-in-out infinite alternate; }
-.glass .o3 { width: 40vw; height: 40vw; left: 36vw; bottom: -18vh; background: radial-gradient(closest-side, rgba(255, 236, 196, .8), transparent); animation: drift1 52s ease-in-out infinite alternate-reverse; }
-/* 빛덩이: 연속으로 부드럽게 떠다닌다. 미리 GPU 층으로 올려 두어 매 프레임 다시 그리지 않고 옮기기만 한다
-   (확대·축소는 층을 다시 그리게 만들어 쓰지 않는다) */
+/* 빛덩이가 떠다니는 움직임 (Aurora). 미리 GPU 층으로 올려 두어 매 프레임 다시 그리지 않는다 */
 @keyframes drift1 { to { transform: translate(6vw, -5vh); } }
 @keyframes drift2 { to { transform: translate(-7vw, 6vh); } }
 @keyframes drift3 { to { transform: translate(-4vw, -7vh); } }
-.glass .orb, .aurora .glow { will-change: transform; }
-/* 커서 주변이 은은하게 밝다 (빛 하나가 1.2초에 걸쳐 따라온다) */
-.glass .light {
-  position: absolute; left: 0; top: 0; width: 900px; height: 900px; margin: -450px 0 0 -450px; border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(255,255,255,.55), transparent);
-  transform: translate(var(--cx, 50vw), var(--cy, 70vh)); transition: transform 1.2s var(--ease-out);
-}
-.glass .pane {
-  position: absolute; border-radius: 40px;
-  background: rgba(255,255,255,.42); border: 1px solid rgba(255,255,255,.8);
-  box-shadow: 0 40px 80px -30px rgba(40, 50, 70, .28), inset 0 1px 0 #fff;
-}
-.glass .p1 { right: 8vw; bottom: 30vh; width: 340px; height: 210px; rotate: -6deg; }
-.glass .p2 {
-  right: 13vw; bottom: 14vh; width: 380px; height: 250px; padding: 28px 34px;
-  display: flex; flex-direction: column; justify-content: flex-end; color: #111214; background: rgba(255,255,255,.6);
-}
-.glass .p2 b { font-weight: 200; font-size: 128px; line-height: .9; letter-spacing: -0.05em; }
-.glass .p2 span { font-size: 22px; color: #4a4e55; margin-top: 6px; }
-.glass .chip {
-  position: absolute; left: 24vw; bottom: 16vh; display: flex; align-items: center; gap: 14px;
-  padding: 16px 18px 16px 28px; border-radius: 99px; background: #111214; color: #fff; font-size: 20px; font-weight: 500;
-  box-shadow: 0 20px 40px -16px rgba(0,0,0,.45);
-}
-.glass .chip i { width: 34px; height: 34px; border-radius: 50%; background: #fff; color: #111214; display: grid; place-items: center; font-style: normal; font-size: 16px; }
-
-/* =========================================================================
- * Orchard: 잡지 지면. 빈틈없이 붙은 각진 색 블록, 세리프 큰 숫자, 고정폭 대문자 라벨, 가는 선
- * ========================================================================= */
-[data-theme="orchard"] body { background: #f3f1ea; }
-.orchard { --ink: #111214; --lav: #c9b8f5; --lime: #dcf35b; --green: #1f3b2d; --cream: #f3f1ea; }
-.orchard .blk { position: absolute; }
-.orchard .lav { left: 0; top: 0; bottom: 0; width: 30vw; background: var(--lav); }
-.orchard .cream { left: 30vw; right: 0; top: 0; bottom: 0; background: var(--cream);
-  background-image: linear-gradient(rgba(17,18,20,.1) 1px, transparent 1px); background-size: 100% 6vh; }
-.orchard .lime { right: 0; bottom: 0; width: 34vw; height: 52vh; background: var(--lime); border-left: 1px solid var(--ink); border-top: 1px solid var(--ink); }
-.orchard .green { left: 30vw; bottom: 0; width: 18vw; height: 22vh; background: var(--green); border-right: 1px solid var(--ink); border-top: 1px solid var(--ink); }
-.orchard .o-num {
-  position: absolute; right: 3vw; bottom: -4vh; font-family: 'Instrument Serif', serif; font-size: 44vh; line-height: 1; letter-spacing: -0.04em; color: var(--ink);
-}
-.orchard .o-month {
-  position: absolute; left: 50vw; bottom: 26vh; font-family: 'Instrument Serif', serif; font-style: italic; font-size: 13vh; line-height: 1; color: var(--ink);
-}
-.orchard .o-label {
-  position: absolute; font-family: 'Plex Mono', monospace; font-size: 15px; letter-spacing: .16em; text-transform: uppercase; color: var(--ink);
-  padding-top: 10px; border-top: 1px solid var(--ink);
-}
-.orchard .l1 { left: 50vw; bottom: 46vh; width: 14vw; }
-.orchard .l2 { right: 3vw; top: 46vh; width: 14vw; text-align: right; }
-.orchard .l3 { left: 31.5vw; bottom: 3vh; color: var(--lime); border-color: var(--lime); width: 14vw; }
-/* 라임 형광펜: 커서가 지나가는 가로줄 하나가 형광으로 */
-.orchard .o-hi { position: absolute; left: 30vw; right: 34vw; height: 6vh; top: 0; background: rgba(220, 243, 91, .55);
-  transform: translateY(var(--row, -10vh)); transition: transform .5s var(--ease-out); }
-/* 커서를 따라가는 가는 십자선 */
-.orchard .cross { position: absolute; background: rgba(17,18,20,.35); transition: transform .6s var(--ease-out); }
-.orchard .cross.x { left: 0; right: 0; top: 0; height: 1px; transform: translateY(var(--cy, -10px)); }
-.orchard .cross.y { top: 0; bottom: 0; left: 0; width: 1px; transform: translateX(var(--cx, -10px)); }
-
-/* =========================================================================
- * Spectrum (SPEEDBANK): 차콜, 거대한 무지개 고리, 가는 동심원, 굵은 기하학 숫자, 흰 알약
- * ========================================================================= */
-[data-theme="spectrum"] body { background: #19191b; }
-.spectrum .ring-wrap { position: absolute; left: -24vw; bottom: -46vw; width: 90vw; height: 90vw; }
-.spectrum .ring {
-  width: 100%; height: 100%; border-radius: 50%;
-  background: conic-gradient(from 210deg, #1677ff, #4fc3f7, #e9efe0, #ffd15c, #ff8a00, #ff3b1f, #ff2d00, #1677ff);
-  /* 고리 경계는 몇 px 로 또렷하게 (1% 폭이면 큰 고리에서 26px 쯤 번져 흐려 보였다) */
-  -webkit-mask: radial-gradient(circle closest-side, transparent calc(78% - 2px), #000 78%, #000 calc(100% - 2px), transparent 100%);
-  mask: radial-gradient(circle closest-side, transparent calc(78% - 2px), #000 78%, #000 calc(100% - 2px), transparent 100%);
-  animation: spin 160s linear infinite; will-change: transform;
-}
-@keyframes spin { to { transform: rotate(360deg); } }
-.spectrum .circles {
-  position: absolute; right: -16vw; top: -30vw; width: 64vw; height: 64vw; border-radius: 50%;
-  background: repeating-radial-gradient(circle, transparent 0 70px, rgba(255,255,255,.08) 71px 72px);
-}
-.spectrum .s-big {
-  position: absolute; right: 6vw; bottom: 18vh; font-weight: 700; font-size: 20vh; line-height: .9; letter-spacing: -0.04em; color: #f5f5f6; text-align: right;
-}
-.spectrum .s-big small { display: block; font-size: 4.4vh; font-weight: 500; letter-spacing: 0; color: #9b9ba2; margin-bottom: 1.4vh; }
-.spectrum .s-pill {
-  position: absolute; right: 6vw; bottom: 9vh; display: flex; align-items: center; gap: 18px;
-  padding: 14px 16px 14px 28px; border-radius: 99px; background: #fff; color: #111; font-size: 20px; font-weight: 500;
-}
-.spectrum .s-pill i { font-style: normal; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: #fff;
-  background: conic-gradient(from 210deg, #1677ff, #4fc3f7, #ffd15c, #ff8a00, #ff2d00, #1677ff); }
+.aurora .glow { will-change: transform; }
 
 /* =========================================================================
  * Aurora (Sleep): 안개 민트, 초록·라벤더 빛, 해파리 같은 결, 점선 위 노드 = 지금 시각
@@ -204,6 +118,187 @@ body { font-family: 'Outfit', sans-serif; -webkit-font-smoothing: antialiased; u
 .neoc .run span:nth-child(3n+2) { color: #fff; }
 
 /* =========================================================================
+ * Riso: 리소그래프 인쇄물. 종이 위에 파랑 판과 핑크 판 두 장. 겹친 곳은 곱해져 보라.
+ * 커서를 움직이면 핑크 판만 몇 px 어긋난다 (판 맞춤이 흔들리는 인쇄 그대로)
+ * ========================================================================= */
+[data-theme="riso"] body {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .2 0 0 0 0 .2 0 0 0 0 .3 0 0 0 .16 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E"), #f2ede2;
+}
+.riso { --blue: #3255a4; --pink: #ff48b0; --poster: 'Archivo Wide', sans-serif; }
+.riso .plate { position: absolute; inset: 0; }
+.riso .plate.pink { mix-blend-mode: multiply; translate: calc(var(--mx, 0) * 10px) calc(var(--my, 0) * 7px); transition: translate 1.4s var(--ease-out); }
+/* 큰 날짜: 파랑 판과 핑크 판에 같은 숫자를 비켜 찍는다 */
+.riso .r-day {
+  position: absolute; right: 3vw; bottom: -7vh; font-family: var(--poster); font-stretch: 62%; font-weight: 900;
+  font-size: 58vh; line-height: 1; letter-spacing: -0.02em; color: var(--blue);
+}
+.riso .pink .r-day { color: var(--pink); right: calc(3vw - 16px); bottom: calc(-7vh + 10px); }
+.riso .r-month {
+  position: absolute; left: 16vw; bottom: 6vh; font-family: var(--poster); font-stretch: 62%; font-weight: 900; text-transform: uppercase;
+  font-size: 24vh; line-height: .85; color: var(--pink);
+}
+/* 망점 원: 아주 천천히 돈다 */
+.riso .halftone {
+  position: absolute; left: 24vw; top: 40vh; width: 44vh; height: 44vh; border-radius: 50%;
+  background: radial-gradient(circle, var(--blue) 2.6px, transparent 3.1px) 0 0 / 11px 11px;
+  -webkit-mask: radial-gradient(closest-side, #000 60%, rgba(0,0,0,.35) 85%, transparent);
+  mask: radial-gradient(closest-side, #000 60%, rgba(0,0,0,.35) 85%, transparent);
+  animation: spin 220s linear infinite; will-change: transform;
+}
+/* 핑크 잉크 한 덩이 + 손글씨 요일 */
+.riso .slab { position: absolute; right: 6vw; top: 39vh; width: 300px; height: 150px; background: var(--pink); rotate: 5deg; }
+.riso .r-weekday {
+  position: absolute; right: 8vw; top: 44vh; rotate: -4deg; font-family: 'Gaegu', cursive; font-weight: 700; font-size: 58px; color: var(--blue);
+}
+/* 손으로 그린 낙서와 판 맞춤 표시 */
+.riso .doodle { position: absolute; fill: none; stroke: var(--blue); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.riso .arrow { right: 30vw; bottom: 34vh; width: 190px; height: 120px; }
+.riso .star { left: 12vw; top: 42vh; width: 92px; height: 92px; stroke: var(--pink); stroke-width: 5; }
+.riso .note { position: absolute; right: 37vw; bottom: 47vh; rotate: -7deg; font-family: 'Gaegu', cursive; font-weight: 700; font-size: 34px; color: var(--blue); }
+.riso .reg { position: absolute; width: 38px; height: 38px; stroke: var(--blue); stroke-width: 1.6; fill: none; }
+.riso .reg.a { left: 150px; bottom: 3vh; } .riso .reg.b { right: 2vw; top: 3vh; }
+.riso .pink .reg { stroke: var(--pink); }
+.riso .pink .reg.a { left: 153px; bottom: calc(3vh - 2px); } .riso .pink .reg.b { right: calc(2vw - 3px); top: calc(3vh + 2px); }
+.riso .bar { position: absolute; left: 200px; bottom: calc(3vh + 12px); display: flex; }
+.riso .bar i { width: 26px; height: 14px; }
+
+/* =========================================================================
+ * Groovy 70s: 크림 벽에 칠한 슈퍼그래픽. 오른쪽 아래 무지개 아치와 요일 글자
+ * ========================================================================= */
+[data-theme="groovy"] body { background: radial-gradient(80% 60% at 30% 30%, #f6e7c8, #ecd9b4 70%); }
+.groovy .arch {
+  position: absolute; right: -12vw; bottom: -48vw; width: 86vw; height: 86vw; border-radius: 50%;
+  background: radial-gradient(circle closest-side, transparent 0 34%, #7d8a3a 34% 47%, #eab634 47% 60%, #e8892b 60% 73%, #c2501f 73% 86%, #4a2a17 86% 99%, transparent 99.5%);
+}
+.groovy .gy-day {
+  position: absolute; left: 13vw; bottom: 40vh; font-family: 'Shrikhand', serif; font-size: 14vh; line-height: 1; color: #eab634;
+  text-shadow: 5px 5px 0 #e8892b, 10px 10px 0 #c2501f, 15px 15px 0 #4a2a17;
+}
+.groovy .gy-date { position: absolute; left: 13.5vw; bottom: 35vh; font-family: 'Outfit', sans-serif; font-weight: 700; font-size: 3vh; letter-spacing: .3em; text-transform: uppercase; color: #4a2a17; }
+
+/* =========================================================================
+ * Synthwave: 남보라 하늘에서 핑크 노을, 가로줄로 잘린 해, 철망 산, 지평선에서 다가오는 격자 바닥, 야자수 그림자
+ * ========================================================================= */
+[data-theme="synthwave"] body { background: linear-gradient(#070318 0%, #1c0b45 30%, #4a1569 52%, #b23277 63%, #12082c 63.2%); }
+.synthwave .stars {
+  position: absolute; left: 0; right: 0; top: 0; height: 55vh; opacity: .85;
+  background:
+    radial-gradient(1.4px 1.4px at 8% 12%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 22% 30%, #fff 50%, transparent 51%),
+    radial-gradient(1.6px 1.6px at 37% 8%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 55% 22%, #ffd6ef 50%, transparent 51%),
+    radial-gradient(1.4px 1.4px at 68% 40%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 81% 14%, #cfe9ff 50%, transparent 51%),
+    radial-gradient(1.8px 1.8px at 93% 33%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 14% 46%, #fff 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 46% 38%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 74% 6%, #fff 50%, transparent 51%);
+}
+.synthwave .sun {
+  position: absolute; left: 50%; top: 31vh; width: 48vh; height: 48vh; margin-left: -24vh; border-radius: 50%;
+  background: linear-gradient(#ffe66d 0%, #ffb347 40%, #ff5e8a 75%, #ff3d9a 100%);
+  -webkit-mask-image: linear-gradient(#000 0 50%, transparent 50% 53%, #000 53% 60%, transparent 60% 64%, #000 64% 70%, transparent 70% 75%, #000 75% 80%, transparent 80% 86%, #000 86%);
+  mask-image: linear-gradient(#000 0 50%, transparent 50% 53%, #000 53% 60%, transparent 60% 64%, #000 64% 70%, transparent 70% 75%, #000 75% 80%, transparent 80% 86%, #000 86%);
+  filter: drop-shadow(0 0 40px rgba(255, 110, 80, .55));
+}
+.synthwave .mtn { position: absolute; left: 0; right: 0; top: calc(63vh - 18vh); width: 100%; height: 18vh; fill: #1b0b3a; stroke: #ff3d9a; stroke-width: 2; filter: drop-shadow(0 0 6px rgba(255, 61, 154, .8)); }
+.synthwave .floor { position: absolute; left: 0; right: 0; top: 63vh; bottom: 0; overflow: hidden; perspective: 280px; perspective-origin: 50% 0;
+  background: linear-gradient(rgba(255, 61, 154, .35), transparent 30%), #12082c; }
+.synthwave .plane { position: absolute; left: -60%; right: -60%; top: 0; height: 300%; transform: rotateX(72deg); transform-origin: 50% 0; overflow: hidden; }
+.synthwave .grid {
+  position: absolute; left: 0; right: 0; top: -60px; bottom: 0;
+  background: linear-gradient(90deg, rgba(55, 231, 255, .85) 2px, transparent 2px) 50% 0 / 60px 60px, linear-gradient(rgba(55, 231, 255, .85) 2px, transparent 2px) 0 0 / 60px 60px;
+  animation: sw-run 1.6s linear infinite; will-change: transform;
+}
+@keyframes sw-run { to { transform: translateY(60px); } }
+.synthwave .floor::after { content: ''; position: absolute; inset: 0; background: linear-gradient(#12082c, transparent 18%); }
+.synthwave .palm { position: absolute; bottom: 0; fill: #0a0418; }
+.synthwave .p1 { left: 3vw; height: 58vh; transform: scaleX(-1); }
+.synthwave .p2 { right: 2vw; height: 70vh; }
+.synthwave .sw-day {
+  position: absolute; left: 14vw; bottom: 11vh; font-family: 'Mr Dafoe', cursive; font-size: 16vh; line-height: 1; color: #fff; rotate: -6deg;
+  text-shadow: 0 0 8px #ff6ec7, 0 0 22px #ff3d9a, 0 0 50px #ff3d9a;
+}
+.synthwave .sw-date {
+  position: absolute; right: 16vw; bottom: 8vh; font-family: 'Audiowide', sans-serif; font-size: 9vh; letter-spacing: .04em;
+  background: linear-gradient(#e9f6ff 0%, #9ccbff 46%, #2b2a6b 50%, #ff9ad5 54%, #fff1f9 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 4px 0 #1a0b3a) drop-shadow(0 0 18px rgba(55, 231, 255, .4));
+}
+
+/* =========================================================================
+ * Windows 95: 청록 바탕화면. 오른쪽 아래 '날짜/시간 등록 정보' 창(오늘 달력 + 바늘 시계), 솔리테어 카드 자국
+ * ========================================================================= */
+[data-theme="win95"] body { background: #008080; }
+.win95 { --face: #c0c0c0; --out: inset -1px -1px 0 #0a0a0a, inset 1px 1px 0 #fff, inset -2px -2px 0 #808080, inset 2px 2px 0 #dfdfdf;
+  --in: inset -1px -1px 0 #fff, inset 1px 1px 0 #808080, inset -2px -2px 0 #dfdfdf, inset 2px 2px 0 #0a0a0a;
+  font-family: Tahoma, 'Gulim', sans-serif; font-size: 12px; color: #000; -webkit-font-smoothing: none; }
+.win95 .dlg { position: absolute; right: 6vw; bottom: 9vh; width: 440px; padding: 3px; background: var(--face); box-shadow: var(--out), 6px 6px 0 rgba(0, 0, 0, .35); }
+.win95 .bar { display: flex; align-items: center; gap: 2px; height: 20px; padding: 0 3px 0 6px; background: linear-gradient(90deg, #000080, #1084d0); color: #fff; font-weight: 700; }
+.win95 .bar span { flex: 1; }
+.win95 .bar i { width: 16px; height: 14px; display: grid; place-items: center; font-style: normal; font-size: 11px; line-height: 1; background: var(--face); color: #000; box-shadow: var(--out); }
+.win95 .tabs { display: flex; gap: 2px; padding: 8px 8px 0; }
+.win95 .tabs > * { padding: 3px 10px; background: var(--face); box-shadow: inset 1px 1px 0 #fff, inset -1px 0 0 #0a0a0a; font-weight: 400; }
+.win95 .tabs b { position: relative; top: 1px; padding-bottom: 5px; }
+.win95 .body { display: grid; grid-template-columns: 1fr 160px; gap: 10px; margin: 0 8px; padding: 12px 10px 10px; box-shadow: inset 1px 1px 0 #fff, inset -1px -1px 0 #0a0a0a, inset -2px -2px 0 #808080; }
+.win95 fieldset { margin: 0; padding: 10px 8px 8px; border: 0; box-shadow: inset 1px 1px 0 #808080, inset -1px -1px 0 #fff, inset 2px 2px 0 #fff, inset -2px -2px 0 #808080; }
+.win95 legend { padding: 0 3px; }
+.win95 .sel { display: flex; gap: 6px; margin-bottom: 8px; }
+.win95 .sel span { flex: 1; padding: 2px 6px; background: #fff; box-shadow: var(--in); }
+.win95 .sel span:last-child { flex: none; width: 64px; }
+.win95 .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px; padding: 4px; background: #fff; box-shadow: var(--in); text-align: center; }
+.win95 .cal i { font-style: normal; padding: 2px 0; }
+.win95 .cal i.wd { background: #808080; color: #fff; }
+.win95 .cal i.today { background: #000080; color: #fff; }
+.win95 .face { position: relative; width: 120px; height: 120px; margin: 4px auto 10px; border-radius: 50%;
+  background: repeating-conic-gradient(#000080 0 1.5deg, transparent 1.5deg 30deg), var(--face);
+  -webkit-mask: radial-gradient(circle, #000 0 58px, transparent 58.5px); mask: radial-gradient(circle, #000 0 58px, transparent 58.5px); }
+.win95 .face::before { content: ''; position: absolute; inset: 9px; border-radius: 50%; background: var(--face); }
+.win95 .face i { position: absolute; left: 50%; bottom: 50%; transform-origin: 50% 100%; }
+.win95 .face .h { width: 6px; height: 30px; margin-left: -3px; background: #008080; box-shadow: 0 0 0 1px #000; }
+.win95 .face .m { width: 4px; height: 44px; margin-left: -2px; background: #008080; box-shadow: 0 0 0 1px #000; }
+.win95 .face .s { width: 1px; height: 48px; background: #000; animation: spin 60s steps(60) infinite; }
+.win95 .face b { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; background: #000; }
+.win95 .digi { padding: 2px 6px; background: #fff; box-shadow: var(--in); text-align: center; }
+.win95 .btns { display: flex; justify-content: flex-end; gap: 6px; padding: 10px 8px 6px; }
+.win95 .btns span { width: 76px; padding: 4px 0; text-align: center; background: var(--face); box-shadow: var(--out); }
+.win95 .btns span:first-child { box-shadow: 0 0 0 1px #000, var(--out); }
+/* 솔리테어 카드: 맨 위 한 장 + 지나온 자리에 남은 테두리 자국 (box-shadow 여러 겹, wall.js 가 만든다) */
+.win95 .cards { position: absolute; left: 0; top: 0; }
+.win95 .card { position: absolute; width: 71px; height: 96px; border-radius: 4px; background: #fff; border: 1px solid #000; font-family: 'Times New Roman', serif; font-size: 18px; font-weight: 700; padding: 2px 5px; }
+.win95 .card.red { color: #c00000; }
+.win95 .card::after { content: attr(data-s); position: absolute; left: 50%; top: 50%; translate: -50% -50%; font-size: 40px; }
+
+/* =========================================================================
+ * Film '67: 사진 한 장을 꽉 채운다. 70초에 걸쳐 2% 확대했다 돌아온다 (커서에는 반응하지 않는다)
+ * ========================================================================= */
+[data-theme="film"] body { background: #2a1d15; }
+.film .photo { position: absolute; inset: 0; }
+.film .photo .loop { width: 100%; height: 100%; background: url(wallpapers/film67.jpg) 50% 45% / cover no-repeat;
+  animation: breathe 70s ease-in-out infinite alternate; will-change: transform; }
+@keyframes breathe { to { transform: scale(1.02); } }
+.film .vignette { position: absolute; inset: 0; background: radial-gradient(120% 95% at 50% 50%, transparent 55%, rgba(10, 6, 4, .55)); }
+
+/* =========================================================================
+ * Livery: 사진(2:1)을 화면 너비에 맞춰 아래에 붙이고, 위쪽 빈 곳은 사진 맨 윗줄 색으로 이어 칠한다.
+ * 층: 사진 → 세로로 긴 시계 → 차만 오린 그림. 시계 상자는 차 몸통 윗부분(사진 높이의 54%)에서 끝나서,
+ * 시계가 아래로 내려가면 차 뒤로 들어가 사라지고 올라오면 차 지붕 위로 솟는다
+ * ========================================================================= */
+[data-theme="livery"] body { background: linear-gradient(90deg, #262626, #2a2928 35%, #2f2b2a 65%, #2e2a2a); }
+.livery .lv-photo, .livery .lv-car { position: absolute; left: 0; bottom: 0; width: 100vw; height: 50vw; background: url(wallpapers/livery.jpg) 0 0 / 100% 100% no-repeat; }
+.livery .lv-photo { -webkit-mask-image: linear-gradient(transparent, #000 5%); mask-image: linear-gradient(transparent, #000 5%); }
+.livery .lv-car { z-index: 2; background-image: url(wallpapers/livery-car.webp); }
+.livery .lv-clock { position: absolute; left: 0; right: 0; top: 0; bottom: 23vw; z-index: 1; overflow: hidden; display: flex; justify-content: center; align-items: flex-end; }
+.livery .lv-rise { display: flex; flex-direction: column; align-items: center; transform: translateY(105%); transition: transform .7s var(--ease-in); }
+.closed .livery .lv-rise { transform: none; transition: transform 1.5s var(--ease-out) .25s; }
+.livery .lv-date { font-family: 'Outfit', sans-serif; font-size: 1.25vw; letter-spacing: .5em; text-transform: uppercase; color: rgba(243, 245, 248, .78); margin-bottom: calc(24.2vw * .86 * .4 + 1.8vw); }
+.livery .lv-time {
+  font-family: 'Anton', sans-serif; font-weight: 400; font-size: 24.2vw; line-height: .86; letter-spacing: 0;
+  color: rgba(246, 247, 249, .96); transform: scaleY(1.4); transform-origin: 50% 100%; text-shadow: 0 1vw 4vw rgba(0, 0, 0, .35);
+}
+[data-theme="livery"] .wclock { display: none; }
+
+/* --- Court: 캔버스 그림 (court.js). 1분마다 새 그림이 위에 겹쳐 서서히 나타난다. 장면 자체가 시계라 공통 시계는 쓰지 않는다 --- */
+[data-theme="court"] body { background: #6e3a2f; }
+.court canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .9s var(--ease-out); }
+.court canvas.on { opacity: 1; }
+[data-theme="court"] .wclock { display: none; }
+
+/* =========================================================================
  * 공통 시계: 패널이 숨으면 그 자리(위쪽 가운데)에 부드럽게 내려앉고, 열리면 위로 사라진다
  * ========================================================================= */
 .wclock {
@@ -216,11 +311,8 @@ body { font-family: 'Outfit', sans-serif; -webkit-font-smoothing: antialiased; u
 .wclock b { font-weight: 200; font-size: 132px; line-height: 1; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; color: #fff; text-shadow: 0 4px 30px rgba(0,0,0,.25); }
 .wclock span { font-size: 20px; letter-spacing: .02em; color: rgba(255,255,255,.85); }
 
-[data-theme="glass"] .wclock b, [data-theme="aurora"] .wclock b { color: #111214; text-shadow: none; font-weight: 300; }
-[data-theme="glass"] .wclock span, [data-theme="aurora"] .wclock span { color: #4a4e55; }
-[data-theme="orchard"] .wclock b { font-family: 'Instrument Serif', serif; font-weight: 400; font-size: 150px; color: #111214; text-shadow: none; letter-spacing: -0.02em; }
-[data-theme="orchard"] .wclock span { font-family: 'Plex Mono', monospace; font-size: 14px; letter-spacing: .14em; text-transform: uppercase; color: #111214; }
-[data-theme="spectrum"] .wclock b { font-weight: 600; }
+[data-theme="aurora"] .wclock b { color: #111214; text-shadow: none; font-weight: 300; }
+[data-theme="aurora"] .wclock span { color: #4a4e55; }
 /* NEO C: 노란 스티커 시계 + 파란 날짜 딱지 */
 [data-theme="neoc"] .wclock b {
   font-family: 'Archivo Wide', sans-serif; font-stretch: 125%; font-weight: 900; font-size: 96px; color: #111214; text-shadow: none; letter-spacing: 0;
@@ -231,6 +323,24 @@ body { font-family: 'Outfit', sans-serif; -webkit-font-smoothing: antialiased; u
   background: #1f5bff; border: 3px solid #111214; border-radius: 8px; padding: 4px 12px; box-shadow: 4px 4px 0 #111214; rotate: 3deg; margin-top: 8px;
 }
 
+/* Riso: 좁은 포스터 숫자, 핑크 판이 비켜 찍힘 */
+[data-theme="riso"] .wclock b {
+  font-family: 'Archivo Wide', sans-serif; font-stretch: 62%; font-weight: 900; font-size: 168px; line-height: .9; letter-spacing: 0;
+  color: #3255a4; text-shadow: 7px 5px 0 rgba(255, 72, 176, .85);
+}
+[data-theme="riso"] .wclock span { font-family: 'Gaegu', cursive; font-weight: 700; font-size: 30px; color: #ff48b0; letter-spacing: 0; }
+
+[data-theme="groovy"] .wclock b { font-family: 'Shrikhand', serif; font-weight: 400; color: #eab634; text-shadow: 5px 5px 0 #e8892b, 10px 10px 0 #c2501f, 15px 15px 0 #4a2a17; }
+[data-theme="groovy"] .wclock span { color: #4a2a17; font-weight: 600; }
+[data-theme="synthwave"] .wclock b { font-family: 'Audiowide', sans-serif; font-weight: 400; color: #f3e9ff; text-shadow: 0 0 12px #ff3d9a, 0 0 30px #ff3d9a; }
+[data-theme="synthwave"] .wclock span { color: #37e7ff; }
+[data-theme="win95"] .wclock b { font-family: Tahoma, sans-serif; font-weight: 700; color: #fff; text-shadow: 2px 2px 0 #000; letter-spacing: 0; }
+[data-theme="win95"] .wclock span { font-family: Tahoma, sans-serif; color: #fff; }
+
+[data-theme="film"] .wclock b { font-family: 'Instrument Serif', serif; font-weight: 400; color: #f4e9d3; text-shadow: 0 4px 30px rgba(0, 0, 0, .7); }
+[data-theme="film"] .wclock span { color: #f4e9d3; letter-spacing: .3em; text-transform: uppercase; font-size: 16px; text-shadow: 0 2px 12px rgba(0, 0, 0, .8); }
+
 @media (prefers-reduced-motion: reduce) {
+  .riso .plate.pink { translate: none; transition: none; }
   .neoc .card, .neoc .sticker, .wclock { transition: opacity .3s !important; transform: rotate(var(--r, 0deg)) !important; }
 }

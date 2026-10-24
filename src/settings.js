@@ -12,7 +12,7 @@ function settingsHeight() {
 }
 
 const TABS = [['general', '일반'], ['theme', '테마'], ['news', '뉴스'], ['pins', '핀 보드'], ['weather', '날씨'], ['files', '파일']];
-const THEME_NAMES = [['glass', '밝은 유리'], ['orchard', 'Orchard'], ['neoc', 'NEO C'], ['spectrum', 'Spectrum'], ['aurora', 'Aurora']];
+const THEME_NAMES = [['neoc', 'NEO C'], ['aurora', 'Aurora'], ['riso', 'Riso'], ['groovy', 'Groovy 70s'], ['synthwave', 'Synthwave'], ['win95', 'Windows 95'], ['film', "Film '67"], ['livery', 'Livery 121'], ['court', 'Court']];
 
 // --- 그리기 -------------------------------------------------------------------
 
@@ -146,7 +146,7 @@ async function openSettings() {
   if (expanded || stage.classList.contains('peeking') || stage.classList.contains('dragging')) { resetSheet(); emptySheet(); }
   setOpen = true;
   stage.classList.add('setting');
-  await place(OPEN_W, Math.max(openHeight(), settingsHeight()));
+  await place(openW(), Math.max(openHeight(), settingsHeight()));
   await wait(30);
   tab = 'general';
   renderSettings();
