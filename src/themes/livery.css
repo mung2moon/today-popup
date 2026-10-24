@@ -140,14 +140,7 @@
     inset 0 -16px 28px -18px rgba(0, 0, 0, .45),
     0 26px 50px -26px rgba(0, 0, 0, .65);
 }
-/* 테두리 빛: 원뿔 그라데이션을 가는 고리로만 남긴다 */
-.real-glass[data-theme="livery"] .panel.glass::before, .real-glass[data-theme="livery"] .wing.glass::before {
-  content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1.4px; pointer-events: none; z-index: 2;
-  background: conic-gradient(rgba(255, 255, 255, .22) 0%, rgba(255, 255, 255, .02) 17%, rgba(255, 255, 255, .5) 37.5%,
-    rgba(255, 255, 255, .02) 57%, rgba(255, 255, 255, .1) 68%, rgba(255, 255, 255, .95) 87.5%, rgba(255, 255, 255, .22) 100%);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
-  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-}
+/* 테두리 빛은 glass.js 가 표면 법선과 빛 방향으로 계산해 굴절 필터 안에서 겹친다 (예전 원뿔 그라데이션 고리는 뺌) */
 /* 윗면 광택: 위쪽 가장자리를 따라 아주 옅게 */
 .real-glass[data-theme="livery"] .panel.glass::after, .real-glass[data-theme="livery"] .wing.glass::after {
   content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 2;
