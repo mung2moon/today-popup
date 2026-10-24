@@ -382,13 +382,3 @@ button { font: inherit; cursor: default; }
 .mu-ctl .mu-play { width: 42px; height: 42px; }
 .mu-ctl .mu-play svg { width: 20px; height: 20px; }
 .music.idle .mu-ctl, .music.idle .mu-bar { opacity: .3; pointer-events: none; }
-
-/* --- 진짜 유리 (glass.js): 바탕화면 사진을 화면 좌표에 맞춰 판 뒤에 한 장 더 깐다 -------------------- */
-/* 패널이 열려 있을 때만. 숨었거나 인사 중(창이 화면 전체)일 때 깔면 바탕화면 아이콘을 가린다 */
-#glassBack { display: none; position: fixed; top: 0; z-index: -1; pointer-events: none; }
-.real-glass #glassBack { display: block; }
-.real-glass body:has(.stage.hidden) #glassBack, .real-glass body:has(.intro:not([hidden])) #glassBack { display: none; }
-#glassBack i { position: absolute; left: 0; right: 0; }
-#glassBack .gb-base { top: 0; bottom: 0; background: var(--glass-base, #222); }
-#glassBack .gb-photo { bottom: 0; background: 0 0 / 100% 100% no-repeat; -webkit-mask-image: linear-gradient(transparent, #000 5%); mask-image: linear-gradient(transparent, #000 5%); }
-

@@ -7,9 +7,9 @@
 @font-face { font-family: 'Anton'; font-display: block; src: url(../fonts/Anton.woff2) format('woff2'); }
 
 [data-theme="livery"] {
-  /* 진짜 유리: 판 뒤에 깔 바탕화면 사진과 그 위쪽 빈 곳 색 (wall.css 의 Livery 장면과 같게) */
-  --glass-photo: 'wallpapers/livery.jpg';
-  --glass-base: linear-gradient(90deg, #262626, #2a2928 35%, #2f2b2a 65%, #2e2a2a);
+  /* 간유리: 미리 흐리게 만든 바탕화면 사진(tools/make_frost.py)과 그 위쪽 빈 곳 색 (밝기 0.82 를 같이 적용한 색) */
+  --glass-frost: 'wallpapers/livery-frost.jpg';
+  --glass-frost-base: linear-gradient(90deg, #1f1f1f, #222221 35%, #262323 65%, #262222);
   --lv-text: #f3f5f8;
   --lv-sub: rgba(243, 245, 248, .62);
   --lv-blue: #2a7bea;
@@ -128,25 +128,12 @@
 [data-theme="livery"] .intro .line { height: 4px; width: 120px; margin: 22px auto 0; border-radius: 2px; filter: none; -webkit-mask-image: none; mask-image: none; background: var(--lv-blue); }
 [data-theme="livery"] .intro p { font-family: 'Outfit', sans-serif; font-size: 16px; letter-spacing: .34em; text-transform: uppercase; color: var(--lv-text); text-shadow: 0 2px 12px rgba(0, 0, 0, .7); }
 
-/* --- 진짜 유리 판 (Apple Liquid Glass 참고) ------------------------------------------------------
- * 뒤 사진은 glass.js 가 실제로 굴절시킨다(가장자리 렌즈 + 색 갈라짐). 여기서는 판 자체의 재질:
- * 빛이 닿는 왼쪽 위·반대편 오른쪽 아래만 빛나는 테두리, 안쪽 위 볼록한 밝음과 아래 그늘(두께), 윗면의 옅은 광택 */
-.real-glass[data-theme="livery"] .panel.glass, .real-glass[data-theme="livery"] .wing.glass {
-  position: relative; border: 0; border-radius: 30px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .015) 42%, rgba(0, 0, 0, .1));
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, .05),
-    inset 0 12px 22px -16px rgba(255, 255, 255, .32),
-    inset 0 -16px 28px -18px rgba(0, 0, 0, .45),
-    0 26px 50px -26px rgba(0, 0, 0, .65);
+/* --- 간유리 판 (판·좌우 탭·아래로 펼친 영역) ------------------------------------------------------
+ * 바탕은 glass.js 가 미리 흐린 사진을 화면 위치에 맞춰 깐다. 여기서는 빛 받는 왼쪽 위 가는 테와 그림자만 */
+.real-glass[data-theme="livery"] .panel.glass, .real-glass[data-theme="livery"] .wing.glass, .real-glass[data-theme="livery"] .more.glass {
+  border: 0; background-color: transparent;
+  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, .35), inset -1px -1px 0 rgba(255, 255, 255, .08), 0 20px 40px -20px rgba(0, 0, 0, .6);
 }
-/* 테두리 빛은 glass.js 가 표면 법선과 빛 방향으로 계산해 굴절 필터 안에서 겹친다 (예전 원뿔 그라데이션 고리는 뺌) */
-/* 윗면 광택: 위쪽 가장자리를 따라 아주 옅게 */
-.real-glass[data-theme="livery"] .panel.glass::after, .real-glass[data-theme="livery"] .wing.glass::after {
-  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 2;
-  background: radial-gradient(90% 38% at 30% 0%, rgba(255, 255, 255, .1), transparent 70%);
-}
-.real-glass[data-theme="livery"] .card { border: 0; border-radius: 18px; background: rgba(0, 0, 0, .2);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), inset 0 -1px 0 rgba(0, 0, 0, .2); }
-.real-glass[data-theme="livery"] .wing .card.projects { background: none; box-shadow: none; }
-
+.real-glass[data-theme="livery"] .card { background: rgba(0, 0, 0, .16); border: 0; }
+.real-glass[data-theme="livery"] .wing .card.projects { background: none; }
+.real-glass[data-theme="livery"] .tile, .real-glass[data-theme="livery"] .pin { background: rgba(0, 0, 0, .22); border: 0; }
