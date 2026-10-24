@@ -8,7 +8,7 @@
 
 [data-theme="livery"] {
   /* 간유리: 미리 흐리게 만든 바탕화면 사진(tools/make_frost.py)과 그 위쪽 빈 곳 색 (밝기 0.82 를 같이 적용한 색).
-     2026-10-24 사용자 요청으로 잠깐 끔 — 다시 켜려면 아래 두 줄의 주석을 푼다
+     2026-10-24 끔 (사용자 결정: 여러 문제로 간유리 없이 쓴다). 다시 켜려면 아래 두 줄의 주석을 푼다
   --glass-frost: 'wallpapers/livery-frost.jpg';
   --glass-frost-base: linear-gradient(90deg, #1f1f1f, #222221 35%, #262323 65%, #262222); */
   --lv-text: #f3f5f8;

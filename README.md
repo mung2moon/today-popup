@@ -172,7 +172,7 @@ npm run tauri build               # 배포용 exe
   - `livery` Livery 121: 사용자 사진(스튜디오의 파란 레이싱 911)을 배경으로, Film '67 과 같은 물러선 유리 판 + 좌우 탭. 차가운 회색 유리, 차의 파랑, 아주 굵고 좁은 광고판 고딕(Anton)을 세로로 늘린 글자, 번호판 같은 남은 개수.
     패널을 닫으면 **세로로 긴 시계가 차 뒤에서 솟아오르고** 열면 차 뒤로 가라앉는다 (사진 → 시계 → 차만 오린 그림 순서로 겹침. 차는 rembg 로 오림).
     사진 `src/wallpapers/livery.jpg`·`livery-car.webp` 는 git 에 올리지 않는다
-  - Livery 121 의 판·좌우 탭·펼친 영역은 **간유리**: 판 뒤 바탕화면 사진을 미리 흐리게 만든 그림(`python tools/make_frost.py src/wallpapers/livery.jpg src/wallpapers/livery-frost.jpg`)을 판마다 화면 위치에 맞춰 깐다 (`src/glass.js`).
+  - (지금은 꺼 둠 — 2026-10-24 사용자 결정. `livery.css` 의 `--glass-frost` 두 줄 주석을 풀면 켜진다) Livery 121 의 판·좌우 탭·펼친 영역용 **간유리**: 판 뒤 바탕화면 사진을 미리 흐리게 만든 그림(`python tools/make_frost.py src/wallpapers/livery.jpg src/wallpapers/livery-frost.jpg`)을 판마다 화면 위치에 맞춰 깐다 (`src/glass.js`).
     실시간으로 흐리게 하면(backdrop-filter + SVG 굴절 필터) 그래픽 메모리를 약 300MB 더 써서 이렇게 바꿨다 (2026-10-24 실측: 실시간 1,009MB → 미리 흐림 730MB, 유리 없음 715MB)
   - 사진 배경 테마(Film '67·Livery 121)와 앞으로 만드는 테마의 배경은, 따로 정하지 않으면 마우스에 반응하지 않는다
   - 하나로 고정: `config.json` 에 `"theme": "orchard"` 처럼 적는다 (지우면 다시 순환)
