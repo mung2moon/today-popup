@@ -9,9 +9,33 @@
   const rgb = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 
   const box = document.querySelector('.scene.court');
-  const TILT = 8 * R;
+  // 조절 값. court-tune.html(미리보기 조절판)에서 같은 이름으로 움직여 보고, 정한 값을 여기 기본값으로 옮긴다
+  const CT = window.courtTune = Object.assign({
+    time: null,          // 'HH:MM' 이면 그 시각으로 고정 (미리보기용)
+    tilt: 8,             // 카메라 피치 (°, 0 = 바로 위에서)
+    persp: .14,          // 원근: 화면 아래가 위보다 이만큼 더 크다
+    margin: .667,        // 코트 둘레 여백 (코트 짧은 쪽 너비 대비)
+    long: 3.1,           // 그림자 길이 = 숫자 높이 × 이것 (한낮)
+    longLow: .6,         // 해가 낮을 때(아침·늦은 오후) 더 길어지는 비율
+    sweep: 55,           // 하루 동안 그림자가 좌우로 기우는 최대 각도 (°)
+    blur: 1.1,           // 숫자 발치 쪽 그림자 흐림 (px)
+    penumbra: 2.2,       // 먼 쪽 그림자 흐림 = blur × 이것
+    sharpLen: 16,        // 발치에서 또렷하게 남는 구간 (m)
+    shadowDay: .62,      // 한낮 그림자 진하기
+    shadowLow: .7,       // 해가 낮을 때 그림자 진하기
+    shadowNight: .6,     // 밤 조명 그림자 진하기
+    satDay: 1.12,        // 낮 채도 배수
+    satNight: 1.38,      // 밤 채도 배수
+    haze: .07,           // 옅은 공기빛
+    vignette: .2,        // 가장자리 어둡기
+    grain: .1,           // 필름 결
+    digitH: 5.2,         // 숫자 높이 (m)
+    digitDepth: .7,      // 숫자 두께 (m)
+    jitter: 1,           // 숫자 자리마다 틀어진 정도 (0 = 완벽히 일직선)
+  }, window.COURT_TUNE || {});
+  let TILT = CT.tilt * R, HM = CT.digitH, DEPTH = CT.digitDepth;
   const CW = 23.77, CH = 10.97;                                    // 복식 코트
-  const FPX = 100, HM = 5.2, DEPTH = .7, Y0 = -CH / 2 - 4.2;       // 숫자: 높이 5.2m, 두께 0.7m, 코트 남쪽 4.2m 앞 클레이 위
+  const FPX = 100, Y0 = -CH / 2 - 4.2;                              // 숫자는 코트 남쪽 4.2m 앞 클레이 위
   const LAMP = { x: 2, y: -27, h: 9 };                              // 밤 조명: 카메라 뒤쪽 높은 기둥 하나
   const FONT = `800 ${FPX}px "Archivo Wide"`;
   let W, H, DPR, S, CX, CY;
@@ -173,9 +197,10 @@
 
   // --- 한 장 그리기 ----------------------------------------------------------------------------
   function render(now) {
-    const { dayK, dev, golden } = courtSun(now), nightK = 1 - dayK;
+    const sun = courtSun(now), { dayK, golden } = sun, nightK = 1 - dayK, dev = sun.dev * CT.sweep / 55;
+    HM = CT.digitH; DEPTH = CT.digitDepth;
     // 해 그림자는 해가 낮아질수록(아침·늦은 오후) 길어지고, 일몰 직전까지 진하게 남는다. 조명 그림자는 해 그림자가 거의 사라진 뒤에 나타난다
-    const LONG = 3.1 * (1 + .6 * golden);
+    const LONG = CT.long * (1 + CT.longLow * golden);
     const sunVis = clamp(dayK / .35, 0, 1), lampVis = clamp((.45 - dayK) / .45, 0, 1);
     const sx = sin(dev), sy = cos(dev);
     const [cv, ctx] = layer();
@@ -191,7 +216,7 @@
     const SLOT = [[-.6, .05, 1], [.45, -.035, .97], [-.2, .02, 1.02], [.7, -.06, .98], [-.4, .04, 1.01]];
     glyphs.forEach((g, i) => {
       g.x0 = -total / 2 + g.u * m; g.xc = g.x0 + g.w * m / 2;
-      [g.rot, g.dy, g.br] = SLOT[i]; g.rot *= R;
+      [g.rot, g.dy, g.br] = SLOT[i]; g.rot *= R * CT.jitter; g.dy *= CT.jitter;
     });
     // 글자 안 한 점(가로 um 미터, 두께 쪽 d 미터) → 바닥 위치. 글자 가운데를 축으로 돌린다
     const at = (g, um, d) => {
@@ -217,9 +242,9 @@
       for (const y of [-ny, ny]) { s.beginPath(); s.moveTo(...P(0, y, 0)); s.lineTo(...top(y)); s.lineWidth = 3.4 * DPR; s.stroke(); }
       s.globalCompositeOperation = 'source-in'; s.fillStyle = color; s.fillRect(0, 0, W, H);
       // 반그림자: 숫자 발치는 또렷하고 멀어질수록 퍼진다. 크게 흐린 판 위에, 발치 쪽만 남긴 또렷한 판을 겹쳐 한 장으로 만든 뒤 곱한다
-      const [mc2, m2] = layer(); m2.filter = `blur(${blur * 2.2 * DPR}px)`; m2.drawImage(sc, 0, 0); m2.filter = 'none';
+      const [mc2, m2] = layer(); m2.filter = `blur(${blur * CT.penumbra * DPR}px)`; m2.drawImage(sc, 0, 0); m2.filter = 'none';
       const [tc, t] = layer(); t.filter = `blur(${blur * DPR}px)`; t.drawImage(sc, 0, 0); t.filter = 'none';
-      const baseY = P(0, Y0, 0)[1], fade = t.createLinearGradient(0, baseY, 0, baseY - 16 * S);
+      const baseY = P(0, Y0, 0)[1], fade = t.createLinearGradient(0, baseY, 0, baseY - CT.sharpLen * S);
       fade.addColorStop(0, '#000'); fade.addColorStop(.45, 'rgba(0,0,0,.85)'); fade.addColorStop(1, 'rgba(0,0,0,.25)');
       t.globalCompositeOperation = 'destination-in'; t.fillStyle = fade; t.fillRect(0, 0, W, H);
       m2.drawImage(tc, 0, 0); free(tc);
@@ -245,7 +270,7 @@
       ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = dayK; ctx.fillStyle = rgb(sunTint); ctx.fillRect(0, 0, W, H);
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
       off = (x, y, h) => [h * LONG * sx, h * LONG * sy];
-      shadow(sunMap, '#3e4470', sunVis * mix(.62, .7, golden), 1.1);
+      shadow(sunMap, '#3e4470', sunVis * mix(CT.shadowDay, CT.shadowLow, golden), CT.blur);
     }
     //    밤(늘 황혼): 푸른 보랏빛으로 어둡게 + 남쪽 조명의 따뜻한 빛 + 그 조명의 그림자 하나 + 서쪽 하늘의 노을빛
     if (nightK > 0) {
@@ -262,7 +287,7 @@
       ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
       off = (x, y, h) => { const k = h / (LAMP.h - h); return [(x - LAMP.x) * k, (y - LAMP.y) * k]; };
-      shadow(lampMap, '#241a3a', lampVis * .6, 2.4);
+      shadow(lampMap, '#241a3a', lampVis * CT.shadowNight, 2.4);
       const glow = ctx.createRadialGradient(-W * .1, -H * .2, 0, -W * .1, -H * .2, W * .95);
       glow.addColorStop(0, 'rgba(255,128,96,.5)'); glow.addColorStop(.45, 'rgba(236,110,140,.2)'); glow.addColorStop(1, 'rgba(200,100,160,0)');
       ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = nightK; ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
@@ -352,22 +377,22 @@
 
     // 6) 렌즈: 옅은 빛 기운(공기)을 얹어 부드럽게 + 가장자리는 살짝만 어둡게 + 고운 필름 결
     ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = 1;
-    ctx.fillStyle = dayK > .5 ? 'rgba(255,236,214,.07)' : 'rgba(200,180,230,.06)'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = dayK > .5 ? `rgba(255,236,214,${CT.haze})` : `rgba(200,180,230,${CT.haze * .85})`; ctx.fillRect(0, 0, W, H);
     const vg = ctx.createRadialGradient(W / 2, H * .5, H * .4, W / 2, H * .5, W * .8);
-    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.2)');
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, `rgba(0,0,0,${CT.vignette})`);
     ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
-    ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = .1; ctx.fillStyle = ctx.createPattern(grainTile, 'repeat'); ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = CT.grain; ctx.fillStyle = ctx.createPattern(grainTile, 'repeat'); ctx.fillRect(0, 0, W, H);
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     // 채도: 낮은 조금, 밤(늘 황혼)은 더 많이 올린다
-    const [vc, v] = layer(); v.filter = `saturate(${mix(1.38, 1.12, dayK).toFixed(2)})`; v.drawImage(cv, 0, 0); free(cv);
+    const [vc, v] = layer(); v.filter = `saturate(${mix(CT.satNight, CT.satDay, dayK).toFixed(3)})`; v.drawImage(cv, 0, 0); free(cv);
     const out = keystone(vc); free(vc);
     return out;
   }
 
   // 원근: 다 그린 그림을 줄마다 가운데 기준으로 넓힌다. 위(먼 쪽)는 그대로, 아래(가까운 쪽)로 갈수록 PERSP 만큼 더 크게.
   // 세로도 같은 비율로 늘어나 가까운 쪽 칸이 조금 길어진다 (8° 기울인 카메라의 사다리꼴 원근을 흉내)
-  const PERSP = .14;
   function keystone(src) {
+    const PERSP = Math.max(CT.persp, .001);
     const [out, o] = layer();
     for (let Y = 0; Y < H; Y += 2) {
       const y = (Math.sqrt(1 + 2 * PERSP * Y / H) - 1) * H / PERSP, k = 1 + PERSP * y / H, w = W / k;
@@ -378,7 +403,7 @@
 
   // --- 언제 그리나: 테마가 court 일 때, 1분마다(분이 바뀌는 순간), 화면이 가려져 있으면 다시 보일 때 ---------
   const root = document.documentElement, q = new URLSearchParams(location.search);
-  const fixedTime = q.get('t');      // 미리보기: wall.html?theme=court&t=20:30
+  const urlTime = q.get('t');        // 미리보기: wall.html?theme=court&t=20:30
   let timer = 0, busy = false, dirty = false, lastKey = '';
   const active = () => root.dataset.theme === 'court';
 
@@ -390,12 +415,13 @@
     busy = true; dirty = false;
     try {
       const dpr = devicePixelRatio || 1, w = Math.round(innerWidth * dpr), h = Math.round(innerHeight * dpr);
-      const key = `${w}x${h}`;
+      const key = `${w}x${h} ${CT.tilt} ${CT.persp} ${CT.margin}`;    // 바닥은 화면 크기·카메라가 바뀔 때만 다시 만든다
       if (!ground || key !== lastKey) {
         if (ground) free(ground);
         // 코트(초록 면)를 화면 가운데에, 둘레에 코트 짧은 쪽 너비의 2/3 만큼 여백. 원근(keystone)이 가운데 줄을 kc 배 키우므로 그만큼 덜어서 맞춘다
+        const PERSP = Math.max(CT.persp, .001); TILT = CT.tilt * R;
         const kc = Math.sqrt(1 + PERSP), cyFrac = (kc - 1) / PERSP;       // 원근을 거친 뒤 화면 가운데에 오는 원본 줄 (위에서부터 비율)
-        const gw = CW + 2.4, gh = CH + 2.4, margin = gh * 2 / 3;
+        const gw = CW + 2.4, gh = CH + 2.4, margin = gh * CT.margin;
         DPR = dpr; W = w; H = h;
         S = Math.min(H / ((gh + 2 * margin) * cos(TILT) * kc), W / ((gw + 2 * margin) * kc));
         CX = W / 2; CY = H * cyFrac;
@@ -403,11 +429,12 @@
         ground = buildGround(); lastKey = key;
       }
       let now = new Date();
+      const fixedTime = CT.time || urlTime;
       if (fixedTime) { const [hh, mm] = fixedTime.split(':').map(Number); now = new Date(now.setHours(hh, mm)); }
       show(render(now));
     } finally { busy = false; }
     if (dirty) draw();
-    else if (!fixedTime) timer = setTimeout(draw, 60000 - (Date.now() % 60000) + 50);
+    else if (!CT.time && !urlTime) timer = setTimeout(draw, 60000 - (Date.now() % 60000) + 50);
   }
   // 새 그림을 위에 올려 0.9초 동안 서서히 나타나게 하고, 아래 그림은 다 덮인 뒤 메모리째 버린다
   function show(cv) {
@@ -427,5 +454,6 @@
   new MutationObserver(() => (active() ? draw() : setTimeout(release, 1000))).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
   new MutationObserver(() => { if (dirty && !document.body.classList.contains('paused')) draw(); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(draw, 300); });
+  window.courtRedraw = draw;
   draw();
 })();

@@ -179,7 +179,7 @@ npm run tauri build               # 배포용 exe
     해는 늘 낮다고 가정해 그림자가 화면 대부분을 채우고, 서울의 실제 일출~일몰 사이에 방향만 돈다(`src/court-sun.js`). 밤에는 남쪽 조명 하나의 그림자 + 늘 황혼인 색.
     판은 각진 전광판(안쪽 코트 선, 노란 전광 숫자)이고 같은 해를 따라 낮 초록 → 노을 올리브 → 밤 보라로 바뀌며 그림자도 해 반대쪽으로 진다(`src/court-tab.js`).
     질감은 Poly Haven 의 CC0 사진에서 색을 뺀 결(`src/textures/court/`, `python tools/make_court_textures.py` 로 다시 만든다).
-    미리보기: `wall.html?theme=court&t=20:30` (시각 고정). 메모리: 위젯 전체 WebView2 약 810MB (2026-10-24 실측, 같은 방법으로 잰 Livery 유리 없음 715MB)
+    미리보기: `wall.html?theme=court&t=20:30` (시각 고정). **조절판:** `.claude/launch.json` 의 `today-popup` 서버를 띄우고 `/court-tune.html` — 시각·카메라·그림자·채도·숫자 값을 슬라이더로 바꿔 보고, '바뀐 값' 줄을 알려 주면 `court.js` 맨 위 `CT` 기본값에 옮긴다. 메모리: 위젯 전체 WebView2 약 810MB (2026-10-24 실측, 같은 방법으로 잰 Livery 유리 없음 715MB)
   - 사진 배경 테마(Film '67·Livery 121)와 앞으로 만드는 테마의 배경은, 따로 정하지 않으면 마우스에 반응하지 않는다
   - 하나로 고정: `config.json` 에 `"theme": "orchard"` 처럼 적는다 (지우면 다시 순환)
   - 미리보기: `.claude/launch.json` 의 `today-popup` 서버에서 `?theme=orchard`
