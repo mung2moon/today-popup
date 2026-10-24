@@ -15,8 +15,8 @@
 [data-theme="court"] {
   --ct-k: 1; --ct-gold: 0; --ct-shx: 0px; --ct-shy: -6px;
   /* 판 색·투명도·강조색. court-tune.html 조절판의 '탭' 묶음이 이 변수를 바꿔 본다 */
-  --ct-day-c: #702a1e; --ct-gold-c: #7e3a1c; --ct-night-c: #362240; --ct-op: .92;
-  --ct-acc-day: #cfe6a8; --ct-acc-night: #ffc58f;
+  --ct-day-c: #702a1e; --ct-gold-c: #7e3a1c; --ct-night-c: #362240; --ct-op: .6;
+  --ct-acc-day: #baec65; --ct-acc-night: #ddb56e;
   --ct-day: color-mix(in oklab, var(--ct-day-c), var(--ct-gold-c) calc(var(--ct-gold) * 60%));
   --ct-solid: color-mix(in oklab, var(--ct-day) calc(var(--ct-k) * 100%), var(--ct-night-c));
   --ct-bg: color-mix(in srgb, var(--ct-solid) calc(var(--ct-op) * 100%), transparent);
