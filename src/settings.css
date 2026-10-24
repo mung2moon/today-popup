@@ -58,11 +58,11 @@
   --set-head: Tahoma, 'Gulim', sans-serif;
 }
 [data-theme="livery"] {
-  --set-bg: #1c1a17; --set-ink: #f1ead8; --set-sub: rgba(241, 234, 216, .66); --set-line: rgba(241, 234, 216, .18);
-  --set-field: rgba(0, 0, 0, .3); --set-acc: #cfae6c; --set-acc-ink: #2b231a;
-  --set-r: 24px; --set-shadow: 0 30px 60px -20px rgba(0, 0, 0, .7); --set-head: 'Bodoni Moda', serif;
+  --set-bg: #17181b; --set-ink: #f3f5f8; --set-sub: rgba(243, 245, 248, .62); --set-line: rgba(255, 255, 255, .16);
+  --set-field: rgba(0, 0, 0, .3); --set-acc: #2a7bea; --set-acc-ink: #fff;
+  --set-r: 26px; --set-shadow: 0 30px 60px -20px rgba(0, 0, 0, .7); --set-head: 'Archivo Wide', sans-serif;
 }
-[data-theme="livery"] .settings h2 { font-weight: 500; font-style: italic; font-size: 30px; }
+[data-theme="livery"] .settings h2 { font-stretch: 62%; font-weight: 800; font-style: italic; font-size: 28px; text-transform: uppercase; }
 [data-theme="film"] {
   --set-bg: #1d140f; --set-ink: #f4e9d3; --set-sub: rgba(244, 233, 211, .65); --set-line: rgba(244, 233, 211, .18);
   --set-field: rgba(0, 0, 0, .3); --set-acc: #e0432e; --set-acc-ink: #fff;

@@ -1,2 +1,2 @@
-Righteous, Pacifico, Shrikhand, Audiowide, Mr Dafoe, Bodoni Moda, Bodoni Moda: Google Fonts 에서 받은 글꼴이다. 모두 SIL Open Font License 1.1 (전문은 Gaegu-OFL.txt 와 같다).
+Righteous, Pacifico, Shrikhand, Audiowide, Mr Dafoe: Google Fonts 에서 받은 글꼴이다. 모두 SIL Open Font License 1.1 (전문은 Gaegu-OFL.txt 와 같다).
 각 글꼴의 저작권은 원저작자에게 있다: https://fonts.google.com/specimen/<글꼴이름>
