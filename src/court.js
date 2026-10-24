@@ -61,9 +61,11 @@
     const all = [-40, -40, 80, 80];
     g.fillStyle = '#b8543f'; g.fillRect(...all);
     // 클레이: 야구장 흙(3m)을 두 번 돌려 얹어 반복 무늬를 지우고, 드론으로 찍은 다진 흙(25m 한 장)으로 비질·발자국·얼룩
-    texFill(g, 'clay', 3, .9, 'overlay', all);
-    texFill(g, 'clay', 4.3, .45, 'soft-light', all, 37, [1.3, .7]);
-    texFill(g, 'clay_wide', 25, .75, 'overlay', all, 0, [-7, -4]);
+    // 무늬 크기가 실제보다 크면 코트가 미니어처처럼 보인다 → 흙 결은 사진보다 작게(1.6m, 11m), 다른 크기·각도로 한 번 더 겹쳐 반복을 지운다
+    texFill(g, 'clay', 1.6, .9, 'overlay', all);
+    texFill(g, 'clay', 2.3, .45, 'soft-light', all, 37, [1.3, .7]);
+    texFill(g, 'clay_wide', 11, .36, 'overlay', all, 0, [-7, -4]);         // 두 장을 서로 다른 크기·각도로 옅게 겹쳐야 반복 격자가 안 보인다
+    texFill(g, 'clay_wide', 17.3, .34, 'overlay', all, 113, [3, 5]);
     // 하드코트: 아스팔트 근접 결(2.1m) + 드론으로 찍은 포장면(30m 한 장)의 미끄럼 자국
     const court = [-CW / 2 - 1.2, -CH / 2 - 1.2, CW + 2.4, CH + 2.4];
     // 가장자리는 자로 그은 직선이 아니다: 칠이 1~3cm 씩 들쭉날쭉하고 길게 보면 살짝 물결친다
@@ -82,9 +84,9 @@
     g.save(); g.filter = `blur(${1.6 * DPR}px)`; g.strokeStyle = 'rgba(40,20,14,.35)'; g.lineWidth = .05; g.stroke(edge); g.restore();   // 이음매
     g.fillStyle = '#7ba54a'; g.fill(edge);
     g.save(); g.clip(edge);
-    texFill(g, 'hard', 2.1, .9, 'overlay', court);
-    texFill(g, 'hard', 3.4, .4, 'soft-light', court, 51, [.6, 1.1]);
-    texFill(g, 'hard_wide', 30, .85, 'overlay', court, 90, [3, -2]);
+    texFill(g, 'hard', 1.4, .9, 'overlay', court);
+    texFill(g, 'hard', 2.2, .4, 'soft-light', court, 51, [.6, 1.1]);
+    texFill(g, 'hard_wide', 18, .8, 'overlay', court, 90, [3, -2]);
     // 선수가 서는 자리(베이스라인 가운데)가 닳아서 밝다
     g.globalCompositeOperation = 'screen';
     for (const sx of [-1, 1]) {
@@ -110,7 +112,7 @@
       g.beginPath(); g.arc(sx0 + dx * t + nx * d, sy0 + dy * t + ny * d, r, 0, 7); g.fill();
     }
     g.restore();
-    g.save(); g.clip(lines); texFill(g, 'hard', 2.1, .45, 'overlay', all); texFill(g, 'hard_wide', 30, .35, 'overlay', all, 90, [3, -2]); g.restore();
+    g.save(); g.clip(lines); texFill(g, 'hard', 1.4, .45, 'overlay', all); texFill(g, 'hard_wide', 18, .35, 'overlay', all, 90, [3, -2]); g.restore();
     ['clay', 'hard', 'clay_wide', 'hard_wide'].forEach((n) => delete TEX[n]);
     return c;
   }
@@ -183,7 +185,7 @@
     for (const ch of str) { const mt = ctx.measureText(ch); glyphs.push({ ch, u, w: mt.width, desc: mt.actualBoundingBoxDescent }); u += mt.width + track; }
     const total = (u - track) * m;
     // 다섯 자리는 손으로 세운 조각이라 아주 조금씩 다르다: 돌아간 각도(°), 앞뒤 위치(m), 표면 밝기. 자리마다 고정이라 분이 바뀌어도 그대로
-    const SLOT = [[-1.3, .1, 1], [.9, -.07, .97], [-.4, .04, 1.02], [1.5, -.12, .98], [-.8, .08, 1.01]];
+    const SLOT = [[-.6, .05, 1], [.45, -.035, .97], [-.2, .02, 1.02], [.7, -.06, .98], [-.4, .04, 1.01]];
     glyphs.forEach((g, i) => {
       g.x0 = -total / 2 + g.u * m; g.xc = g.x0 + g.w * m / 2;
       [g.rot, g.dy, g.br] = SLOT[i]; g.rot *= R;
@@ -274,7 +276,7 @@
     }
 
     // 4) 네트: 위에서 보면 그물 띠 + 흰 띠. 그물은 바람에 살짝 처지고(좌우 몇 cm), 흰 띠는 군데군데 바래고, 가운데 끈과 둥근 기둥 머리
-    const ny = CH / 2 + .9, sag = (y) => (1 - (y / ny) ** 2) * (.03 + .04 * sin(y * .8 + 1.3) + .016 * sin(y * 2.7 + .4));
+    const ny = CH / 2 + .9, sag = (y) => (1 - (y / ny) ** 2) * (.018 + .02 * sin(y * .8 + 1.3) + .008 * sin(y * 2.7 + .4));
     const tapeZ = (y) => mix(.914, 1.07, (y / ny) ** 2);
     ctx.save();
     ctx.setTransform(...affine((a, b) => [a, b, 0]));          // 그물: 성긴 격자 (짙은 실이 반투명하게 겹친다)
