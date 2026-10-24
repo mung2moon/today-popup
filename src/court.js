@@ -1,6 +1,6 @@
 // Court 테마: 코트 위에 선 숫자 조형물과 그 그림자로 시각을 보여 준다. wall.js · court-sun.js 다음에 읽는다.
 // 캔버스 한 장에 1분에 한 번 그린다. 바닥(실사 질감)은 화면 크기가 바뀔 때만 한 번 만들어 둔다.
-// 세상 좌표: x 동쪽, y 북쪽, z 위 (미터). 원점 = 코트 가운데. 카메라는 남쪽 하늘에서 15° 기울여 내려다본다 (직교 투영 = 망원 렌즈)
+// 세상 좌표: x 동쪽, y 북쪽, z 위 (미터). 원점 = 코트 가운데. 카메라는 남쪽 하늘에서 8° 기울여 내려다본다 (직교 투영 = 망원 렌즈)
 // 해는 늘 낮다고 가정한다(그림자 = 높이 × 3.1). 밤에는 카메라 뒤쪽(남쪽)의 조명 하나가 그림자를 만들고, 색은 늘 황혼
 (() => {
   const R = Math.PI / 180, { sin, cos, min } = Math;
@@ -9,7 +9,7 @@
   const rgb = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 
   const box = document.querySelector('.scene.court');
-  const TILT = 15 * R, LONG = 3.1;
+  const TILT = 8 * R, LONG = 3.1;
   const CW = 23.77, CH = 10.97;                                    // 복식 코트
   const FPX = 100, HM = 5.2, DEPTH = .7, Y0 = -CH / 2 - 4.2;       // 숫자: 높이 5.2m, 두께 0.7m, 코트 남쪽 4.2m 앞 클레이 위
   const LAMP = { x: 2, y: -27, h: 9 };                              // 밤 조명: 카메라 뒤쪽 높은 기둥 하나
@@ -58,8 +58,22 @@
     texFill(g, 'clay_wide', 25, .75, 'overlay', all, 0, [-7, -4]);
     // 하드코트: 아스팔트 근접 결(2.1m) + 드론으로 찍은 포장면(30m 한 장)의 미끄럼 자국
     const court = [-CW / 2 - 1.2, -CH / 2 - 1.2, CW + 2.4, CH + 2.4];
-    g.fillStyle = '#7ba54a'; g.fillRect(...court);
-    g.save(); g.beginPath(); g.rect(...court); g.clip();
+    // 가장자리는 자로 그은 직선이 아니다: 칠이 1~3cm 씩 들쭉날쭉하고 길게 보면 살짝 물결친다
+    const edge = new Path2D(), [ex, ey, ew, eh] = court, ph = Math.random() * 9;
+    const wob = (t) => (Math.random() - .5) * .028 + .018 * sin(t * 1.7 + ph) + .01 * sin(t * 4.3 + ph * 2);
+    let first = true;
+    const run = (x0, y0, x1, y1, nx, ny) => {
+      const len = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(len / .12);
+      for (let i = 0; i <= n; i++) {
+        const t = i / n, o = wob(t * len), x = mix(x0, x1, t) + nx * o, y = mix(y0, y1, t) + ny * o;
+        first ? edge.moveTo(x, y) : edge.lineTo(x, y); first = false;
+      }
+    };
+    run(ex, ey, ex + ew, ey, 0, 1); run(ex + ew, ey, ex + ew, ey + eh, -1, 0); run(ex + ew, ey + eh, ex, ey + eh, 0, -1); run(ex, ey + eh, ex, ey, 1, 0);
+    edge.closePath();
+    g.save(); g.filter = `blur(${1.6 * DPR}px)`; g.strokeStyle = 'rgba(40,20,14,.35)'; g.lineWidth = .05; g.stroke(edge); g.restore();   // 이음매
+    g.fillStyle = '#7ba54a'; g.fill(edge);
+    g.save(); g.clip(edge);
     texFill(g, 'hard', 2.1, .9, 'overlay', court);
     texFill(g, 'hard', 3.4, .4, 'soft-light', court, 51, [.6, 1.1]);
     texFill(g, 'hard_wide', 30, .85, 'overlay', court, 90, [3, -2]);
@@ -78,13 +92,23 @@
     L(-hx, -hy, -hx, hy, .1); L(hx, -hy, hx, hy, .1);
     L(-sv, -sy, -sv, sy); L(sv, -sy, sv, sy); L(-sv, 0, sv, 0); L(-hx, 0, -hx + .2, 0); L(hx - .2, 0, hx, 0);
     g.fillStyle = 'rgba(238,236,226,.94)'; g.fill(lines);
+    // 클레이 흙이 코트 안쪽으로 흩뿌려져 있다 (가장자리에 빽빽하고 안으로 갈수록 드물게, 선 위에도)
+    g.save(); g.clip(edge);
+    const sides = [[ex, ey, 1, 0, 0, 1, ew], [ex + ew, ey, 0, 1, -1, 0, eh], [ex, ey + eh, 1, 0, 0, -1, ew], [ex, ey, 0, 1, 1, 0, eh]];
+    for (let i = 0; i < 9000; i++) {
+      const [sx0, sy0, dx, dy, nx, ny, len] = sides[i % 4], t = Math.random() * len, d = 1.1 * Math.random() ** 3.2;
+      const r = .004 + Math.random() * .016 * (1 - d);
+      g.fillStyle = `rgba(${170 + Math.random() * 30 | 0},${78 + Math.random() * 20 | 0},${56 + Math.random() * 14 | 0},${(.25 + Math.random() * .45) * (1 - d * .7)})`;
+      g.beginPath(); g.arc(sx0 + dx * t + nx * d, sy0 + dy * t + ny * d, r, 0, 7); g.fill();
+    }
+    g.restore();
     g.save(); g.clip(lines); texFill(g, 'hard', 2.1, .45, 'overlay', all); texFill(g, 'hard_wide', 30, .35, 'overlay', all, 90, [3, -2]); g.restore();
     ['clay', 'hard', 'clay_wide', 'hard_wide'].forEach((n) => delete TEX[n]);
     return c;
   }
 
   // --- 코트 위 소품: 눕혀 둔 라켓 하나 + 공 하나 (라켓 원점 = 손잡이 끝, u = 길이 방향, v = 폭 방향, 미터) ----
-  const RK = { x: 9.3, y: -3.1, rot: 28 * R, h: .022 }, BALL = { x: 8.75, y: -2.15, r: .0335 };
+  const RK = { x: -9.9, y: -.4, rot: -32 * R, h: .022 }, BALL = { x: -8.95, y: -1.45, r: .0335 };
   const rk = (() => {
     const head = new Path2D(), inner = new Path2D(), handle = new Path2D(), throat = new Path2D(), strings = new Path2D();
     const hu = .515, ra = .172, rb = .13, fw = .014;
@@ -170,10 +194,10 @@
       for (const y of [-ny, ny]) { s.beginPath(); s.moveTo(...P(0, y, 0)); s.lineTo(...top(y)); s.lineWidth = 3.4 * DPR; s.stroke(); }
       s.globalCompositeOperation = 'source-in'; s.fillStyle = color; s.fillRect(0, 0, W, H);
       // 반그림자: 숫자 발치는 또렷하고 멀어질수록 퍼진다. 크게 흐린 판 위에, 발치 쪽만 남긴 또렷한 판을 겹쳐 한 장으로 만든 뒤 곱한다
-      const [mc2, m2] = layer(); m2.filter = `blur(${blur * 4 * DPR}px)`; m2.drawImage(sc, 0, 0); m2.filter = 'none';
+      const [mc2, m2] = layer(); m2.filter = `blur(${blur * 2.2 * DPR}px)`; m2.drawImage(sc, 0, 0); m2.filter = 'none';
       const [tc, t] = layer(); t.filter = `blur(${blur * DPR}px)`; t.drawImage(sc, 0, 0); t.filter = 'none';
-      const baseY = P(0, Y0, 0)[1], fade = t.createLinearGradient(0, baseY, 0, baseY - 9 * S);
-      fade.addColorStop(0, '#000'); fade.addColorStop(1, 'rgba(0,0,0,0)');
+      const baseY = P(0, Y0, 0)[1], fade = t.createLinearGradient(0, baseY, 0, baseY - 16 * S);
+      fade.addColorStop(0, '#000'); fade.addColorStop(.45, 'rgba(0,0,0,.85)'); fade.addColorStop(1, 'rgba(0,0,0,.25)');
       t.globalCompositeOperation = 'destination-in'; t.fillStyle = fade; t.fillRect(0, 0, W, H);
       m2.drawImage(tc, 0, 0); free(tc);
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = alpha;
@@ -231,15 +255,31 @@
       free(ac);
     }
 
-    // 4) 네트: 기둥 둘 + 그물(반투명) + 흰 띠
-    const ny = CH / 2 + .9;
-    ctx.fillStyle = 'rgba(20,22,20,.38)'; ctx.beginPath();
-    [P(0, -ny, 0), P(0, ny, 0), P(0, ny, 1.07), P(0, 0, .914), P(0, -ny, 1.07)].forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(238,236,228,.95)'; ctx.lineWidth = 2.2 * DPR; ctx.beginPath();
-    ctx.moveTo(...P(0, -ny, 1.07)); ctx.lineTo(...P(0, 0, .914)); ctx.lineTo(...P(0, ny, 1.07)); ctx.stroke();
-    ctx.strokeStyle = '#1c1d1b'; ctx.lineWidth = 3 * DPR;
-    for (const y of [-ny, ny]) { ctx.beginPath(); ctx.moveTo(...P(0, y, 0)); ctx.lineTo(...P(0, y, 1.07)); ctx.stroke(); }
+    // 4) 네트: 위에서 보면 그물 띠 + 흰 띠. 그물은 바람에 살짝 처지고(좌우 몇 cm), 흰 띠는 군데군데 바래고, 가운데 끈과 둥근 기둥 머리
+    const ny = CH / 2 + .9, sag = (y) => .022 * (1 - (y / ny) ** 2);
+    const tapeZ = (y) => mix(.914, 1.07, (y / ny) ** 2);
+    ctx.save();
+    ctx.setTransform(...affine((a, b) => [a, b, 0]));          // 그물: 성긴 격자 (짙은 실이 반투명하게 겹친다)
+    ctx.strokeStyle = 'rgba(18,20,18,.5)'; ctx.lineWidth = .006;
+    for (let y = -ny; y < ny; y += .045) {
+      ctx.beginPath(); ctx.moveTo(sag(y) - .02, y); ctx.lineTo(sag(y) + .025, y + .045); ctx.moveTo(sag(y) + .025, y); ctx.lineTo(sag(y) - .02, y + .045); ctx.stroke();
+    }
+    ctx.restore(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.lineCap = 'butt';
+    for (let i = 0; i < 160; i++) {                              // 흰 띠: 짧은 마디마다 밝기를 조금씩 달리 (바램·주름)
+      const y0 = mix(-ny, ny, i / 160), y1 = mix(-ny, ny, (i + 1) / 160), v = 222 + Math.random() * 26 | 0;
+      ctx.strokeStyle = `rgba(${v},${v - 2},${v - 8},.95)`; ctx.lineWidth = (.05 + Math.random() * .006) * S;
+      ctx.beginPath(); ctx.moveTo(...P(sag(y0), y0, tapeZ(y0))); ctx.lineTo(...P(sag(y1), y1, tapeZ(y1))); ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(0,0,0,.18)'; ctx.lineWidth = .012 * S; ctx.beginPath();     // 띠 한쪽 가장자리의 그늘
+    for (let y = -ny; y <= ny; y += .2) { const [x, yy] = P(sag(y) + .03, y, tapeZ(y)); y === -ny ? ctx.moveTo(x, yy) : ctx.lineTo(x, yy); } ctx.stroke();
+    ctx.fillStyle = 'rgba(240,238,230,.9)';                                               // 가운데 끈
+    { const [x0, y0] = P(sag(0), 0, .914), [, y1] = P(0, 0, 0); ctx.fillRect(x0 - .025 * S, y0, .05 * S, y1 - y0); }
+    for (const y of [-ny, ny]) {                                                          // 기둥: 위에서 본 둥근 머리
+      const [x, yy] = P(0, y, 1.07), r = .045 * S, gr = ctx.createRadialGradient(x - r * .3, yy - r * .3, r * .1, x, yy, r);
+      gr.addColorStop(0, '#6a6d68'); gr.addColorStop(1, '#151614');
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(x, yy, r, 0, 7); ctx.fill();
+    }
 
     // 5) 숫자: 뒤(북쪽)에서 앞으로 겹겹이 쌓아 두께(윗면)를 만들고 맨 앞에 얼굴을 그린다.
     //    명암: 앞면(남향)은 하늘 절반 + 해·조명을 정면으로, 윗면은 하늘 전체 + 스치는 빛 (해가 낮으니 윗면이 더 어둡다)
@@ -247,7 +287,7 @@
     const shade = (n, amb, ambC, lc) => ALB.map((a, i) => Math.round(clamp(a * (amb * ambC[i] + n * .8 * lc[i]), 0, 255)));
     const lv = [LAMP.x, LAMP.y - Y0, LAMP.h - HM * .5], ll = Math.hypot(...lv);
     const dFront = [sy * cos(E), -lv[1] / ll], dTop = [sin(E), lv[2] / ll];         // [낮, 밤]
-    const sunC = sunTint.map((v) => v / 255 * .95), skyC = [.72, .76, .86], lampC = [1, .74, .5], duskC = [.42, .42, .6];
+    const sunC = sunTint.map((v) => v / 255 * .95), skyC = [.8, .77, .76], lampC = [1, .74, .5], duskC = [.42, .42, .6];
     const face = mixC(shade(dFront[1], .4, duskC, lampC), shade(dFront[0], .45, skyC, sunC), dayK);
     const side = mixC(shade(dTop[1], .75, duskC, lampC), shade(dTop[0], .62, skyC, sunC), dayK);
     const [dc, d] = layer(); fnt(d);
@@ -255,26 +295,34 @@
       for (let i = 26; i >= 1; i--) {
         const t = i / 26;
         d.setTransform(...affine((a, b) => [g.x0 + a * m, Y0 + DEPTH * t, -b * m]));
-        d.fillStyle = rgb(mixC(side, mixC(side, [40, 40, 60], .25), t * .3)); d.fillText(g.ch, 0, -g.desc);
+        d.fillStyle = rgb(mixC(side, mixC(side, [70, 55, 50], .3), t * .35)); d.fillText(g.ch, 0, -g.desc);
       }
       d.setTransform(...affine((a, b) => [g.x0 + a * m, Y0 + .03, -b * m]));        // 앞면 위 모서리에 스치는 빛
       d.fillStyle = rgb(mixC(face, [255, 250, 240], .55)); d.fillText(g.ch, 0, -g.desc);
       d.setTransform(...affine((a, b) => [g.x0 + a * m, Y0, -b * m]));
       const fg = d.createLinearGradient(0, -cap, 0, 0);                            // 아래쪽은 바닥 반사로 살짝 어둡게
-      fg.addColorStop(0, rgb(face)); fg.addColorStop(.7, rgb(face)); fg.addColorStop(1, rgb(mixC(face, side, .3)));
+      // 아래쪽은 붉은 클레이에서 튀어 오른 빛을 받아 살짝 붉다 (낮엔 햇빛 받은 흙, 밤엔 조명 받은 흙)
+      const bounce = mixC([196, 120, 100], [214, 104, 76], dayK);
+      fg.addColorStop(0, rgb(face)); fg.addColorStop(.5, rgb(face)); fg.addColorStop(1, rgb(mixC(face, bounce, .38)));
       d.fillStyle = fg; d.fillText(g.ch, 0, -g.desc);
     }
-    // 미장 벽 결 + 고운 알갱이. 겹치기 모드는 빈 곳에도 칠하므로 글자 모양으로 다시 오린다
+    // 발치에 클레이 흙이 튀어 묻었다: 앞면 아래 띠에 흙색을 얼룩지게 (글자 안에만)
     d.setTransform(1, 0, 0, 1, 0, 0);
+    { const by = P(0, Y0, 0)[1], fh = HM * sin(TILT) * S, dust = d.createLinearGradient(0, by, 0, by - fh * .45);
+      dust.addColorStop(0, 'rgba(170,82,58,.42)'); dust.addColorStop(1, 'rgba(170,82,58,0)');
+      d.globalCompositeOperation = 'source-atop'; d.fillStyle = dust; d.fillRect(0, by - fh, W, fh + 4 * DPR); }
+    // 미장 벽 결 + 고운 알갱이. 겹치기 모드는 빈 곳에도 칠하므로 글자 모양으로 다시 오린다
     const [mc, mk] = layer(); mk.drawImage(dc, 0, 0);
     if (TEX.stone) {
       const p = d.createPattern(TEX.stone, 'repeat'); p.setTransform(new DOMMatrix().scale(3 * S / TEX.stone.width));
-      d.globalCompositeOperation = 'overlay'; d.globalAlpha = .8; d.fillStyle = p; d.fillRect(0, 0, W, H);
+      d.globalCompositeOperation = 'overlay'; d.globalAlpha = .9; d.fillStyle = p; d.fillRect(0, 0, W, H);
+      const p2 = d.createPattern(TEX.stone, 'repeat'); p2.setTransform(new DOMMatrix().translate(W * .3, 0).rotate(70).scale(11 * S / TEX.stone.width));
+      d.globalAlpha = .7; d.fillStyle = p2; d.fillRect(0, 0, W, H);    // 더 큰 얼룩 (비바람에 바랜 콘크리트)
     }
     d.globalCompositeOperation = 'overlay'; d.globalAlpha = .14; d.fillStyle = d.createPattern(stoneGrain, 'repeat'); d.fillRect(0, 0, W, H);
     d.globalAlpha = 1; d.globalCompositeOperation = 'destination-in'; d.drawImage(mc, 0, 0);
     free(mc);
-    ctx.drawImage(dc, 0, 0);
+    ctx.filter = `blur(${.45 * DPR}px)`; ctx.drawImage(dc, 0, 0); ctx.filter = 'none';   // 사진 속 물체처럼 가장자리가 아주 살짝 무르게
     if (nightK > 0) {   // 조명을 받은 숫자 얼굴이 렌즈에서 살짝 번진다
       ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = nightK * .28; ctx.filter = `blur(${10 * DPR}px)`; ctx.drawImage(dc, 0, 0);
       ctx.filter = 'none'; ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
