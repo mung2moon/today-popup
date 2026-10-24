@@ -388,7 +388,12 @@
       const key = `${w}x${h}`;
       if (!ground || key !== lastKey) {
         if (ground) free(ground);
-        DPR = dpr; W = w; H = h; S = 42 * DPR * innerWidth / 1440; CX = W / 2; CY = H * .44;
+        // 코트(초록 면)를 화면 가운데에, 둘레에 코트 짧은 쪽 너비의 2/3 만큼 여백. 원근(keystone)이 가운데 줄을 kc 배 키우므로 그만큼 덜어서 맞춘다
+        const kc = Math.sqrt(1 + PERSP), cyFrac = (kc - 1) / PERSP;       // 원근을 거친 뒤 화면 가운데에 오는 원본 줄 (위에서부터 비율)
+        const gw = CW + 2.4, gh = CH + 2.4, margin = gh * 2 / 3;
+        DPR = dpr; W = w; H = h;
+        S = Math.min(H / ((gh + 2 * margin) * cos(TILT) * kc), W / ((gw + 2 * margin) * kc));
+        CX = W / 2; CY = H * cyFrac;
         await Promise.all([document.fonts.load(FONT), ...['clay', 'hard', 'clay_wide', 'hard_wide', 'stone'].map(loadTex)]);
         ground = buildGround(); lastKey = key;
       }
