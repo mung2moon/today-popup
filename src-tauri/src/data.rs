@@ -16,7 +16,7 @@ pub struct Config {
     pub weather: crate::extra::Place,
     /// 핀 보드에 쓰는 디자인 피드 (이름은 예전 설정 파일과 맞추려고 그대로 둔다)
     pub picks: Vec<crate::extra::Feed>,
-    /// 테마를 하나로 고정할 때 이름 (glass · orchard · …). 비우면 잠금 해제마다 순환
+    /// 테마를 하나로 고정할 때 이름 (court · film · …). 비우면 잠금 해제마다 순환
     pub theme: Option<String>,
     /// 바탕화면 아이콘 뒤에 테마 배경을 깐다. false 면 Windows 배경 그대로
     pub wall: bool,

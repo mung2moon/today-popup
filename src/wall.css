@@ -23,8 +23,7 @@ body { font-family: 'Outfit', sans-serif; -webkit-font-smoothing: antialiased; u
 .paused *, .paused *::before, .paused *::after { animation-play-state: paused !important; }
 
 .scene { position: fixed; inset: 0; opacity: 0; visibility: hidden; transition: opacity .8s var(--ease-out), visibility 0s .8s; }
-[data-theme="neoc"] .scene.neoc, [data-theme="glass"] .scene.glass, [data-theme="orchard"] .scene.orchard,
-[data-theme="spectrum"] .scene.spectrum, [data-theme="aurora"] .scene.aurora, [data-theme="riso"] .scene.riso,
+[data-theme="neoc"] .scene.neoc, [data-theme="aurora"] .scene.aurora, [data-theme="riso"] .scene.riso,
 [data-theme="groovy"] .scene.groovy, [data-theme="synthwave"] .scene.synthwave, [data-theme="win95"] .scene.win95,
 [data-theme="film"] .scene.film, [data-theme="livery"] .scene.livery, [data-theme="court"] .scene.court { opacity: 1; visibility: visible; transition: opacity .8s var(--ease-out); }
 
@@ -37,105 +36,11 @@ body { font-family: 'Outfit', sans-serif; -webkit-font-smoothing: antialiased; u
 /* 계속 도는 움직임(.loop)은 transform 만 쓴다. 배터리일 때 멈춘다 */
 .battery .loop, .battery .neoc .run { animation-play-state: paused; }
 
-/* =========================================================================
- * 밝은 유리 (Branja): 옅은 회청색, 파스텔 빛덩이, 반투명 흰 유리판, 검정 알약, 커서 주변 은은한 빛
- * ========================================================================= */
-[data-theme="glass"] body { background: linear-gradient(160deg, #eef1f5, #dde2ea 60%, #d3d9e3); }
-.glass .orb { position: absolute; border-radius: 50%; }
-.glass .o1 { width: 62vw; height: 62vw; left: -8vw; top: 38vh; background: radial-gradient(closest-side, rgba(247, 205, 222, .9), transparent); animation: drift1 36s ease-in-out infinite alternate; }
-.glass .o2 { width: 58vw; height: 58vw; right: -14vw; top: 22vh; background: radial-gradient(closest-side, rgba(196, 216, 250, .95), transparent); animation: drift2 44s ease-in-out infinite alternate; }
-.glass .o3 { width: 40vw; height: 40vw; left: 36vw; bottom: -18vh; background: radial-gradient(closest-side, rgba(255, 236, 196, .8), transparent); animation: drift1 52s ease-in-out infinite alternate-reverse; }
-/* 빛덩이: 연속으로 부드럽게 떠다닌다. 미리 GPU 층으로 올려 두어 매 프레임 다시 그리지 않고 옮기기만 한다
-   (확대·축소는 층을 다시 그리게 만들어 쓰지 않는다) */
+/* 빛덩이가 떠다니는 움직임 (Aurora). 미리 GPU 층으로 올려 두어 매 프레임 다시 그리지 않는다 */
 @keyframes drift1 { to { transform: translate(6vw, -5vh); } }
 @keyframes drift2 { to { transform: translate(-7vw, 6vh); } }
 @keyframes drift3 { to { transform: translate(-4vw, -7vh); } }
-.glass .orb, .aurora .glow { will-change: transform; }
-/* 커서 주변이 은은하게 밝다 (빛 하나가 1.2초에 걸쳐 따라온다) */
-.glass .light {
-  position: absolute; left: 0; top: 0; width: 900px; height: 900px; margin: -450px 0 0 -450px; border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(255,255,255,.55), transparent);
-  transform: translate(var(--cx, 50vw), var(--cy, 70vh)); transition: transform 1.2s var(--ease-out);
-}
-.glass .pane {
-  position: absolute; border-radius: 40px;
-  background: rgba(255,255,255,.42); border: 1px solid rgba(255,255,255,.8);
-  box-shadow: 0 40px 80px -30px rgba(40, 50, 70, .28), inset 0 1px 0 #fff;
-}
-.glass .p1 { right: 8vw; bottom: 30vh; width: 340px; height: 210px; rotate: -6deg; }
-.glass .p2 {
-  right: 13vw; bottom: 14vh; width: 380px; height: 250px; padding: 28px 34px;
-  display: flex; flex-direction: column; justify-content: flex-end; color: #111214; background: rgba(255,255,255,.6);
-}
-.glass .p2 b { font-weight: 200; font-size: 128px; line-height: .9; letter-spacing: -0.05em; }
-.glass .p2 span { font-size: 22px; color: #4a4e55; margin-top: 6px; }
-.glass .chip {
-  position: absolute; left: 24vw; bottom: 16vh; display: flex; align-items: center; gap: 14px;
-  padding: 16px 18px 16px 28px; border-radius: 99px; background: #111214; color: #fff; font-size: 20px; font-weight: 500;
-  box-shadow: 0 20px 40px -16px rgba(0,0,0,.45);
-}
-.glass .chip i { width: 34px; height: 34px; border-radius: 50%; background: #fff; color: #111214; display: grid; place-items: center; font-style: normal; font-size: 16px; }
-
-/* =========================================================================
- * Orchard: 잡지 지면. 빈틈없이 붙은 각진 색 블록, 세리프 큰 숫자, 고정폭 대문자 라벨, 가는 선
- * ========================================================================= */
-[data-theme="orchard"] body { background: #f3f1ea; }
-.orchard { --ink: #111214; --lav: #c9b8f5; --lime: #dcf35b; --green: #1f3b2d; --cream: #f3f1ea; }
-.orchard .blk { position: absolute; }
-.orchard .lav { left: 0; top: 0; bottom: 0; width: 30vw; background: var(--lav); }
-.orchard .cream { left: 30vw; right: 0; top: 0; bottom: 0; background: var(--cream);
-  background-image: linear-gradient(rgba(17,18,20,.1) 1px, transparent 1px); background-size: 100% 6vh; }
-.orchard .lime { right: 0; bottom: 0; width: 34vw; height: 52vh; background: var(--lime); border-left: 1px solid var(--ink); border-top: 1px solid var(--ink); }
-.orchard .green { left: 30vw; bottom: 0; width: 18vw; height: 22vh; background: var(--green); border-right: 1px solid var(--ink); border-top: 1px solid var(--ink); }
-.orchard .o-num {
-  position: absolute; right: 3vw; bottom: -4vh; font-family: 'Instrument Serif', serif; font-size: 44vh; line-height: 1; letter-spacing: -0.04em; color: var(--ink);
-}
-.orchard .o-month {
-  position: absolute; left: 50vw; bottom: 26vh; font-family: 'Instrument Serif', serif; font-style: italic; font-size: 13vh; line-height: 1; color: var(--ink);
-}
-.orchard .o-label {
-  position: absolute; font-family: 'Plex Mono', monospace; font-size: 15px; letter-spacing: .16em; text-transform: uppercase; color: var(--ink);
-  padding-top: 10px; border-top: 1px solid var(--ink);
-}
-.orchard .l1 { left: 50vw; bottom: 46vh; width: 14vw; }
-.orchard .l2 { right: 3vw; top: 46vh; width: 14vw; text-align: right; }
-.orchard .l3 { left: 31.5vw; bottom: 3vh; color: var(--lime); border-color: var(--lime); width: 14vw; }
-/* 라임 형광펜: 커서가 지나가는 가로줄 하나가 형광으로 */
-.orchard .o-hi { position: absolute; left: 30vw; right: 34vw; height: 6vh; top: 0; background: rgba(220, 243, 91, .55);
-  transform: translateY(var(--row, -10vh)); transition: transform .5s var(--ease-out); }
-/* 커서를 따라가는 가는 십자선 */
-.orchard .cross { position: absolute; background: rgba(17,18,20,.35); transition: transform .6s var(--ease-out); }
-.orchard .cross.x { left: 0; right: 0; top: 0; height: 1px; transform: translateY(var(--cy, -10px)); }
-.orchard .cross.y { top: 0; bottom: 0; left: 0; width: 1px; transform: translateX(var(--cx, -10px)); }
-
-/* =========================================================================
- * Spectrum (SPEEDBANK): 차콜, 거대한 무지개 고리, 가는 동심원, 굵은 기하학 숫자, 흰 알약
- * ========================================================================= */
-[data-theme="spectrum"] body { background: #19191b; }
-.spectrum .ring-wrap { position: absolute; left: -24vw; bottom: -46vw; width: 90vw; height: 90vw; }
-.spectrum .ring {
-  width: 100%; height: 100%; border-radius: 50%;
-  background: conic-gradient(from 210deg, #1677ff, #4fc3f7, #e9efe0, #ffd15c, #ff8a00, #ff3b1f, #ff2d00, #1677ff);
-  /* 고리 경계는 몇 px 로 또렷하게 (1% 폭이면 큰 고리에서 26px 쯤 번져 흐려 보였다) */
-  -webkit-mask: radial-gradient(circle closest-side, transparent calc(78% - 2px), #000 78%, #000 calc(100% - 2px), transparent 100%);
-  mask: radial-gradient(circle closest-side, transparent calc(78% - 2px), #000 78%, #000 calc(100% - 2px), transparent 100%);
-  animation: spin 160s linear infinite; will-change: transform;
-}
-@keyframes spin { to { transform: rotate(360deg); } }
-.spectrum .circles {
-  position: absolute; right: -16vw; top: -30vw; width: 64vw; height: 64vw; border-radius: 50%;
-  background: repeating-radial-gradient(circle, transparent 0 70px, rgba(255,255,255,.08) 71px 72px);
-}
-.spectrum .s-big {
-  position: absolute; right: 6vw; bottom: 18vh; font-weight: 700; font-size: 20vh; line-height: .9; letter-spacing: -0.04em; color: #f5f5f6; text-align: right;
-}
-.spectrum .s-big small { display: block; font-size: 4.4vh; font-weight: 500; letter-spacing: 0; color: #9b9ba2; margin-bottom: 1.4vh; }
-.spectrum .s-pill {
-  position: absolute; right: 6vw; bottom: 9vh; display: flex; align-items: center; gap: 18px;
-  padding: 14px 16px 14px 28px; border-radius: 99px; background: #fff; color: #111; font-size: 20px; font-weight: 500;
-}
-.spectrum .s-pill i { font-style: normal; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: #fff;
-  background: conic-gradient(from 210deg, #1677ff, #4fc3f7, #ffd15c, #ff8a00, #ff2d00, #1677ff); }
+.aurora .glow { will-change: transform; }
 
 /* =========================================================================
  * Aurora (Sleep): 안개 민트, 초록·라벤더 빛, 해파리 같은 결, 점선 위 노드 = 지금 시각
@@ -256,11 +161,6 @@ body { font-family: 'Outfit', sans-serif; -webkit-font-smoothing: antialiased; u
 .riso .pink .reg.a { left: 153px; bottom: calc(3vh - 2px); } .riso .pink .reg.b { right: calc(2vw - 3px); top: calc(3vh + 2px); }
 .riso .bar { position: absolute; left: 200px; bottom: calc(3vh + 12px); display: flex; }
 .riso .bar i { width: 26px; height: 14px; }
-
-/* =========================================================================
- * 아토믹: 장면은 아직 없고, 테마에 맞는 바탕색만 깐다
- * ========================================================================= */
-[data-theme="atomic"] body { background: radial-gradient(70% 60% at 70% 70%, #f3d9a6, transparent 70%), #e9dfc6; }
 
 /* =========================================================================
  * Groovy 70s: 크림 벽에 칠한 슈퍼그래픽. 오른쪽 아래 무지개 아치와 요일 글자
@@ -411,11 +311,8 @@ body { font-family: 'Outfit', sans-serif; -webkit-font-smoothing: antialiased; u
 .wclock b { font-weight: 200; font-size: 132px; line-height: 1; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; color: #fff; text-shadow: 0 4px 30px rgba(0,0,0,.25); }
 .wclock span { font-size: 20px; letter-spacing: .02em; color: rgba(255,255,255,.85); }
 
-[data-theme="glass"] .wclock b, [data-theme="aurora"] .wclock b { color: #111214; text-shadow: none; font-weight: 300; }
-[data-theme="glass"] .wclock span, [data-theme="aurora"] .wclock span { color: #4a4e55; }
-[data-theme="orchard"] .wclock b { font-family: 'Instrument Serif', serif; font-weight: 400; font-size: 150px; color: #111214; text-shadow: none; letter-spacing: -0.02em; }
-[data-theme="orchard"] .wclock span { font-family: 'Plex Mono', monospace; font-size: 14px; letter-spacing: .14em; text-transform: uppercase; color: #111214; }
-[data-theme="spectrum"] .wclock b { font-weight: 600; }
+[data-theme="aurora"] .wclock b { color: #111214; text-shadow: none; font-weight: 300; }
+[data-theme="aurora"] .wclock span { color: #4a4e55; }
 /* NEO C: 노란 스티커 시계 + 파란 날짜 딱지 */
 [data-theme="neoc"] .wclock b {
   font-family: 'Archivo Wide', sans-serif; font-stretch: 125%; font-weight: 900; font-size: 96px; color: #111214; text-shadow: none; letter-spacing: 0;
@@ -433,8 +330,6 @@ body { font-family: 'Outfit', sans-serif; -webkit-font-smoothing: antialiased; u
 }
 [data-theme="riso"] .wclock span { font-family: 'Gaegu', cursive; font-weight: 700; font-size: 30px; color: #ff48b0; letter-spacing: 0; }
 
-[data-theme="atomic"] .wclock b { font-family: 'Righteous', sans-serif; font-weight: 400; color: #2e2722; text-shadow: 5px 5px 0 #e9b23c; }
-[data-theme="atomic"] .wclock span { font-family: 'Pacifico', cursive; color: #e5642b; font-size: 26px; }
 [data-theme="groovy"] .wclock b { font-family: 'Shrikhand', serif; font-weight: 400; color: #eab634; text-shadow: 5px 5px 0 #e8892b, 10px 10px 0 #c2501f, 15px 15px 0 #4a2a17; }
 [data-theme="groovy"] .wclock span { color: #4a2a17; font-weight: 600; }
 [data-theme="synthwave"] .wclock b { font-family: 'Audiowide', sans-serif; font-weight: 400; color: #f3e9ff; text-shadow: 0 0 12px #ff3d9a, 0 0 30px #ff3d9a; }

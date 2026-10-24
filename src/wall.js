@@ -58,20 +58,6 @@ function dayChanged(d) {
 
   const monthLong = d.toLocaleDateString('en-GB', { month: 'long' });
   const weekdayLong = d.toLocaleDateString('en-GB', { weekday: 'long' });
-  const week = Math.ceil(((d - new Date(d.getFullYear(), 0, 1)) / 864e5 + new Date(d.getFullYear(), 0, 1).getDay() + 1) / 7);
-  // 밝은 유리
-  $('gDay').textContent = pad(d.getDate());
-  $('gMonth').textContent = `${monthLong} ${d.getFullYear()}`;
-  $('gWeek').textContent = weekdayLong;
-  // Orchard
-  $('oDay').textContent = pad(d.getDate());
-  $('oMonth').textContent = monthLong;
-  $('oWeekday').textContent = weekdayLong;
-  $('oWeek').textContent = `Week ${week}`;
-  $('oYear').textContent = `${mon} ${d.getFullYear()}`;
-  // Spectrum
-  $('sBig').innerHTML = `<small>${weekdayLong}</small>${mon[0]}${mon.slice(1).toLowerCase()} ${pad(d.getDate())}`;
-  $('sDate').textContent = `Week ${week}`;
   // Riso
   $('rDay').textContent = $('rDayP').textContent = pad(d.getDate());
   $('rMonth').textContent = mon;
@@ -145,10 +131,6 @@ function frame() {
   queued = false;
   root.style.setProperty('--mx', ((px / innerWidth) - .5).toFixed(3));   // 시차 (모든 장면)
   root.style.setProperty('--my', ((py / innerHeight) - .5).toFixed(3));
-  root.style.setProperty('--cx', `${px.toFixed(0)}px`);                  // 유리 빛·Orchard 십자선
-  root.style.setProperty('--cy', `${py.toFixed(0)}px`);
-  const rowH = innerHeight * .06;                                          // Orchard 형광펜: 6vh 줄에 맞춰 붙는다
-  root.style.setProperty('--row', `${Math.floor(py / rowH) * rowH}px`);
   if (root.dataset.theme !== 'neoc') return;
   movers.forEach((el, i) => {
     const [cx, cy] = centers[i] || [0, 0];

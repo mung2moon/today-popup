@@ -6,6 +6,9 @@
  * 레이아웃: 왼쪽 초록 타일에 시계를 가운데 정렬, 아래 줄은 "432 Hz | ● 95% | Autoplay" 처럼
  * 날짜 | 남은 개수 알약 | 날씨. 프로젝트 상태 개수는 독 모양 알약으로.
  */
+@font-face { font-family: 'Plex Mono'; font-weight: 400; font-display: block; src: url(../fonts/PlexMono.woff2) format('woff2'); }
+@font-face { font-family: 'Plex Mono'; font-weight: 500; font-display: block; src: url(../fonts/PlexMono-Medium.woff2) format('woff2'); }
+
 [data-theme="aurora"] {
   --a-mist: #e3eae7;
   --a-mist-2: #d3dcd9;
