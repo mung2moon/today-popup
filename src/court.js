@@ -31,6 +31,14 @@
     x.putImageData(d, 0, 0); return c;
   }
   const grainTile = noise(256, 256, 40, 215), stoneGrain = noise(256, 256, 70, 190);
+  // 기공(짙은 점)과 이 빠짐(지울 점). 화면 픽셀 크기라 DPR 에 맞춰 만든다
+  function dots(n, rMin, rMax, color) {
+    const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'), k = devicePixelRatio || 1;
+    x.fillStyle = color;
+    for (let i = 0; i < n; i++) { x.beginPath(); x.arc(Math.random() * 512, Math.random() * 512, (rMin + Math.random() * (rMax - rMin)) * k, 0, 7); x.fill(); }
+    return c;
+  }
+  const pitTile = dots(70, .4, 1.1, 'rgba(60,52,46,.4)'), chipTile = dots(14, .5, 1.2, '#000');
 
   // --- 질감 (색을 뺀 결 지도, 평균 회색). 바닥을 만든 뒤에는 숫자용(stone)만 남기고 놓아준다 -----------
   const TEX = {};
@@ -174,7 +182,17 @@
     const glyphs = []; let u = 0;
     for (const ch of str) { const mt = ctx.measureText(ch); glyphs.push({ ch, u, w: mt.width, desc: mt.actualBoundingBoxDescent }); u += mt.width + track; }
     const total = (u - track) * m;
-    glyphs.forEach((g) => { g.x0 = -total / 2 + g.u * m; g.xc = g.x0 + g.w * m / 2; });
+    // 다섯 자리는 손으로 세운 조각이라 아주 조금씩 다르다: 돌아간 각도(°), 앞뒤 위치(m), 표면 밝기. 자리마다 고정이라 분이 바뀌어도 그대로
+    const SLOT = [[-1.3, .1, 1], [.9, -.07, .97], [-.4, .04, 1.02], [1.5, -.12, .98], [-.8, .08, 1.01]];
+    glyphs.forEach((g, i) => {
+      g.x0 = -total / 2 + g.u * m; g.xc = g.x0 + g.w * m / 2;
+      [g.rot, g.dy, g.br] = SLOT[i]; g.rot *= R;
+    });
+    // 글자 안 한 점(가로 um 미터, 두께 쪽 d 미터) → 바닥 위치. 글자 가운데를 축으로 돌린다
+    const at = (g, um, d) => {
+      const du = um - g.w * m / 2;
+      return [g.xc + du * cos(g.rot) - d * sin(g.rot), Y0 + g.dy + du * sin(g.rot) + d * cos(g.rot)];
+    };
 
     // 1) 바닥과 소품
     ctx.drawImage(ground, 0, 0);
@@ -210,10 +228,10 @@
       ctx.filter = 'none'; ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
       free(sc);
     };
-    const sunMap = (g, d) => (a, b) => [g.x0 + a * m - b * m * LONG * sx, Y0 + d - b * m * LONG * sy, 0];
+    const sunMap = (g, d) => (a, b) => { const [x, y] = at(g, a * m, d); return [x - b * m * LONG * sx, y - b * m * LONG * sy, 0]; };
     const lampMap = (g, d) => {
-      const k = 1 / (LAMP.h - HM * .55), dx = (g.xc - LAMP.x) * k, dy = (Y0 - LAMP.y) * k;
-      return (a, b) => [g.x0 + a * m - b * m * dx, Y0 + d - b * m * dy, 0];
+      const k = 1 / (LAMP.h - HM * .55), dx = (g.xc - LAMP.x) * k, dy = (Y0 + g.dy - LAMP.y) * k;
+      return (a, b) => { const [x, y] = at(g, a * m, d); return [x - b * m * dx, y - b * m * dy, 0]; };
     };
 
     // 3) 낮: 따뜻한 햇빛을 곱하고 해 그림자
@@ -249,14 +267,14 @@
     // 발밑 그림자: 글자 모양을 발밑 띠로 납작하게 눌러서 (잉크가 있는 자리만 어두워지게)
     {
       const [ac, a2] = layer(); fnt(a2); a2.fillStyle = '#000';
-      for (const g of glyphs) { a2.setTransform(...affine((a, b) => [g.x0 + a * m, Y0 + DEPTH * .5 - b * m * (DEPTH * 1.3 / HM), 0])); a2.fillText(g.ch, 0, -g.desc); }
+      for (const g of glyphs) { a2.setTransform(...affine((a, b) => [...at(g, a * m, DEPTH * .5 - b * m * (DEPTH * 1.3 / HM)), 0])); a2.fillText(g.ch, 0, -g.desc); }
       ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = .4; ctx.filter = `blur(${2.5 * DPR}px)`; ctx.drawImage(ac, 0, 0);
       ctx.filter = 'none'; ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
       free(ac);
     }
 
     // 4) 네트: 위에서 보면 그물 띠 + 흰 띠. 그물은 바람에 살짝 처지고(좌우 몇 cm), 흰 띠는 군데군데 바래고, 가운데 끈과 둥근 기둥 머리
-    const ny = CH / 2 + .9, sag = (y) => .022 * (1 - (y / ny) ** 2);
+    const ny = CH / 2 + .9, sag = (y) => (1 - (y / ny) ** 2) * (.03 + .04 * sin(y * .8 + 1.3) + .016 * sin(y * 2.7 + .4));
     const tapeZ = (y) => mix(.914, 1.07, (y / ny) ** 2);
     ctx.save();
     ctx.setTransform(...affine((a, b) => [a, b, 0]));          // 그물: 성긴 격자 (짙은 실이 반투명하게 겹친다)
@@ -287,40 +305,39 @@
     const shade = (n, amb, ambC, lc) => ALB.map((a, i) => Math.round(clamp(a * (amb * ambC[i] + n * .8 * lc[i]), 0, 255)));
     const lv = [LAMP.x, LAMP.y - Y0, LAMP.h - HM * .5], ll = Math.hypot(...lv);
     const dFront = [sy * cos(E), -lv[1] / ll], dTop = [sin(E), lv[2] / ll];         // [낮, 밤]
-    const sunC = sunTint.map((v) => v / 255 * .95), skyC = [.8, .77, .76], lampC = [1, .74, .5], duskC = [.42, .42, .6];
+    const sunC = sunTint.map((v) => v / 255 * .95), skyC = [.72, .76, .86], lampC = [1, .74, .5], duskC = [.42, .42, .6];
     const face = mixC(shade(dFront[1], .4, duskC, lampC), shade(dFront[0], .45, skyC, sunC), dayK);
     const side = mixC(shade(dTop[1], .75, duskC, lampC), shade(dTop[0], .62, skyC, sunC), dayK);
     const [dc, d] = layer(); fnt(d);
     for (const g of glyphs) {
+      const gf = face.map((v) => Math.round(clamp(v * g.br, 0, 255))), gs = side.map((v) => Math.round(clamp(v * g.br, 0, 255)));
       for (let i = 26; i >= 1; i--) {
         const t = i / 26;
-        d.setTransform(...affine((a, b) => [g.x0 + a * m, Y0 + DEPTH * t, -b * m]));
-        d.fillStyle = rgb(mixC(side, mixC(side, [70, 55, 50], .3), t * .35)); d.fillText(g.ch, 0, -g.desc);
+        d.setTransform(...affine((a, b) => [...at(g, a * m, DEPTH * t), -b * m]));
+        d.fillStyle = rgb(mixC(gs, mixC(gs, [40, 40, 60], .25), t * .3)); d.fillText(g.ch, 0, -g.desc);
       }
-      d.setTransform(...affine((a, b) => [g.x0 + a * m, Y0 + .03, -b * m]));        // 앞면 위 모서리에 스치는 빛
-      d.fillStyle = rgb(mixC(face, [255, 250, 240], .55)); d.fillText(g.ch, 0, -g.desc);
-      d.setTransform(...affine((a, b) => [g.x0 + a * m, Y0, -b * m]));
+      d.setTransform(...affine((a, b) => [...at(g, a * m, .03), -b * m]));          // 앞면 위 모서리에 스치는 빛
+      d.fillStyle = rgb(mixC(gf, [255, 250, 240], .55)); d.fillText(g.ch, 0, -g.desc);
+      d.setTransform(...affine((a, b) => [...at(g, a * m, 0), -b * m]));
       const fg = d.createLinearGradient(0, -cap, 0, 0);                            // 아래쪽은 바닥 반사로 살짝 어둡게
-      // 아래쪽은 붉은 클레이에서 튀어 오른 빛을 받아 살짝 붉다 (낮엔 햇빛 받은 흙, 밤엔 조명 받은 흙)
-      const bounce = mixC([196, 120, 100], [214, 104, 76], dayK);
-      fg.addColorStop(0, rgb(face)); fg.addColorStop(.5, rgb(face)); fg.addColorStop(1, rgb(mixC(face, bounce, .38)));
+      fg.addColorStop(0, rgb(gf)); fg.addColorStop(.7, rgb(gf)); fg.addColorStop(1, rgb(mixC(gf, gs, .3)));
       d.fillStyle = fg; d.fillText(g.ch, 0, -g.desc);
     }
-    // 발치에 클레이 흙이 튀어 묻었다: 앞면 아래 띠에 흙색을 얼룩지게 (글자 안에만)
     d.setTransform(1, 0, 0, 1, 0, 0);
-    { const by = P(0, Y0, 0)[1], fh = HM * sin(TILT) * S, dust = d.createLinearGradient(0, by, 0, by - fh * .45);
-      dust.addColorStop(0, 'rgba(170,82,58,.42)'); dust.addColorStop(1, 'rgba(170,82,58,0)');
-      d.globalCompositeOperation = 'source-atop'; d.fillStyle = dust; d.fillRect(0, by - fh, W, fh + 4 * DPR); }
     // 미장 벽 결 + 고운 알갱이. 겹치기 모드는 빈 곳에도 칠하므로 글자 모양으로 다시 오린다
     const [mc, mk] = layer(); mk.drawImage(dc, 0, 0);
     if (TEX.stone) {
       const p = d.createPattern(TEX.stone, 'repeat'); p.setTransform(new DOMMatrix().scale(3 * S / TEX.stone.width));
       d.globalCompositeOperation = 'overlay'; d.globalAlpha = .9; d.fillStyle = p; d.fillRect(0, 0, W, H);
       const p2 = d.createPattern(TEX.stone, 'repeat'); p2.setTransform(new DOMMatrix().translate(W * .3, 0).rotate(70).scale(11 * S / TEX.stone.width));
-      d.globalAlpha = .7; d.fillStyle = p2; d.fillRect(0, 0, W, H);    // 더 큰 얼룩 (비바람에 바랜 콘크리트)
+      d.globalAlpha = .4; d.fillStyle = p2; d.fillRect(0, 0, W, H);    // 더 큰 얼룩 (비바람에 바랜 콘크리트)
     }
+    // 부어 만든 콘크리트의 작은 기공과, 모서리가 군데군데 아주 조금 떨어져 나간 자리 (테두리·면이 너무 완벽하지 않게)
+    d.globalCompositeOperation = 'source-atop'; d.globalAlpha = 1; d.fillStyle = d.createPattern(pitTile, 'repeat'); d.fillRect(0, 0, W, H);
     d.globalCompositeOperation = 'overlay'; d.globalAlpha = .14; d.fillStyle = d.createPattern(stoneGrain, 'repeat'); d.fillRect(0, 0, W, H);
     d.globalAlpha = 1; d.globalCompositeOperation = 'destination-in'; d.drawImage(mc, 0, 0);
+    d.globalCompositeOperation = 'destination-out'; d.fillStyle = d.createPattern(chipTile, 'repeat'); d.fillRect(0, 0, W, H);
+    d.globalCompositeOperation = 'source-over';
     free(mc);
     ctx.filter = `blur(${.45 * DPR}px)`; ctx.drawImage(dc, 0, 0); ctx.filter = 'none';   // 사진 속 물체처럼 가장자리가 아주 살짝 무르게
     if (nightK > 0) {   // 조명을 받은 숫자 얼굴이 렌즈에서 살짝 번진다
@@ -338,7 +355,20 @@
     ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
     ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = .1; ctx.fillStyle = ctx.createPattern(grainTile, 'repeat'); ctx.fillRect(0, 0, W, H);
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-    return cv;
+    const out = keystone(cv); free(cv);
+    return out;
+  }
+
+  // 원근: 다 그린 그림을 줄마다 가운데 기준으로 넓힌다. 위(먼 쪽)는 그대로, 아래(가까운 쪽)로 갈수록 PERSP 만큼 더 크게.
+  // 세로도 같은 비율로 늘어나 가까운 쪽 칸이 조금 길어진다 (8° 기울인 카메라의 사다리꼴 원근을 흉내)
+  const PERSP = .14;
+  function keystone(src) {
+    const [out, o] = layer();
+    for (let Y = 0; Y < H; Y += 2) {
+      const y = (Math.sqrt(1 + 2 * PERSP * Y / H) - 1) * H / PERSP, k = 1 + PERSP * y / H, w = W / k;
+      o.drawImage(src, (W - w) / 2, y, w, 2 / k, 0, Y, W, 2);
+    }
+    return out;
   }
 
   // --- 언제 그리나: 테마가 court 일 때, 1분마다(분이 바뀌는 순간), 화면이 가려져 있으면 다시 보일 때 ---------
