@@ -14,15 +14,18 @@
 
 [data-theme="court"] {
   --ct-k: 1; --ct-gold: 0; --ct-shx: 0px; --ct-shy: -6px;
-  --ct-day: color-mix(in oklab, rgba(112, 42, 30, .92), rgba(126, 58, 28, .92) calc(var(--ct-gold) * 60%));
-  --ct-bg: color-mix(in oklab, var(--ct-day) calc(var(--ct-k) * 100%), rgba(54, 34, 64, .92));
-  --ct-solid: color-mix(in oklab, #702a1e calc(var(--ct-k) * 100%), #362240);
+  /* 판 색·투명도·강조색. court-tune.html 조절판의 '탭' 묶음이 이 변수를 바꿔 본다 */
+  --ct-day-c: #702a1e; --ct-gold-c: #7e3a1c; --ct-night-c: #362240; --ct-op: .92;
+  --ct-acc-day: #cfe6a8; --ct-acc-night: #ffc58f;
+  --ct-day: color-mix(in oklab, var(--ct-day-c), var(--ct-gold-c) calc(var(--ct-gold) * 60%));
+  --ct-solid: color-mix(in oklab, var(--ct-day) calc(var(--ct-k) * 100%), var(--ct-night-c));
+  --ct-bg: color-mix(in srgb, var(--ct-solid) calc(var(--ct-op) * 100%), transparent);
   --ct-ink: #f8eee3;
   --ct-sub: rgba(248, 238, 227, .64);
   --ct-hair: rgba(248, 238, 227, .2);
   --ct-well: rgba(40, 14, 10, .16);
   --ct-tape: #f3ece0;
-  --ct-acc: color-mix(in oklab, #cfe6a8 calc(var(--ct-k) * 100%), #ffc58f);    /* 낮 = 코트 초록, 밤 = 조명 */
+  --ct-acc: color-mix(in oklab, var(--ct-acc-day) calc(var(--ct-k) * 100%), var(--ct-acc-night));    /* 낮 = 코트 초록, 밤 = 조명 */
   --ct-shadow: color-mix(in oklab, rgba(50, 14, 10, .42) calc(var(--ct-k) * 100%), rgba(12, 6, 24, .45));
   --bold: 'Archivo Wide', 'Pretendard Variable', sans-serif;
   --mono: 'Plex Mono', 'Pretendard Variable', monospace;

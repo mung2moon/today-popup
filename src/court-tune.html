@@ -17,6 +17,8 @@
   .row label { color: #ccc; }
   .row output { text-align: right; font-variant-numeric: tabular-nums; color: #fff; }
   .row input { grid-column: 1 / -1; width: 100%; margin: 0; accent-color: #d8e33c; }
+  .row input[type=color] { grid-column: auto; width: 52px; height: 22px; padding: 0; border: 0; background: none; cursor: pointer; }
+  .row.color { align-items: center; }
   .row.changed label { color: #d8e33c; }
   .btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
   .tune button { padding: 5px 9px; border: 0; border-radius: 6px; background: #3a3540; color: #fff; font: inherit; cursor: pointer; }
@@ -39,6 +41,8 @@
     <div class="row" id="timeRow"><label>시각</label><output id="timeOut"></output><input type="range" id="time" min="0" max="1435" step="5"></div>
     <div class="btns"><button id="now">지금</button><button id="play">하루 돌려 보기</button><button id="tabBtn">탭 겹쳐 보기</button></div>
     <div id="sliders"></div>
+    <h2>탭 (위젯 판) — 고치면 탭 겹쳐 보기가 켜진다</h2>
+    <div id="tabCtl"></div>
     <h2>바뀐 값</h2>
     <textarea id="diff" readonly placeholder="슬라이더를 움직이면 바뀐 값만 여기에 모입니다"></textarea>
     <div class="btns"><button id="copy">복사</button><button id="reset">모두 처음 값으로</button></div>
@@ -65,8 +69,20 @@
 
   let t;
   const redraw = () => { clearTimeout(t); t = setTimeout(() => window.courtRedraw(), 120); };
+  // 탭 값: court.css 의 변수 기본값을 읽어 와서 비교한다 (값을 두 곳에 적지 않게)
+  const TAB = [['tabDay', '--ct-day-c', '판 색 · 낮'], ['tabGold', '--ct-gold-c', '판 색 · 해 지기 전'], ['tabNight', '--ct-night-c', '판 색 · 밤'],
+    ['tabOp', '--ct-op', '판 불투명도', .3, 1, .01], ['accDay', '--ct-acc-day', '강조색 · 낮'], ['accNight', '--ct-acc-night', '강조색 · 밤']];
+  const TDEF = {}, TV = {};
+  function applyTab() {
+    let doc; try { doc = $('tab').contentDocument; } catch { return; }
+    if (!doc) return;
+    for (const [k, cssVar] of TAB) if (TV[k] !== undefined) doc.documentElement.style.setProperty(cssVar, TV[k]);
+  }
   function changed() {
-    const d = Object.keys(DEF).filter((k) => k !== 'time' && CT[k] !== DEF[k]).map((k) => `${k}=${CT[k]}`);
+    const d = Object.keys(DEF).filter((k) => k !== 'time' && CT[k] !== DEF[k]).map((k) => `${k}=${CT[k]}`)
+      .concat(TAB.map(([k]) => k).filter((k) => TV[k] !== undefined && TV[k] !== TDEF[k]).map((k) => `${k}=${TV[k]}`));
+    try { localStorage.setItem('court-tune-tab', JSON.stringify(TV)); } catch {}
+    document.querySelectorAll('.row[data-t]').forEach((r) => r.classList.toggle('changed', TV[r.dataset.t] !== TDEF[r.dataset.t]));
     $('diff').value = d.join(', ');
     document.querySelectorAll('.row[data-k]').forEach((r) => r.classList.toggle('changed', CT[r.dataset.k] !== DEF[r.dataset.k]));
     try { localStorage.setItem('court-tune', JSON.stringify(Object.fromEntries(Object.keys(DEF).filter((k) => k !== 'time').map((k) => [k, CT[k]])))); } catch {}
@@ -102,21 +118,46 @@
   };
 
   // 탭(위젯)을 겹쳐 보기: 같은 시각의 판 색으로
-  let tabT;
+  // 탭은 한 번만 읽고(인사 화면이 매번 나오지 않게), 시각이 바뀌면 탭 안의 court-tab.js 에 그 시각만 넘긴다
   function syncTab() {
     if (!$('tab').classList.contains('on')) return;
-    clearTimeout(tabT); tabT = setTimeout(() => { $('tab').src = `index.html?theme=court&t=${CT.time}`; }, 500);
+    if (!$('tab').src) { $('tab').src = `index.html?theme=court&t=${CT.time}`; return; }
+    const [h, m] = CT.time.split(':').map(Number), d = new Date(); d.setHours(h, m);
+    try { $('tab').contentWindow.courtTabAt?.(d); } catch {}
   }
-  $('tab').onload = () => { try { $('tab').contentDocument.documentElement.style.background = 'transparent'; } catch {} };
+  $('tab').onload = () => { try { $('tab').contentDocument.documentElement.style.background = 'transparent'; } catch {} applyTab(); };
   $('tabBtn').onclick = () => { $('tab').classList.toggle('on'); $('tabBtn').classList.toggle('on'); syncTab(); };
 
   $('fold').onclick = () => { const m = $('tune').classList.toggle('min'); $('fold').textContent = m ? '펴기' : '접기'; };
   $('copy').onclick = () => { navigator.clipboard?.writeText($('diff').value); $('copy').textContent = '복사됨'; setTimeout(() => ($('copy').textContent = '복사'), 1200); };
   $('reset').onclick = () => {
     Object.keys(DEF).forEach((k) => { if (k !== 'time') CT[k] = DEF[k]; });
+    Object.assign(TV, TDEF); applyTab();
+    document.querySelectorAll('.row[data-t]').forEach((r) => { const i = r.querySelector('input'), o = r.querySelector('output'); i.value = TV[r.dataset.t]; if (o) o.textContent = TV[r.dataset.t]; });
     document.querySelectorAll('.row[data-k]').forEach((r) => { const k = r.dataset.k, i = r.querySelector('input'); i.value = CT[k]; r.querySelector('output').textContent = fmt(CT[k], Number(i.step)); });
     changed(); redraw();
   };
+
+  // 탭 조절 칸: court.css 를 읽어 기본값을 정한 뒤 만든다
+  fetch('themes/court.css').then((res) => res.text()).then((css) => {
+    let saved = {}; try { saved = JSON.parse(localStorage.getItem('court-tune-tab') || '{}'); } catch {}
+    const ctl = $('tabCtl');
+    for (const [k, cssVar, label, lo, hi, step] of TAB) {
+      const m = css.match(new RegExp(`${cssVar}:\\s*([^;]+);`));
+      TDEF[k] = m ? (lo === undefined ? m[1].trim() : Number(m[1])) : undefined;
+      TV[k] = saved[k] ?? TDEF[k];
+      const input = lo === undefined ? `<input type="color" value="${TV[k]}">` : `<output>${TV[k]}</output><input type="range" min="${lo}" max="${hi}" step="${step}" value="${TV[k]}">`;
+      ctl.insertAdjacentHTML('beforeend', `<div class="row${lo === undefined ? ' color' : ''}" data-t="${k}"><label>${label}</label>${input}</div>`);
+      const row = ctl.lastElementChild, i = row.querySelector('input'), o = row.querySelector('output');
+      i.addEventListener('input', () => {
+        TV[k] = lo === undefined ? i.value : Number(i.value);
+        if (o) o.textContent = TV[k];
+        if (!$('tab').classList.contains('on')) $('tabBtn').click();
+        applyTab(); changed();
+      });
+    }
+    changed();
+  });
 
   changed();
   $('now').onclick();

@@ -5,10 +5,12 @@
 (() => {
   const root = document.documentElement;
   const fixed = new URLSearchParams(location.search).get('t');
-  function update() {
+  let pinned = null;     // 조절판이 넘긴 시각 (그 뒤 1분마다 다시 그려도 그 시각을 지킨다)
+  function update(at) {
     if (root.dataset.theme !== 'court') return;
-    let now = new Date();
-    if (fixed) { const [h, m] = fixed.split(':').map(Number); now.setHours(h, m); }
+    if (at && typeof at.getHours === 'function') pinned = new Date(+at);   // 다른 창(조절판)에서 만든 Date 도 받는다
+    let now = pinned || new Date();
+    if (fixed && !pinned) { const [h, m] = fixed.split(':').map(Number); now.setHours(h, m); }
     const { dayK, dev, golden } = courtSun(now);
     const sx = Math.sin(dev) * 22 * dayK, sy = -(Math.cos(dev) * 8 * dayK + 10 * (1 - dayK));
     root.style.setProperty('--ct-k', dayK.toFixed(3));
@@ -19,4 +21,5 @@
   new MutationObserver(update).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
   setInterval(update, 60_000);
   update();
+  window.courtTabAt = update;   // 조절판(court-tune.html)이 다시 읽지 않고 시각만 바꿔 볼 때
 })();
