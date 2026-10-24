@@ -30,7 +30,7 @@ async function pollMusic() {
   music.classList.toggle('idle', !np);
   if (!np) {
     muKey = '';
-    $('muTitle').textContent = '재생 중인 음악 없음';
+    setTitle('Nothing playing');
     $('muArtist').textContent = '';
     $('muApp').textContent = '';
     $('muArt').style.backgroundImage = '';
@@ -40,7 +40,7 @@ async function pollMusic() {
   }
   if (np.key !== muKey) {
     muKey = np.key;
-    $('muTitle').textContent = np.title;
+    setTitle(np.title);
     $('muArtist').textContent = np.artist;
     $('muApp').textContent = np.app;
     $('muArt').style.backgroundImage = np.thumb ? `url("${np.thumb}")` : '';
@@ -48,6 +48,21 @@ async function pollMusic() {
   }
   $('muIcon').setAttribute('d', np.playing ? PAUSE : PLAY);
   drawBar();
+}
+
+// 제목이 칸보다 길면 흘러가게: 넘친 만큼(거리)과 그 거리에 맞는 시간(초당 30px, 멈춤 포함)을 넘긴다
+function setTitle(text) {
+  const span = $('muTitle');
+  const box = span.parentElement;
+  span.textContent = text;
+  box.classList.remove('roll');
+  requestAnimationFrame(() => {
+    const over = span.scrollWidth - box.clientWidth;
+    if (over <= 2) return;
+    box.style.setProperty('--d', `${-(over + 16)}px`);
+    box.style.setProperty('--t', `${Math.max(6, (over + 16) / 30 / .64)}s`);
+    box.classList.add('roll');
+  });
 }
 
 function drawBar() {

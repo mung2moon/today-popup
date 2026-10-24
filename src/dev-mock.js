@@ -34,7 +34,7 @@ if (!window.__TAURI__) {
   data.save_config = ({ cfg }) => { data.get_config = cfg; };
   data.now_playing = ({ have }) => {
     const key = 'Interstellar Overdrive|Pink Floyd - Topic|Chrome';
-    return { key, title: 'Interstellar Overdrive (2011 Remaster)', artist: 'Pink Floyd - Topic', app: 'Chrome', playing: true, position: 142, duration: 581,
+    return { key, title: 'Rainy Day Jazz Piano Vinyl Set // Smooth & Cozy [4K / 50 minutes of mellow music]', artist: 'Pink Floyd - Topic', app: 'Chrome', playing: true, position: 142, duration: 581,
       thumb: have === key ? null : 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="#3a2418"/><circle cx="160" cy="90" r="60" fill="#e0432e"/></svg>') };
   };
   data.media_control = () => {};

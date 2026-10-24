@@ -101,7 +101,8 @@
 [data-theme="film"] .mu-head { opacity: 1; }
 [data-theme="film"] .mu-head em { font-family: var(--serif); font-style: italic; font-size: 14px; color: var(--f-sub); }
 [data-theme="film"] .mu-art { border-radius: 10px; box-shadow: 0 8px 20px -8px rgba(0, 0, 0, .8); }
-[data-theme="film"] .mu-title { font-family: var(--serif); font-weight: 400; font-size: 19px; line-height: 1.15; }
+[data-theme="film"] .mu-title { font-family: var(--serif); font-weight: 400; font-size: 20px; line-height: 1.3; }
+[data-theme="film"] .music.idle .mu-title { font-size: 15px; font-style: italic; }
 [data-theme="film"] .mu-artist { color: var(--f-sub); opacity: 1; }
 [data-theme="film"] .mu-bar i { background: linear-gradient(90deg, var(--f-red), var(--f-orange)); }
 [data-theme="film"] .mu-ctl .mu-play { background: var(--f-cream); color: #1a0f0a; }
