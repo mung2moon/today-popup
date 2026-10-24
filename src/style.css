@@ -363,13 +363,14 @@ button { font: inherit; cursor: default; }
 .mu-art.empty { display: grid; place-items: center; }
 .mu-art.empty::after { content: ''; width: 42%; aspect-ratio: 1; border-radius: 50%; opacity: .6;
   background: radial-gradient(circle, currentColor 0 7%, transparent 8% 30%, rgba(127, 127, 127, .5) 31% 33%, transparent 34% 48%, rgba(127, 127, 127, .5) 49% 51%, transparent 52%), rgba(0, 0, 0, .35); }
-/* 제목은 한 줄. 넘치면 천천히 옆으로 흘러 끝까지 보여주고, 처음·끝에서 잠깐 멈췄다 되돌아온다 (wings.js 가 .roll 과 거리·시간을 정한다) */
+/* 제목은 한 줄. 넘치면 처음에서 잠깐 멈췄다가 왼쪽으로 흘러가고, 끝 뒤에 이어 붙인 같은 제목이 따라 들어와 처음 자리로 이어진다 (wings.js 가 .roll 과 거리·시간을 정한다) */
 .mu-title { font-size: 14px; font-weight: 600; line-height: 1.35; white-space: nowrap; overflow: hidden; padding: 2px 0; }
 .mu-title span { display: inline-block; }
 .mu-title.roll { -webkit-mask-image: linear-gradient(90deg, transparent, #000 10px, #000 calc(100% - 16px), transparent);
   mask-image: linear-gradient(90deg, transparent, #000 10px, #000 calc(100% - 16px), transparent); padding-left: 6px; margin-left: -6px; }
-.mu-title.roll span { animation: mu-roll var(--t, 10s) ease-in-out infinite alternate; }
-@keyframes mu-roll { 0%, 18% { transform: none; } 82%, 100% { transform: translateX(var(--d, 0px)); } }
+.mu-title.roll span { animation: mu-roll var(--t, 10s) ease-in-out infinite; }
+.mu-title span i { display: inline-block; width: 48px; }
+@keyframes mu-roll { 0%, 18% { transform: none; } 100% { transform: translateX(var(--d, 0px)); } }
 .music.idle .mu-title { font-size: 12px; opacity: .7; }
 .mu-artist { font-size: 12px; opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 1.2em; margin-top: -4px; }
 .mu-bar { height: 3px; border-radius: 2px; background: rgba(127, 127, 127, .3); overflow: hidden; }

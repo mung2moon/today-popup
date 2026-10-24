@@ -50,17 +50,20 @@ async function pollMusic() {
   drawBar();
 }
 
-// 제목이 칸보다 길면 흘러가게: 넘친 만큼(거리)과 그 거리에 맞는 시간(초당 30px, 멈춤 포함)을 넘긴다
+// 제목이 칸보다 길면 흘러가게: 제목 뒤에 간격(48px)과 같은 제목을 하나 더 붙이고, 제목 하나+간격만큼 왼쪽으로 민다.
+// 다 밀린 자리가 처음 모습과 같아서 끊김 없이 다시 시작한다 (처음에서 멈춤 18%, 초당 30px)
 function setTitle(text) {
   const span = $('muTitle');
   const box = span.parentElement;
   span.textContent = text;
   box.classList.remove('roll');
   requestAnimationFrame(() => {
-    const over = span.scrollWidth - box.clientWidth;
-    if (over <= 2) return;
-    box.style.setProperty('--d', `${-(over + 16)}px`);
-    box.style.setProperty('--t', `${Math.max(6, (over + 16) / 30 / .64)}s`);
+    const w = span.scrollWidth;
+    if (w - box.clientWidth <= 2) return;
+    span.innerHTML = `${esc(text)}<i></i>${esc(text)}`;
+    const dist = w + 48;
+    box.style.setProperty('--d', `${-dist}px`);
+    box.style.setProperty('--t', `${dist / 30 / .82}s`);
     box.classList.add('roll');
   });
 }
