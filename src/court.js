@@ -348,8 +348,8 @@
     }
     free(dc);
 
-    // 6) 렌즈: 채도를 조금 덜고 옅은 빛 기운(공기)을 얹어 부드럽게 + 가장자리는 살짝만 어둡게 + 고운 필름 결
-    ctx.globalCompositeOperation = 'saturation'; ctx.globalAlpha = .18; ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, W, H);
+    // 6) 렌즈: 채도를 아주 조금만 덜고 옅은 빛 기운(공기)을 얹어 부드럽게 + 가장자리는 살짝만 어둡게 + 고운 필름 결
+    ctx.globalCompositeOperation = 'saturation'; ctx.globalAlpha = .05; ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, W, H);
     ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = 1;
     ctx.fillStyle = dayK > .5 ? 'rgba(255,236,214,.07)' : 'rgba(200,180,230,.06)'; ctx.fillRect(0, 0, W, H);
     const vg = ctx.createRadialGradient(W / 2, H * .5, H * .4, W / 2, H * .5, W * .8);

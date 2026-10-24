@@ -64,12 +64,12 @@
 }
 [data-theme="livery"] .settings h2 { font-weight: 400; font-style: italic; font-size: 26px; text-transform: uppercase; }
 [data-theme="court"] {
-  --set-bg: color-mix(in oklab, #1b3a25 calc(var(--ct-k) * 100%), #23203e); --set-ink: var(--ct-ink); --set-sub: var(--ct-sub); --set-line: var(--ct-line);
-  --set-field: rgba(0, 0, 0, .25); --set-acc: var(--ct-ball); --set-acc-ink: #1b2412;
-  --set-r: 0px; --set-r-in: 0px; --set-border: 1px solid var(--ct-paint); --set-shadow: var(--ct-shx) var(--ct-shy) 48px -10px var(--ct-shadow);
-  --set-head: 'Archivo Wide', sans-serif;
+  --set-bg: var(--ct-solid); --set-ink: var(--ct-ink); --set-sub: var(--ct-sub); --set-line: var(--ct-hair);
+  --set-field: var(--ct-well); --set-acc: var(--ct-ink); --set-acc-ink: #8f3f2e;
+  --set-r: 2px; --set-r-in: 2px; --set-border: 0; --set-shadow: inset 0 3px 0 var(--ct-tape), var(--ct-shx) var(--ct-shy) 44px -12px var(--ct-shadow);
+  --set-head: 'Outfit', sans-serif;
 }
-[data-theme="court"] .settings h2 { font-stretch: 100%; font-weight: 700; font-size: 22px; letter-spacing: .08em; text-transform: uppercase; }
+[data-theme="court"] .settings h2 { font-weight: 200; font-size: 30px; letter-spacing: -0.02em; }
 [data-theme="film"] {
   --set-bg: #1d140f; --set-ink: #f4e9d3; --set-sub: rgba(244, 233, 211, .65); --set-line: rgba(244, 233, 211, .18);
   --set-field: rgba(0, 0, 0, .3); --set-acc: #e0432e; --set-acc-ink: #fff;

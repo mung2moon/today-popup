@@ -1,133 +1,132 @@
 /*
  * COURT: 코트 위에 선 숫자 조형물의 그림자가 시계인 테마 (배경은 wall 의 court.js).
- * 판은 각진 반투명 판 — 모서리 없음, 안쪽에 옅은 코트 선. 배경과 밝기가 크게 다르지 않은 중간 톤으로 비치고, 선·강조색은 누그러뜨렸다.
+ * 판은 '코트의 클레이로 빚은 판' — 바닥과 같은 흙빛이라 배경에 녹아들고, 위 가장자리에 네트의 흰 띠 하나.
+ * 글자는 얇은 숫자(Outfit 200)와 경기 기록지 같은 고정폭 라벨(Plex Mono), 할 일은 기록지처럼 가는 줄로 나뉜다.
+ * 진행은 점수를 세는 눈금. 모서리는 2px 로 거의 각지게.
  * 시간에 따라 반응한다 (court-tab.js 가 1분마다 --ct-k·--ct-gold·그림자 방향을 정한다):
- *   낮 = 하드코트 초록, 해 지기 전 = 올리브빛으로 따뜻하게, 밤 = 바탕과 같은 황혼 보라 + 조명의 호박색.
+ *   낮 = 햇빛 받은 클레이 + 코트 초록 강조, 해 지기 전 = 더 주황빛, 밤 = 황혼 속 자줏빛 흙 + 조명의 호박색 강조.
  *   판 그림자는 바탕의 숫자 그림자처럼 해 반대쪽으로 진다
  */
-@font-face { font-family: 'Archivo Wide'; font-weight: 100 900; font-stretch: 62% 125%; font-display: block; src: url(../fonts/ArchivoVar.woff2) format('woff2'); }
+@font-face { font-family: 'Plex Mono'; font-weight: 400; font-display: block; src: url(../fonts/PlexMono.woff2) format('woff2'); }
+@font-face { font-family: 'Plex Mono'; font-weight: 500; font-display: block; src: url(../fonts/PlexMono-Medium.woff2) format('woff2'); }
 
 [data-theme="court"] {
   --ct-k: 1; --ct-gold: 0; --ct-shx: 0px; --ct-shy: -6px;
-  --ct-day: color-mix(in oklab, rgba(44, 60, 40, .66), rgba(78, 64, 40, .66) calc(var(--ct-gold) * 60%));
-  --ct-bg: color-mix(in oklab, var(--ct-day) calc(var(--ct-k) * 100%), rgba(40, 36, 70, .62));
-  --ct-solid: color-mix(in oklab, rgba(44, 58, 40, .9) calc(var(--ct-k) * 100%), rgba(40, 36, 70, .9));
-  --ct-deep: color-mix(in oklab, rgba(20, 30, 18, .3) calc(var(--ct-k) * 100%), rgba(18, 14, 38, .32));
-  --ct-ink: color-mix(in oklab, #f6f3ea calc(var(--ct-k) * 100%), #f4ead8);
-  --ct-sub: color-mix(in oklab, rgba(246, 243, 234, .66) calc(var(--ct-k) * 100%), rgba(244, 234, 216, .62));
-  --ct-paint: color-mix(in oklab, rgba(255, 255, 255, .3) calc(var(--ct-k) * 100%), rgba(220, 212, 255, .26));
-  --ct-line: color-mix(in oklab, rgba(255, 255, 255, .14) calc(var(--ct-k) * 100%), rgba(220, 212, 255, .14));
-  --ct-hot: color-mix(in oklab, #f0a98a calc(var(--ct-k) * 100%), #ffc996);    /* 낮 = 옅은 클레이, 밤 = 조명 */
-  --ct-ball: #dfe39a;                                                          /* 테니스 공 색을 누그러뜨린 것 */
-  --ct-led: #e9eba8;
-  --ct-shadow: color-mix(in oklab, rgba(30, 30, 60, .26) calc(var(--ct-k) * 100%), rgba(12, 8, 28, .3));
-  --wide: 'Archivo Wide', 'Pretendard Variable', sans-serif;
+  --ct-day: color-mix(in oklab, rgba(146, 62, 44, .84), rgba(164, 84, 40, .84) calc(var(--ct-gold) * 60%));
+  --ct-bg: color-mix(in oklab, var(--ct-day) calc(var(--ct-k) * 100%), rgba(80, 50, 86, .82));
+  --ct-solid: color-mix(in oklab, #8f3f2e calc(var(--ct-k) * 100%), #4e3354);
+  --ct-ink: #f8eee3;
+  --ct-sub: rgba(248, 238, 227, .64);
+  --ct-hair: rgba(248, 238, 227, .2);
+  --ct-well: rgba(40, 14, 10, .16);
+  --ct-tape: #f3ece0;
+  --ct-acc: color-mix(in oklab, #cfe6a8 calc(var(--ct-k) * 100%), #ffc58f);    /* 낮 = 코트 초록, 밤 = 조명 */
+  --ct-shadow: color-mix(in oklab, rgba(60, 20, 20, .3) calc(var(--ct-k) * 100%), rgba(16, 8, 28, .34));
+  --thin: 'Outfit', 'Pretendard Variable', sans-serif;
+  --mono: 'Plex Mono', 'Pretendard Variable', monospace;
   --sk-base: rgba(255, 255, 255, .07);
   --sk-hi: rgba(255, 255, 255, .16);
-  --sheet-r: 0px;
+  --sheet-r: 2px;
   color: var(--ct-ink);
 }
 [data-theme="court"] body { color: var(--ct-ink); }
 
-/* --- 판: 각진 반투명 판. 안쪽 9px 에 옅은 코트 선, 그림자는 해 반대쪽으로 넓고 옅게 ------------------ */
+/* --- 판: 흙빛 반투명, 위 가장자리에 네트 띠(3px), 그림자는 해 반대쪽으로 ------------------------------ */
 [data-theme="court"] .glass {
-  padding: 24px; border-radius: 0;
+  padding: 26px 26px 22px; border-radius: 2px; border: 0;
   background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .06 0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E"),
-    linear-gradient(170deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, 0) 45%, rgba(0, 0, 0, .06)),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .9 0 0 0 0 .8 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, rgba(255, 230, 210, .06), rgba(0, 0, 0, .05)),
     linear-gradient(var(--ct-bg), var(--ct-bg));
-  border: 0;
-  outline: 1px solid var(--ct-paint); outline-offset: -9px;
-  box-shadow: var(--ct-shx) var(--ct-shy) 48px -10px var(--ct-shadow), inset 0 0 0 1px rgba(255, 255, 255, .1);
-  transition: box-shadow 2s ease, outline-color 2s ease;
+  box-shadow: inset 0 3px 0 var(--ct-tape), inset 0 4px 0 rgba(0, 0, 0, .12),
+    var(--ct-shx) var(--ct-shy) 44px -12px var(--ct-shadow);
+  transition: box-shadow 2s ease;
 }
-[data-theme="court"] .panel { grid-template-columns: 236px 1fr; gap: 0; }
-[data-theme="court"] .wing { padding: 22px 20px; }
+[data-theme="court"] .panel { grid-template-columns: 236px 1fr; gap: 28px; }
+[data-theme="court"] .wing { padding: 24px 20px 20px; }
 
-/* 왼쪽: 인사·시계·날씨·남은 개수. 오른쪽 할 일과는 코트 가운데 선처럼 흰 세로줄로 나뉜다 */
-[data-theme="court"] .hello { padding: 4px 22px 4px 8px; border-right: 1px solid var(--ct-paint); margin-right: 18px; }
-[data-theme="court"] .greet { font-family: 'Outfit', sans-serif; font-size: 11.5px; font-weight: 600; letter-spacing: .22em; text-transform: uppercase; color: var(--ct-sub); }
-[data-theme="court"] .greet b { display: block; margin-top: 3px; font-family: var(--wide); font-stretch: 100%; font-weight: 600; font-size: 18px; letter-spacing: .02em; text-transform: none; color: var(--ct-ink); }
+/* 왼쪽: 작은 인사, 얇고 큰 시계, 기록지 라벨 같은 날짜 */
+[data-theme="court"] .hello { padding: 0 0 0 4px; }
+[data-theme="court"] .greet { font-family: var(--mono); font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--ct-sub); }
+[data-theme="court"] .greet b { display: block; margin-top: 6px; font-family: var(--thin); font-weight: 500; font-size: 22px; letter-spacing: 0; text-transform: none; color: var(--ct-ink); }
 [data-theme="court"] .clock {
-  margin-top: 10px; font-family: var(--wide); font-stretch: 87.5%; font-weight: 700; font-size: 72px; line-height: .92;
-  letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--ct-ink);
+  margin-top: 6px; font-family: var(--thin); font-weight: 200; font-size: 86px; line-height: .95;
+  letter-spacing: -0.04em; font-variant-numeric: tabular-nums; color: var(--ct-ink);
 }
-[data-theme="court"] .clock .c { color: var(--ct-ball); }
-[data-theme="court"] .date { font-family: 'Outfit', sans-serif; font-size: 12px; font-weight: 500; letter-spacing: .24em; text-transform: uppercase; color: var(--ct-sub); margin-top: 8px; }
-[data-theme="court"] .weather { margin-top: 12px; }
-[data-theme="court"] .weather svg { stroke: var(--ct-ink); width: 26px; height: 26px; }
-[data-theme="court"] .weather .temp { font-family: var(--wide); font-stretch: 87.5%; font-weight: 700; font-size: 26px; color: var(--ct-ink); }
+[data-theme="court"] .clock .c { color: var(--ct-acc); }
+[data-theme="court"] .date { font-family: var(--mono); font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--ct-sub); margin-top: 6px; }
+[data-theme="court"] .weather { margin-top: 14px; }
+[data-theme="court"] .weather svg { stroke: var(--ct-ink); stroke-width: 1.4; width: 24px; height: 24px; }
+[data-theme="court"] .weather .temp { font-family: var(--thin); font-weight: 300; font-size: 28px; color: var(--ct-ink); }
 [data-theme="court"] .weather .desc { color: var(--ct-sub); }
 [data-theme="court"] .headline { display: none; }
-/* 남은 개수: 옅은 칸에 공 색 숫자 (점수판 느낌만) */
-[data-theme="court"] .count { display: flex; align-items: center; gap: 12px; margin-top: auto; font-family: 'Outfit', sans-serif; font-size: 11px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: var(--ct-sub); }
-[data-theme="court"] .count b {
-  min-width: 44px; padding: 3px 9px 1px; text-align: center;
-  font-family: var(--wide); font-stretch: 87.5%; font-weight: 700; font-size: 26px; line-height: 1.1; font-variant-numeric: tabular-nums;
-  color: var(--ct-led); background: var(--ct-deep);
-}
-/* 진행: 손잡이 없는 머리카락 굵기 선 (끌 수 있는 막대처럼 보이지 않게) */
-[data-theme="court"] .progress { display: block; height: 1px; margin: 12px 6px 4px 0; background: var(--ct-line); }
-[data-theme="court"] .progress i { display: block; height: 100%; background: var(--ct-ball); opacity: .8; transition: width .6s var(--ease-out); }
+/* 남은 개수: 얇은 큰 숫자 + 고정폭 라벨 (칸 없이) */
+[data-theme="court"] .count { display: flex; align-items: baseline; gap: 10px; margin-top: auto; font-family: var(--mono); font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--ct-sub); }
+[data-theme="court"] .count b { font-family: var(--thin); font-weight: 200; font-size: 40px; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--ct-ink); }
+/* 진행: 점수를 세는 눈금. 끝난 만큼 눈금이 밝아진다 (막대·손잡이가 없어 끌 수 있어 보이지 않는다) */
+[data-theme="court"] .progress { display: block; height: 9px; margin: 10px 0 2px; background: repeating-linear-gradient(90deg, var(--ct-hair) 0 1.5px, transparent 1.5px 7px); }
+[data-theme="court"] .progress i { display: block; height: 100%; background: repeating-linear-gradient(90deg, var(--ct-acc) 0 1.5px, transparent 1.5px 7px); transition: width .6s var(--ease-out); }
 
-/* 카드: 바탕 없이 판에 바로. 머리글은 넓은 굵은 대문자 + 공 하나 */
-[data-theme="court"] .card { background: none; border: 0; border-radius: 0; padding: 4px 0; box-shadow: none; }
-[data-theme="court"] .card h2 { font-size: 0; padding: 2px 4px 12px; }
-[data-theme="court"] .card h2::after {
-  content: attr(data-en); display: inline-flex; align-items: center; gap: 10px;
-  font-family: var(--wide); font-stretch: 100%; font-weight: 700; font-size: 13.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--ct-ink);
-}
-[data-theme="court"] .card h2::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 10px; border-radius: 50%; vertical-align: 2px; background: var(--ct-ball); opacity: .85; }
+/* 카드: 바탕 없이. 머리글은 번호 + 고정폭 대문자, 할 일은 기록지처럼 가는 줄 */
+[data-theme="court"] .card { background: none; border: 0; border-radius: 0; padding: 0; box-shadow: none; }
+[data-theme="court"] .card h2 { font-size: 0; padding: 0 2px 10px; border-bottom: 1px solid var(--ct-hair); margin-bottom: 4px; }
+[data-theme="court"] .card h2::before { font-family: var(--mono); font-size: 10.5px; letter-spacing: .14em; color: var(--ct-acc); margin-right: 12px; }
+[data-theme="court"] .card.projects h2::before { content: '01'; }
+[data-theme="court"] .card.todo h2::before { content: '02'; }
+[data-theme="court"] .card h2::after { content: attr(data-en); font-family: var(--mono); font-weight: 500; font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--ct-ink); }
 
-[data-theme="court"] .todo li { color: var(--ct-ink); border-radius: 0; }
-[data-theme="court"] .todo li:hover { background: rgba(255, 255, 255, .07); }
-[data-theme="court"] .todo li.group { font-family: 'Outfit', sans-serif; font-size: 10.5px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: var(--ct-hot); }
-[data-theme="court"] .box { border-radius: 0; border: 1.5px solid rgba(255, 255, 255, .45); }
-[data-theme="court"] .box svg { stroke: #1b2412; }
-[data-theme="court"] .todo li.done .box { background: var(--ct-ball); border-color: var(--ct-ball); }
-[data-theme="court"] .todo li.done .t { color: var(--ct-sub); opacity: .7; text-decoration: line-through rgba(255, 255, 255, .4); }
-[data-theme="court"] .todo code { background: rgba(255, 255, 255, .1); color: var(--ct-ink); border-radius: 0; }
+[data-theme="court"] .todo li { color: var(--ct-ink); border-radius: 0; border-bottom: 1px solid var(--ct-hair); }
+[data-theme="court"] .todo li:hover { background: var(--ct-well); }
+[data-theme="court"] .todo li.group { border-bottom: 0; padding-top: 14px; font-family: var(--mono); font-size: 10px; letter-spacing: .14em; text-transform: lowercase; color: var(--ct-acc); }
+[data-theme="court"] .box { width: 15px; height: 15px; border-radius: 1px; border: 1px solid rgba(248, 238, 227, .6); }
+[data-theme="court"] .box svg { stroke: #8f3f2e; }
+[data-theme="court"] .todo li.done .box { background: var(--ct-ink); border-color: var(--ct-ink); }
+[data-theme="court"] .todo li.done .t { color: var(--ct-sub); text-decoration: line-through rgba(248, 238, 227, .45); }
+[data-theme="court"] .todo code { font-family: var(--mono); background: var(--ct-well); color: var(--ct-ink); border-radius: 1px; }
 
-[data-theme="court"] .projects li { color: var(--ct-ink); border-radius: 0; }
-[data-theme="court"] .projects li:hover { background: rgba(255, 255, 255, .07); }
-[data-theme="court"] .projects .s { font-family: 'Outfit', sans-serif; font-size: 10.5px; font-weight: 600; letter-spacing: .06em; padding: 2px 8px; border-radius: 0; background: rgba(255, 255, 255, .08); border: 0; }
-[data-theme="court"] .s.active { color: var(--ct-ball); }
-[data-theme="court"] .s.wait { color: var(--ct-hot); }
+/* 프로젝트: 상태는 칩 대신 점 하나 + 고정폭 글자 */
+[data-theme="court"] .projects li { color: var(--ct-ink); border-radius: 0; border-bottom: 1px solid var(--ct-hair); }
+[data-theme="court"] .projects li:hover { background: var(--ct-well); }
+[data-theme="court"] .projects .s { display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 10px; letter-spacing: .04em; padding: 0; border-radius: 0; background: none; border: 0; }
+[data-theme="court"] .projects .s::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+[data-theme="court"] .s.active { color: var(--ct-acc); }
+[data-theme="court"] .s.wait { color: #ffd2a6; }
 [data-theme="court"] .s.plan { color: var(--ct-ink); }
-[data-theme="court"] .s.paused, [data-theme="court"] .s.done { color: var(--ct-sub); opacity: .7; }
+[data-theme="court"] .s.paused, [data-theme="court"] .s.done { color: var(--ct-sub); }
 [data-theme="court"] .wing .card.projects h2 { padding: 0 2px 10px; }
-[data-theme="court"] .wing .card.projects li { padding-left: 4px; padding-right: 2px; }
+[data-theme="court"] .wing .card.projects li { padding-left: 2px; padding-right: 2px; }
 
 /* --- 음악 탭 ------------------------------------------------------------------- */
-[data-theme="court"] .mu-head { opacity: 1; }
-[data-theme="court"] .mu-head span { font-family: var(--wide); font-stretch: 100%; font-weight: 700; letter-spacing: .16em; color: var(--ct-ink); }
-[data-theme="court"] .mu-head em { color: var(--ct-sub); }
-[data-theme="court"] .mu-art { border-radius: 0; box-shadow: 0 10px 24px -12px rgba(0, 0, 0, .45); }
-[data-theme="court"] .mu-title { font-family: var(--wide); font-stretch: 87.5%; font-weight: 700; font-size: 18px; line-height: 1.3; }
-[data-theme="court"] .music.idle .mu-title { font-size: 14px; }
-[data-theme="court"] .mu-artist { color: var(--ct-sub); opacity: 1; }
-[data-theme="court"] .mu-bar { border-radius: 0; height: 1px; background: var(--ct-line); }
-[data-theme="court"] .mu-bar i { background: var(--ct-ball); }
-[data-theme="court"] .mu-ctl button { border-radius: 0; }
-[data-theme="court"] .mu-ctl .mu-play { background: rgba(246, 243, 234, .14); color: var(--ct-ink); box-shadow: inset 0 0 0 1px var(--ct-paint); }
-[data-theme="court"] .wing-soon { color: var(--ct-ink); border-radius: 0; }
+[data-theme="court"] .mu-head { opacity: 1; padding-bottom: 10px; border-bottom: 1px solid var(--ct-hair); }
+[data-theme="court"] .mu-head span { font-family: var(--mono); font-weight: 500; font-size: 10.5px; letter-spacing: .14em; color: var(--ct-ink); }
+[data-theme="court"] .mu-head span::before { content: '03'; margin-right: 12px; color: var(--ct-acc); font-weight: 400; }
+[data-theme="court"] .mu-head em { font-family: var(--mono); font-size: 10px; color: var(--ct-sub); }
+[data-theme="court"] .mu-art { border-radius: 1px; box-shadow: none; }
+[data-theme="court"] .mu-title { font-family: var(--thin); font-weight: 500; font-size: 17px; line-height: 1.3; }
+[data-theme="court"] .music.idle .mu-title { font-size: 13px; font-weight: 400; }
+[data-theme="court"] .mu-artist { font-family: var(--mono); font-size: 10.5px; color: var(--ct-sub); opacity: 1; }
+[data-theme="court"] .mu-bar { border-radius: 0; height: 1px; background: var(--ct-hair); }
+[data-theme="court"] .mu-bar i { background: var(--ct-ink); }
+[data-theme="court"] .mu-ctl button { border-radius: 50%; }
+[data-theme="court"] .mu-ctl .mu-play { background: var(--ct-ink); color: #8f3f2e; }
+[data-theme="court"] .wing-soon { color: var(--ct-ink); border-radius: 2px; border-width: 1px; }
 
 /* --- 손잡이 ---------------------------------------------------------------------- */
-[data-theme="court"] .tuck, [data-theme="court"] .reveal { border-radius: 0; background: var(--ct-solid); color: var(--ct-ink); border: 1px solid var(--ct-paint); }
+[data-theme="court"] .tuck, [data-theme="court"] .reveal { border-radius: 2px; background: var(--ct-solid); color: var(--ct-ink); border: 0; box-shadow: inset 0 2px 0 var(--ct-tape), 0 8px 20px -10px var(--ct-shadow); font-family: var(--mono); font-size: 11px; letter-spacing: .06em; }
 [data-theme="court"] .tuck path { stroke: var(--ct-ink); }
-[data-theme="court"] .reveal .dot { border-radius: 0; background: var(--ct-ball); color: #1b2412; }
-[data-theme="court"] .grabber::before { border-radius: 0; background: var(--ct-paint); }
-[data-theme="court"] .grabber:hover::before, [data-theme="court"] .armed .grabber::before { background: var(--ct-ball); }
+[data-theme="court"] .reveal .dot { border-radius: 2px; background: var(--ct-ink); color: #8f3f2e; }
+[data-theme="court"] .grabber::before { border-radius: 1px; background: var(--ct-tape); opacity: .7; }
+[data-theme="court"] .grabber:hover::before, [data-theme="court"] .armed .grabber::before { background: var(--ct-acc); opacity: 1; }
 
 /* --- 펼친 영역 ------------------------------------------------------------------- */
-[data-theme="court"] .tile, [data-theme="court"] .pin { border-radius: 0; background: var(--ct-deep); border: 1px solid var(--ct-line); color: var(--ct-ink); box-shadow: none; }
-[data-theme="court"] .tile em, [data-theme="court"] .pin em { color: var(--ct-ball); }
-[data-theme="court"] .totop { border-radius: 0; background: var(--ct-solid); color: var(--ct-ink); box-shadow: inset 0 0 0 1px var(--ct-paint); }
-[data-theme="court"] .pull-hint { color: var(--ct-ink); }
+[data-theme="court"] .tile, [data-theme="court"] .pin { border-radius: 2px; background: var(--ct-well); border: 1px solid var(--ct-hair); color: var(--ct-ink); box-shadow: none; }
+[data-theme="court"] .tile em, [data-theme="court"] .pin em { font-family: var(--mono); font-style: normal; color: var(--ct-acc); }
+[data-theme="court"] .totop { border-radius: 2px; background: var(--ct-ink); color: #8f3f2e; }
+[data-theme="court"] .pull-hint { font-family: var(--mono); color: var(--ct-ink); }
 [data-theme="court"] .more.glass { overflow-x: hidden; overflow-y: auto; }
 
-/* --- 인사: 넓고 굵은 흰 대문자, 아래에 공 색 줄 하나 ------------------------------------------- */
-[data-theme="court"] .intro h1 { font-family: var(--wide); font-stretch: 100%; font-weight: 700; font-size: 76px; line-height: 1; letter-spacing: -0.01em; text-transform: uppercase; color: #f6f3ea; text-shadow: 0 8px 30px rgba(0, 0, 0, .45); }
-[data-theme="court"] .intro .n { color: var(--ct-ball); }
-[data-theme="court"] .intro .line { height: 2px; width: 120px; margin: 22px auto 0; border-radius: 0; filter: none; -webkit-mask-image: none; mask-image: none; background: #f6f3ea; }
-[data-theme="court"] .intro p { font-family: 'Outfit', sans-serif; font-size: 16px; font-weight: 600; letter-spacing: .34em; text-transform: uppercase; color: #f6f3ea; text-shadow: 0 2px 12px rgba(0, 0, 0, .6); }
+/* --- 인사: 얇고 큰 글자, 이름만 조금 굵게, 아래에 네트 띠 같은 줄 ------------------------------------- */
+[data-theme="court"] .intro h1 { font-family: var(--thin); font-weight: 200; font-size: 96px; line-height: 1; letter-spacing: -0.03em; color: #f8eee3; text-shadow: 0 6px 30px rgba(40, 10, 10, .4); }
+[data-theme="court"] .intro .n { font-weight: 500; }
+[data-theme="court"] .intro .line { height: 3px; width: 150px; margin: 20px auto 0; border-radius: 0; filter: none; -webkit-mask-image: none; mask-image: none; background: #f3ece0; }
+[data-theme="court"] .intro p { font-family: var(--mono); font-size: 13px; letter-spacing: .2em; text-transform: uppercase; color: #f8eee3; text-shadow: 0 2px 12px rgba(40, 10, 10, .6); }
