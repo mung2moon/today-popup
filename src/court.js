@@ -169,8 +169,15 @@
       s.globalAlpha = 1; s.lineWidth = 2.6 * DPR; s.beginPath(); for (let y = -ny; y <= ny + .01; y += ny / 8) s.lineTo(...top(y)); s.stroke();
       for (const y of [-ny, ny]) { s.beginPath(); s.moveTo(...P(0, y, 0)); s.lineTo(...top(y)); s.lineWidth = 3.4 * DPR; s.stroke(); }
       s.globalCompositeOperation = 'source-in'; s.fillStyle = color; s.fillRect(0, 0, W, H);
+      // 반그림자: 숫자 발치는 또렷하고 멀어질수록 퍼진다. 크게 흐린 판 위에, 발치 쪽만 남긴 또렷한 판을 겹쳐 한 장으로 만든 뒤 곱한다
+      const [mc2, m2] = layer(); m2.filter = `blur(${blur * 4 * DPR}px)`; m2.drawImage(sc, 0, 0); m2.filter = 'none';
+      const [tc, t] = layer(); t.filter = `blur(${blur * DPR}px)`; t.drawImage(sc, 0, 0); t.filter = 'none';
+      const baseY = P(0, Y0, 0)[1], fade = t.createLinearGradient(0, baseY, 0, baseY - 9 * S);
+      fade.addColorStop(0, '#000'); fade.addColorStop(1, 'rgba(0,0,0,0)');
+      t.globalCompositeOperation = 'destination-in'; t.fillStyle = fade; t.fillRect(0, 0, W, H);
+      m2.drawImage(tc, 0, 0); free(tc);
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = alpha;
-      ctx.filter = `blur(${blur * DPR}px)`; ctx.drawImage(sc, 0, 0);
+      ctx.drawImage(mc2, 0, 0); free(mc2);
       // 작은 소품의 그림자는 덜 흐리게
       s.setTransform(1, 0, 0, 1, 0, 0); s.globalCompositeOperation = 'source-over'; s.clearRect(0, 0, W, H);
       propShadows(s, off);
@@ -274,9 +281,12 @@
     }
     free(dc);
 
-    // 6) 렌즈: 가장자리 어둡게 + 고운 필름 결
-    const vg = ctx.createRadialGradient(W / 2, H * .5, H * .35, W / 2, H * .5, W * .75);
-    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.35)');
+    // 6) 렌즈: 채도를 조금 덜고 옅은 빛 기운(공기)을 얹어 부드럽게 + 가장자리는 살짝만 어둡게 + 고운 필름 결
+    ctx.globalCompositeOperation = 'saturation'; ctx.globalAlpha = .18; ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = 1;
+    ctx.fillStyle = dayK > .5 ? 'rgba(255,236,214,.07)' : 'rgba(200,180,230,.06)'; ctx.fillRect(0, 0, W, H);
+    const vg = ctx.createRadialGradient(W / 2, H * .5, H * .4, W / 2, H * .5, W * .8);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.2)');
     ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
     ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = .1; ctx.fillStyle = ctx.createPattern(grainTile, 'repeat'); ctx.fillRect(0, 0, W, H);
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
