@@ -9,7 +9,7 @@
   const rgb = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 
   const box = document.querySelector('.scene.court');
-  const TILT = 8 * R, LONG = 3.1;
+  const TILT = 8 * R;
   const CW = 23.77, CH = 10.97;                                    // 복식 코트
   const FPX = 100, HM = 5.2, DEPTH = .7, Y0 = -CH / 2 - 4.2;       // 숫자: 높이 5.2m, 두께 0.7m, 코트 남쪽 4.2m 앞 클레이 위
   const LAMP = { x: 2, y: -27, h: 9 };                              // 밤 조명: 카메라 뒤쪽 높은 기둥 하나
@@ -174,6 +174,9 @@
   // --- 한 장 그리기 ----------------------------------------------------------------------------
   function render(now) {
     const { dayK, dev, golden } = courtSun(now), nightK = 1 - dayK;
+    // 해 그림자는 해가 낮아질수록(아침·늦은 오후) 길어지고, 일몰 직전까지 진하게 남는다. 조명 그림자는 해 그림자가 거의 사라진 뒤에 나타난다
+    const LONG = 3.1 * (1 + .6 * golden);
+    const sunVis = clamp(dayK / .35, 0, 1), lampVis = clamp((.45 - dayK) / .45, 0, 1);
     const sx = sin(dev), sy = cos(dev);
     const [cv, ctx] = layer();
     const fnt = (c) => { c.font = FONT; c.fontStretch = 'semi-condensed'; c.textBaseline = 'alphabetic'; };
@@ -242,11 +245,10 @@
       ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = dayK; ctx.fillStyle = rgb(sunTint); ctx.fillRect(0, 0, W, H);
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
       off = (x, y, h) => [h * LONG * sx, h * LONG * sy];
-      shadow(sunMap, '#3e4470', dayK * mix(.6, .66, golden), mix(1.2, 2, golden));
+      shadow(sunMap, '#3e4470', sunVis * mix(.62, .7, golden), 1.1);
     }
     //    밤(늘 황혼): 푸른 보랏빛으로 어둡게 + 남쪽 조명의 따뜻한 빛 + 그 조명의 그림자 하나 + 서쪽 하늘의 노을빛
     if (nightK > 0) {
-      ctx.globalCompositeOperation = 'saturation'; ctx.globalAlpha = nightK * .15; ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, W, H);
       const tw = ctx.createLinearGradient(0, 0, 0, H);
       tw.addColorStop(0, '#5f78c0'); tw.addColorStop(.6, '#7c88c4'); tw.addColorStop(1, '#9c90bc');
       ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = nightK; ctx.fillStyle = tw; ctx.fillRect(0, 0, W, H);
@@ -260,7 +262,7 @@
       ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
       off = (x, y, h) => { const k = h / (LAMP.h - h); return [(x - LAMP.x) * k, (y - LAMP.y) * k]; };
-      shadow(lampMap, '#241a3a', nightK * .6, 2.4);
+      shadow(lampMap, '#241a3a', lampVis * .6, 2.4);
       const glow = ctx.createRadialGradient(-W * .1, -H * .2, 0, -W * .1, -H * .2, W * .95);
       glow.addColorStop(0, 'rgba(255,128,96,.5)'); glow.addColorStop(.45, 'rgba(236,110,140,.2)'); glow.addColorStop(1, 'rgba(200,100,160,0)');
       ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = nightK; ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
@@ -348,8 +350,7 @@
     }
     free(dc);
 
-    // 6) 렌즈: 채도를 아주 조금만 덜고 옅은 빛 기운(공기)을 얹어 부드럽게 + 가장자리는 살짝만 어둡게 + 고운 필름 결
-    ctx.globalCompositeOperation = 'saturation'; ctx.globalAlpha = .05; ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, W, H);
+    // 6) 렌즈: 옅은 빛 기운(공기)을 얹어 부드럽게 + 가장자리는 살짝만 어둡게 + 고운 필름 결
     ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = 1;
     ctx.fillStyle = dayK > .5 ? 'rgba(255,236,214,.07)' : 'rgba(200,180,230,.06)'; ctx.fillRect(0, 0, W, H);
     const vg = ctx.createRadialGradient(W / 2, H * .5, H * .4, W / 2, H * .5, W * .8);
@@ -357,7 +358,9 @@
     ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
     ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = .1; ctx.fillStyle = ctx.createPattern(grainTile, 'repeat'); ctx.fillRect(0, 0, W, H);
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-    const out = keystone(cv); free(cv);
+    // 채도: 낮은 조금, 밤(늘 황혼)은 더 많이 올린다
+    const [vc, v] = layer(); v.filter = `saturate(${mix(1.38, 1.12, dayK).toFixed(2)})`; v.drawImage(cv, 0, 0); free(cv);
+    const out = keystone(vc); free(vc);
     return out;
   }
 
