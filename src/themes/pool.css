@@ -1,0 +1,126 @@
+/*
+ * POOL: 물 사진 바닥에 떠 있는 숫자의 그림자가 시계인 테마 (배경은 wall 의 pool.js).
+ * 판은 '물속의 또 다른 그림자' — 바탕의 숫자 그림자와 같은 짙은 청록을 반투명하게 깔아, 밝은 물 위에서도 글자가 읽힌다.
+ * 모서리는 둥글게(튜브·물방울), 위 가장자리에 물빛이 비친 얇은 밝은 테 하나.
+ * 글자는 바탕 숫자와 같은 굵은 Archivo(800, 약간 좁게). 라벨은 같은 글꼴의 작은 대문자.
+ * 강조색은 사진 속 귤의 주황. 진행은 레인 로프의 구슬, 체크 칸은 물방울처럼 동그랗다.
+ * 해가 움직이지 않는 테마라 시간에 따라 바뀌지 않는다
+ */
+@font-face { font-family: 'Archivo Wide'; font-weight: 100 900; font-stretch: 62% 125%; font-display: block; src: url(../fonts/ArchivoVar.woff2) format('woff2'); }
+
+[data-theme="pool"] {
+  --pl-solid: #0a3f5a;                                  /* 바탕 숫자 그림자 색 (사진 속 귤 그림자보다 한 단계 밝게) */
+  --pl-op: .8;
+  --pl-bg: color-mix(in srgb, var(--pl-solid) calc(var(--pl-op) * 100%), transparent);
+  --pl-ink: #eef8fb;
+  --pl-sub: rgba(238, 248, 251, .64);
+  --pl-hair: rgba(238, 248, 251, .16);
+  --pl-well: rgba(0, 22, 36, .24);
+  --pl-rim: rgba(190, 238, 255, .32);
+  --pl-acc: #ffa53a;                                    /* 귤 */
+  --pl-acc-ink: #0a3f5a;
+  --pl-shadow: rgba(4, 38, 58, .5);
+  --bold: 'Archivo Wide', 'Pretendard Variable', sans-serif;
+  --sk-base: rgba(255, 255, 255, .07);
+  --sk-hi: rgba(255, 255, 255, .16);
+  --sheet-r: 22px;
+  color: var(--pl-ink);
+}
+[data-theme="pool"] body { color: var(--pl-ink); }
+/* 작은 대문자 라벨 (여러 곳에서 같은 모양) */
+[data-theme="pool"] :is(.greet, .date, .count, .mu-head span, .projects .s, .todo li.group), [data-theme="pool"] .card h2::after { font-family: var(--bold); font-weight: 700; font-stretch: 100%; font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; }
+
+/* --- 판: 짙은 청록 반투명, 둥근 모서리, 위에 물빛 테, 왼쪽 위에서 비친 옅은 빛 ------------------------------- */
+[data-theme="pool"] .glass {
+  padding: 26px 26px 22px; border-radius: 22px; border: 0;
+  background:
+    radial-gradient(120% 70% at 15% -10%, rgba(170, 230, 255, .14), transparent 60%),
+    linear-gradient(var(--pl-bg), var(--pl-bg));
+  box-shadow: inset 0 1px 0 var(--pl-rim), inset 0 0 0 1px rgba(190, 238, 255, .07), 0 26px 50px -22px var(--pl-shadow);
+}
+[data-theme="pool"] .panel { grid-template-columns: 236px 1fr; gap: 28px; }
+[data-theme="pool"] .wing { padding: 24px 20px 20px; }
+
+/* 왼쪽: 인사, 굵은 시계 (콜론만 귤색), 날짜 */
+[data-theme="pool"] .hello { padding: 0 0 0 4px; }
+[data-theme="pool"] .greet { color: var(--pl-sub); }
+[data-theme="pool"] .greet b { display: block; margin-top: 6px; font-weight: 800; font-stretch: 87.5%; font-size: 22px; letter-spacing: 0; text-transform: none; color: var(--pl-ink); }
+[data-theme="pool"] .clock {
+  margin-top: 8px; font-family: var(--bold); font-weight: 800; font-stretch: 87.5%; font-size: 76px; line-height: .92;
+  letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--pl-ink);
+}
+[data-theme="pool"] .clock .c { color: var(--pl-acc); }
+[data-theme="pool"] .date { color: var(--pl-sub); margin-top: 6px; }
+[data-theme="pool"] .weather { margin-top: 14px; }
+[data-theme="pool"] .weather svg { stroke: var(--pl-ink); stroke-width: 1.4; width: 24px; height: 24px; }
+[data-theme="pool"] .weather .temp { font-family: var(--bold); font-weight: 800; font-stretch: 87.5%; font-size: 26px; color: var(--pl-ink); }
+[data-theme="pool"] .weather .desc { color: var(--pl-sub); }
+[data-theme="pool"] .headline { display: none; }
+[data-theme="pool"] .count { display: flex; align-items: baseline; gap: 10px; margin-top: auto; color: var(--pl-sub); }
+[data-theme="pool"] .count b { font-family: var(--bold); font-weight: 800; font-stretch: 87.5%; font-size: 36px; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--pl-ink); }
+/* 진행: 레인 로프 구슬. 끝난 만큼 구슬이 귤색이 된다 (막대·손잡이가 없어 끌 수 있어 보이지 않는다) */
+[data-theme="pool"] .progress { display: block; height: 8px; margin: 10px 0 2px; border-radius: 0; background: radial-gradient(circle, var(--pl-hair) 0 2.6px, transparent 3px) 0 50% / 9px 8px repeat-x; }
+[data-theme="pool"] .progress i { display: block; height: 100%; border-radius: 0; background: radial-gradient(circle, var(--pl-acc) 0 2.6px, transparent 3px) 0 50% / 9px 8px repeat-x; transition: width .6s var(--ease-out); }
+
+/* 카드: 바탕 없이. 머리글은 귤 점 하나 + 작은 대문자, 할 일은 가는 줄로 나뉜다 */
+[data-theme="pool"] .card { background: none; border: 0; border-radius: 0; padding: 0; box-shadow: none; }
+[data-theme="pool"] .card h2 { display: flex; align-items: center; font-size: 0; padding: 0 2px 10px; border-bottom: 1px solid var(--pl-hair); margin-bottom: 4px; }
+[data-theme="pool"] .card h2::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--pl-acc); margin-right: 10px; }
+[data-theme="pool"] .card h2::after { content: attr(data-en); color: var(--pl-ink); }
+
+[data-theme="pool"] .todo li { color: var(--pl-ink); font-weight: 600; border-radius: 10px; border-bottom: 1px solid var(--pl-hair); }
+[data-theme="pool"] .todo li:hover { background: var(--pl-well); }
+[data-theme="pool"] .todo li.group { border-bottom: 0; padding-top: 14px; font-size: 10px; text-transform: lowercase; letter-spacing: .08em; color: var(--pl-acc); }
+[data-theme="pool"] .box { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid rgba(238, 248, 251, .6); }
+[data-theme="pool"] .box svg { stroke: var(--pl-acc-ink); }
+[data-theme="pool"] .todo li.done .box { background: var(--pl-acc); border-color: var(--pl-acc); }
+[data-theme="pool"] .todo li.done .t { color: var(--pl-sub); text-decoration: line-through rgba(238, 248, 251, .45); }
+[data-theme="pool"] .todo code { background: var(--pl-well); color: var(--pl-ink); border-radius: 5px; }
+
+/* 프로젝트: 상태는 점 하나 + 작은 대문자 */
+[data-theme="pool"] .projects li { color: var(--pl-ink); font-weight: 600; border-radius: 10px; border-bottom: 1px solid var(--pl-hair); }
+[data-theme="pool"] .projects li:hover { background: var(--pl-well); }
+[data-theme="pool"] .projects .s { display: inline-flex; align-items: center; gap: 6px; font-size: 9.5px; letter-spacing: .08em; padding: 0; border-radius: 0; background: none; border: 0; }
+[data-theme="pool"] .projects .s::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+[data-theme="pool"] .s.active { color: var(--pl-acc); }
+[data-theme="pool"] .s.wait { color: #9fe3f5; }
+[data-theme="pool"] .s.plan { color: var(--pl-ink); }
+[data-theme="pool"] .s.paused, [data-theme="pool"] .s.done { color: var(--pl-sub); }
+[data-theme="pool"] .wing .card.projects h2 { padding: 0 2px 10px; }
+[data-theme="pool"] .wing .card.projects li { padding-left: 2px; padding-right: 2px; }
+
+/* --- 음악 탭 ------------------------------------------------------------------- */
+[data-theme="pool"] .mu-head { opacity: 1; padding-bottom: 10px; border-bottom: 1px solid var(--pl-hair); }
+[data-theme="pool"] .mu-head span { display: inline-flex; align-items: center; color: var(--pl-ink); }
+[data-theme="pool"] .mu-head span::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--pl-acc); margin-right: 10px; }
+[data-theme="pool"] .mu-head em { font-family: var(--bold); font-style: normal; font-size: 10px; color: var(--pl-sub); }
+[data-theme="pool"] .mu-art { border-radius: 14px; box-shadow: 0 10px 24px -12px rgba(0, 0, 0, .5); }
+[data-theme="pool"] .mu-title { font-family: var(--bold); font-weight: 800; font-stretch: 87.5%; font-size: 17px; line-height: 1.3; }
+[data-theme="pool"] .music.idle .mu-title { font-size: 13px; font-weight: 700; }
+[data-theme="pool"] .mu-artist { font-size: 11px; color: var(--pl-sub); opacity: 1; }
+[data-theme="pool"] .mu-bar { border-radius: 2px; height: 2px; background: var(--pl-hair); }
+[data-theme="pool"] .mu-bar i { background: var(--pl-ink); }
+[data-theme="pool"] .mu-ctl button { border-radius: 50%; }
+[data-theme="pool"] .mu-ctl .mu-play { background: var(--pl-acc); color: var(--pl-acc-ink); }
+[data-theme="pool"] .wing-soon { color: var(--pl-ink); border-radius: 16px; border-width: 1px; }
+
+/* --- 손잡이 ---------------------------------------------------------------------- */
+[data-theme="pool"] .tuck, [data-theme="pool"] .reveal { border-radius: 999px; background: var(--pl-solid); color: var(--pl-ink); border: 0; box-shadow: inset 0 1px 0 var(--pl-rim), 0 10px 22px -10px var(--pl-shadow); font-family: var(--bold); font-weight: 700; font-size: 11px; letter-spacing: .06em; }
+[data-theme="pool"] .tuck path { stroke: var(--pl-ink); }
+[data-theme="pool"] .reveal .dot { border-radius: 50%; background: var(--pl-acc); color: var(--pl-acc-ink); }
+[data-theme="pool"] .grabber::before { border-radius: 999px; background: var(--pl-ink); opacity: .55; }
+[data-theme="pool"] .grabber:hover::before, [data-theme="pool"] .armed .grabber::before { background: var(--pl-acc); opacity: 1; }
+
+/* --- 펼친 영역 ------------------------------------------------------------------- */
+[data-theme="pool"] .tile, [data-theme="pool"] .pin { border-radius: 14px; background: var(--pl-well); border: 1px solid var(--pl-hair); color: var(--pl-ink); box-shadow: none; }
+[data-theme="pool"] .tile em, [data-theme="pool"] .pin em { font-family: var(--bold); font-style: normal; color: var(--pl-acc); }
+[data-theme="pool"] .totop { border-radius: 999px; background: var(--pl-acc); color: var(--pl-acc-ink); }
+[data-theme="pool"] .pull-hint { color: var(--pl-ink); }
+[data-theme="pool"] .more.glass { overflow-x: hidden; overflow-y: auto; }
+
+/* --- 인사: 바탕 숫자처럼 짙은 청록 그림자 글자, 이름만 귤색. 아래에 레인 로프 구슬 줄 ---------------------------- */
+[data-theme="pool"] .intro h1 { font-family: var(--bold); font-weight: 800; font-stretch: 87.5%; font-size: 92px; line-height: 1; letter-spacing: -0.02em; color: #0a3f5a; text-shadow: 0 0 40px rgba(220, 245, 255, .55); }
+[data-theme="pool"] .intro .n { color: #f08a1c; }
+[data-theme="pool"] .intro .line { height: 8px; width: 150px; margin: 20px auto 0; border-radius: 0; filter: none; -webkit-mask-image: none; mask-image: none;
+  background: radial-gradient(circle, #f08a1c 0 2.6px, transparent 3px) 0 50% / 18px 8px repeat-x, radial-gradient(circle, #fff 0 2.6px, transparent 3px) 9px 50% / 18px 8px repeat-x; }
+[data-theme="pool"] .intro p { font-family: var(--bold); font-weight: 700; font-size: 13px; letter-spacing: .2em; text-transform: uppercase; color: #0a3f5a; text-shadow: 0 0 18px rgba(220, 245, 255, .7); }

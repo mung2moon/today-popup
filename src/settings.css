@@ -55,6 +55,13 @@
   --set-head: 'Archivo Wide', sans-serif;
 }
 [data-theme="court"] .settings h2 { font-weight: 800; font-stretch: 87.5%; font-size: 26px; letter-spacing: -0.01em; }
+[data-theme="pool"] {
+  --set-bg: var(--pl-solid); --set-ink: var(--pl-ink); --set-sub: var(--pl-sub); --set-line: var(--pl-hair);
+  --set-field: var(--pl-well); --set-acc: var(--pl-acc); --set-acc-ink: var(--pl-acc-ink);
+  --set-r: 22px; --set-r-in: 12px; --set-border: 0; --set-shadow: inset 0 1px 0 var(--pl-rim), 0 26px 50px -22px var(--pl-shadow);
+  --set-head: 'Archivo Wide', sans-serif;
+}
+[data-theme="pool"] .settings h2 { font-weight: 800; font-stretch: 87.5%; font-size: 26px; letter-spacing: -0.01em; }
 [data-theme="film"] {
   --set-bg: #1d140f; --set-ink: #f4e9d3; --set-sub: rgba(244, 233, 211, .65); --set-line: rgba(244, 233, 211, .18);
   --set-field: rgba(0, 0, 0, .3); --set-acc: #e0432e; --set-acc-ink: #fff;
@@ -198,6 +205,8 @@
 .t-court i { background: linear-gradient(90deg, transparent 49%, rgba(255, 255, 255, .9) 49% 51%, transparent 51%) 50% 50% / 64% 54% no-repeat,
   linear-gradient(#7ba54a, #7ba54a) 50% 50% / calc(64% - 4px) calc(54% - 4px) no-repeat, linear-gradient(#f2f0e8, #f2f0e8) 50% 50% / 64% 54% no-repeat, #b8543f; }
 .t-court i::before { left: 26%; bottom: 7px; content: '12:40'; font: 800 15px/1 'Archivo Wide', sans-serif; letter-spacing: .04em; color: #efe9dc; text-shadow: 0 -6px 0 rgba(30, 30, 60, .35); }
+.t-pool i { background: url(wallpapers/pool.jpg) 50% 50% / cover, #86b9cf; }
+.t-pool i::before { left: 0; right: 0; top: 50%; margin-top: -9px; text-align: center; content: '10:00'; font: 800 19px/1 'Archivo Wide', sans-serif; font-stretch: 87.5%; color: rgba(6, 58, 84, .92); filter: blur(.4px); }
 .t-aurora i { background: radial-gradient(50% 70% at 25% 60%, #74c49d, transparent 70%), radial-gradient(45% 70% at 80% 40%, #b9bdf1, transparent 70%), #e3eae7; }
 
 /* 피드 줄 */
