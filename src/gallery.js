@@ -403,17 +403,22 @@ void main() {
     return near[(h >>> 8) % near.length];
   }
 
-  // 커버 한 장: 띠를 빼고, 액자를 고르고, 액자 안쪽 비율로 가운데를 자른다
+  // 액자 안쪽 비율로 커버 가운데를 자른다
+  function fit(box, r, fr) {
+    const [ox0, oy0, ox1, oy1] = fr.open, ro = (ox1 - ox0) / (oy1 - oy0);
+    let [x0, y0, x1, y1] = box;
+    if (r > ro) { const k = (x1 - x0) * (1 - ro / r) / 2; x0 += k; x1 -= k; } else { const k = (y1 - y0) * (1 - r / ro) / 2; y0 += k; y1 -= k; }
+    return [x0, y0, x1, y1];
+  }
+
+  // 커버 한 장: 띠를 빼고, 액자를 고르고(위젯에서 바꿔 건 적이 있으면 그것), 액자 안쪽 비율로 가운데를 자른다
   async function prepare(src, key) {
     const [img, frames] = await Promise.all([load(src), frameList()]);
     const box = trim(img);
     const r = ((box[2] - box[0]) * img.naturalWidth) / ((box[3] - box[1]) * img.naturalHeight);
-    const h = hash(key);
-    const fr = pickFrame(frames, r, h);
-    const [ox0, oy0, ox1, oy1] = fr.open, ro = (ox1 - ox0) / (oy1 - oy0);
-    let [x0, y0, x1, y1] = box;
-    if (r > ro) { const k = (x1 - x0) * (1 - ro / r) / 2; x0 += k; x1 -= k; } else { const k = (y1 - y0) * (1 - r / ro) / 2; y0 += k; y1 -= k; }
-    return { img, crop: [x0, y0, x1, y1], frame: fr, style: STYLES[h % STYLES.length], key, seed: (h % 997) / 7.3 };
+    const h = hash(key), pick = store('gallery-pick')[key] || {};
+    const fr = frames.find((f) => f.file === pick.f) || pickFrame(frames, r, h);
+    return { img, box, r, crop: fit(box, r, fr), frame: fr, style: STYLES[pick.s ?? h % STYLES.length], key, seed: (h % 997) / 7.3 };
   }
 
   // 유화: 작업 해상도 = 화면에 보일 크기의 두 배 (붓 자국이 화면에서 2~4px 로 보이게)
@@ -461,7 +466,7 @@ void main() {
       uObj: [-cx * mpp, hy - (fr.h - cy) * mpp, (fr.w - cx) * mpp, hy + cy * mpp],
       uOpen: [ox0 / fr.w, oy0 / fr.h, ox1 / fr.w, oy1 / fr.h],
       uArtR: [(ox0 - bleed * ow) / fr.w, (oy0 - bleed * oh) / fr.h, (ox1 + bleed * ow) / fr.w, (oy1 + bleed * oh) / fr.h],
-      uDepth: depth, uLip: depth * .4, artPx: oh * mpp * S * Math.max(1, ow / oh),
+      uDepth: depth, uLip: depth * .4, artPx: oh * mpp * S * Math.max(1, ow / oh), sizeM: [ow * mpp, oh * mpp],
     });
   }
 
@@ -514,6 +519,7 @@ void main() {
         }
       }
       show(room(W, H, lit));
+      if (cover) sendLabel(W, H);
     } catch (e) { console.error('gallery', e); }
     finally { busy = false; }
     if (dirty) draw();
@@ -533,6 +539,64 @@ void main() {
     gl = null; cv.width = cv.height = 0; cv = null; art = null; frameTex = null; frameFile = ''; T = {};
   }
 
+  // --- 작품 라벨: 위젯의 음악 탭(gallery-tab.js)이 미술관 작품 라벨처럼 보여 준다 -----------------------------------
+  // 재료는 붓질에서, 크기는 방 안에 걸린 그림의 실제 크기(cm, 세로 × 가로)에서, 액자 연대는 메트로폴리탄 미술관 소장 기록에서.
+  // 등록번호는 '날짜.그날 건 순서' (같은 날 같은 곡은 같은 번호). 위젯에서 재료·액자 줄을 누르면 다른 붓질·액자로 다시 건다 (곡마다 기억)
+  const MEDIUM = { oil: 'Oil on canvas', master: 'Oil on panel, varnished', impression: 'Oil on canvas, alla prima' };
+  const FRAME_DATE = { 459507: 'ca. 1680–1700', 189531: '17th–18th century', 460759: 'ca. 1710', 3826: '1700–1800', 3808: '1830–70' };
+  const events = window.__TAURI__?.event;
+  function store(k, v) {
+    try {
+      if (v === undefined) return JSON.parse(localStorage.getItem(k)) || {};
+      localStorage.setItem(k, JSON.stringify(v));
+    } catch { return {}; }
+  }
+  function accession(k) {
+    const d = new Date(), p = (n) => String(n).padStart(2, '0'), day = `${d.getFullYear()}.${p(d.getMonth() + 1)}${p(d.getDate())}`;
+    let a = store('gallery-acc');
+    if (a.d !== day) a = { d: day, n: 0, k: {} };
+    if (!a.k[k]) { a.k[k] = ++a.n; store('gallery-acc', a); }
+    return `${day}.${a.k[k]}`;
+  }
+  let label = null;
+  function sendLabel(W, H) {
+    const f = cover.frame, [w, h] = layout(W, H, f).sizeM, date = FRAME_DATE[parseInt(f.file, 10)];
+    label = {
+      key: cover.key, title: cover.title, artist: cover.artist, app: cover.app, medium: MEDIUM[cover.style.name],
+      size: [(h * 100).toFixed(1), (w * 100).toFixed(1)],
+      frame: `${f.finish === 'ebony' ? 'Ebonized' : 'Gilded'} frame${date ? `, ${date}` : ''}`, acc: accession(cover.key),
+    };
+    events?.emit('gallery-label', label);
+  }
+  // 비율이 가까운 액자 넷 (같은 액자를 넓힌 판은 가장 가까운 하나만)
+  function nearFrames(frames, r) {
+    const seen = new Set();
+    return [...frames].sort((a, b) => Math.abs(Math.log(a.ratio / r)) - Math.abs(Math.log(b.ratio / r)))
+      .filter((f) => { const id = parseInt(f.file, 10); return !seen.has(id) && seen.add(id); }).slice(0, 4);
+  }
+  async function rehang(cmd) {
+    if (!cover || !active()) return;
+    if (busy) { setTimeout(() => rehang(cmd), 300); return; }
+    const picks = store('gallery-pick'), p = picks[cover.key] || {};
+    if (cmd === 'style') {
+      p.s = (STYLES.indexOf(cover.style) + 1) % STYLES.length;
+      cover.style = STYLES[p.s];
+    } else if (cmd === 'frame') {
+      const near = nearFrames(await frameList(), cover.r);
+      const next = near[(near.findIndex((f) => parseInt(f.file, 10) === parseInt(cover.frame.file, 10)) + 1) % near.length];
+      Object.assign(cover, { frame: next, crop: fit(cover.box, cover.r, next) });
+      p.f = next.file;
+    } else return;
+    picks[cover.key] = p;
+    const keys = Object.keys(picks);
+    keys.slice(0, Math.max(0, keys.length - 300)).forEach((k) => delete picks[k]);   // 오래된 곡부터 잊는다
+    store('gallery-pick', picks);
+    if (art) { gl.deleteTexture(art.tex); art = null; }
+    draw();
+  }
+  events?.listen('gallery-cmd', (e) => rehang(e.payload?.cmd));
+  events?.listen('gallery-ask', () => label && events.emit('gallery-label', label));
+
   // --- 곡 ---------------------------------------------------------------------------------------------
 
   let key = '', seq = 0;
@@ -544,9 +608,11 @@ void main() {
     if (invoke && (np.title || np.artist)) { try { src = await invoke('cover_art', { title: np.title || '', artist: np.artist || '', thumb: np.thumb || null }); } catch {} }
     src = src || np.thumb;
     if (!src || my !== seq) return;
-    try { cover = await prepare(src, np.key); } catch { return; }
+    let next;
+    try { next = await prepare(src, np.key); } catch { return; }
     if (my !== seq) return;
-    try { localStorage.setItem('gallery-last', JSON.stringify({ key: np.key, title: np.title, artist: np.artist })); } catch {}
+    cover = Object.assign(next, { title: np.title || '', artist: np.artist || '', app: np.app || '' });
+    try { localStorage.setItem('gallery-last', JSON.stringify({ key: np.key, title: np.title, artist: np.artist, app: np.app })); } catch {}
     draw();
   }
   function update(np) {
@@ -567,13 +633,14 @@ void main() {
   new MutationObserver(() => { if (dirty && !document.body.classList.contains('paused')) draw(); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(draw, 300); });
   window.galleryRedraw = draw;
+  window.galleryRehang = rehang;   // 미리보기에서 위젯 없이 재료·액자 바꾸기를 해 본다: galleryRehang('frame')
 
   if (invoke) {
     // 켰을 때 아무것도 안 틀고 있으면 지난번에 건 그림을 (디스크에 남은 큰 커버로) 다시 건다
     let last = null; try { last = JSON.parse(localStorage.getItem('gallery-last')); } catch {}
     if (last && (last.title || last.artist)) {
       invoke('cover_art', { title: last.title || '', artist: last.artist || '', thumb: null })
-        .then(async (src) => { if (src && !cover && !key) { cover = await prepare(src, last.key); draw(); } }).catch(() => {});
+        .then(async (src) => { if (src && !cover && !key) { cover = Object.assign(await prepare(src, last.key), { title: last.title || '', artist: last.artist || '', app: last.app || '' }); draw(); } }).catch(() => {});
     }
     poll();
   } else {

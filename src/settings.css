@@ -26,8 +26,8 @@
 [data-theme="court"] .settings h2 { font-weight: 800; font-stretch: 87.5%; font-size: 26px; letter-spacing: -0.01em; }
 [data-theme="gallery"] {
   --set-bg: var(--gl-solid); --set-ink: var(--gl-ink); --set-sub: var(--gl-sub); --set-line: var(--gl-hair);
-  --set-field: var(--gl-well); --set-acc: var(--gl-acc); --set-acc-ink: #1d1b19;
-  --set-r: 2px; --set-r-in: 2px; --set-border: 0; --set-shadow: inset 0 1px 0 var(--gl-tape), 0 22px 44px -18px var(--gl-shadow);
+  --set-field: var(--gl-well); --set-acc: var(--gl-gold); --set-acc-ink: #1d1b19;
+  --set-r: 2px; --set-r-in: 2px; --set-border: 0; --set-shadow: inset 0 1px 0 var(--gl-gold), 0 22px 44px -18px var(--gl-shadow);
   --set-head: 'Instrument Serif', serif;
 }
 [data-theme="gallery"] .settings h2 { font-weight: 400; font-size: 30px; }

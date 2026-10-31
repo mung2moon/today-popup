@@ -1,127 +1,176 @@
 /*
- * GALLERY: 미술관 벽의 핀 조명 아래 걸린 액자에 지금 듣는 곡의 커버가 걸리는 테마 (배경은 wall 의 gallery.js).
- * 판은 '조명이 닿지 않는 전시실 벽' — 배경 벽과 같은 따뜻한 먹색이 거의 불투명하게, 위 가장자리에 액자 금박 같은 가는 줄 하나.
- * 큰 글자는 작품 설명 카드의 세리프(Instrument Serif), 작은 라벨은 소장품 번호 같은 고정폭(Plex Mono). 강조색은 액자의 금빛.
- * 시간에 따라 바뀌지 않는다 (전시실 조명은 늘 같다). 모서리는 2px 로 거의 각지게
+ * GALLERY: 미술관 벽의 핀 조명 아래 걸린 액자에 지금 듣는 곡의 커버가 유화로 걸리는 테마 (배경은 wall 의 gallery.js).
+ * 판은 카드가 아니라 '전시실 벽에 붙인 글씨(비닐 레터링)' — 바탕 없이 벽 위에 바로 쓴다. 칸은 여백과 머리글 밑 가는 줄로만 나눈다.
+ * 머리글은 전시실 번호처럼 로마 숫자(I·II·III), 큰 글자는 Instrument Serif, 작은 글자는 Pretendard. 강조색은 액자의 금빛.
+ * 음악 탭은 작품 라벨(gallery-tab.js): 화가·제목·재료·크기·액자·빌려 온 곳·등록번호. 프로젝트 상태는 소장품 용어(On view·In transit…).
+ * 숨기기·설정·다시 열기 손잡이는 황동 명판. 바탕 그림을 꺼 두면(.gl-nowall) 판에 먹색 바탕을 다시 깐다
  */
 @font-face { font-family: 'Instrument Serif'; font-display: block; src: url(../fonts/InstrumentSerif.woff2) format('woff2'); }
 @font-face { font-family: 'Instrument Serif'; font-style: italic; font-display: block; src: url(../fonts/InstrumentSerif-Italic.woff2) format('woff2'); }
-@font-face { font-family: 'Plex Mono'; font-weight: 400; font-display: block; src: url(../fonts/PlexMono.woff2) format('woff2'); }
-@font-face { font-family: 'Plex Mono'; font-weight: 500; font-display: block; src: url(../fonts/PlexMono-Medium.woff2) format('woff2'); }
+
+/* 라벨 칸은 Gallery 에서만 보인다 */
+.gl-label { display: none; }
 
 [data-theme="gallery"] {
-  --gl-solid: #1f1d1b;
-  --gl-bg: rgba(31, 29, 27, .78);
-  --gl-ink: #efe8dc;
-  --gl-sub: rgba(239, 232, 220, .56);
-  --gl-hair: rgba(239, 232, 220, .14);
-  --gl-well: rgba(255, 244, 225, .05);
-  --gl-tape: #b89552;
-  --gl-acc: #d8b46a;
-  --gl-shadow: rgba(0, 0, 0, .55);
+  --gl-ink: #ece5d7;
+  --gl-sub: rgba(236, 229, 215, .6);
+  --gl-faint: rgba(236, 229, 215, .36);
+  --gl-hair: rgba(236, 229, 215, .17);
+  --gl-gold: #cfae6c;
+  --gl-solid: #171512;
+  --gl-well: rgba(255, 244, 225, .05);   /* 설정 창(settings.css)의 입력 칸 */
+  --gl-shadow: rgba(0, 0, 0, .6);
   --bold: 'Instrument Serif', 'Pretendard Variable', serif;
-  --mono: 'Plex Mono', 'Pretendard Variable', monospace;
+  --sans: 'Pretendard Variable', 'Pretendard', system-ui, sans-serif;
   --sk-base: rgba(255, 255, 255, .06);
   --sk-hi: rgba(255, 255, 255, .13);
   --sheet-r: 2px;
+  /* 황동 명판: 위가 밝고 아래가 어두운 솔질 금속, 새긴 글자 */
+  --gl-brass: linear-gradient(180deg, #e2c98f 0%, #bf9f5f 42%, #9a7a43 100%);
+  --gl-brass-edge: inset 0 1px 0 rgba(255, 246, 220, .65), inset 0 -1px 0 rgba(70, 48, 18, .55), 0 6px 14px -5px rgba(0, 0, 0, .75);
   color: var(--gl-ink);
 }
 [data-theme="gallery"] body { color: var(--gl-ink); }
+/* 벽에 붙인 글씨는 가장자리가 아주 살짝 들떠 있다 */
+[data-theme="gallery"] .stage { text-shadow: 0 1px 1px rgba(0, 0, 0, .5); }
 
-/* --- 판: 먹색 벽, 위 가장자리에 금박 줄(1px), 아래로 진 그림자 (조명이 위에서 온다) ------------------------------ */
-[data-theme="gallery"] .glass {
-  padding: 26px 26px 22px; border-radius: 2px; border: 0;
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .95 0 0 0 0 .9 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E"),
-    linear-gradient(180deg, rgba(255, 240, 215, .04), rgba(0, 0, 0, .06)),
-    linear-gradient(var(--gl-bg), var(--gl-bg));
-  box-shadow: inset 0 1px 0 var(--gl-tape), 0 22px 44px -18px var(--gl-shadow);
-}
-[data-theme="gallery"] .panel { grid-template-columns: 236px 1fr; gap: 28px; }
-[data-theme="gallery"] .wing { padding: 24px 20px 20px; }
+/* --- 판: 바탕 없음 --------------------------------------------------------------------------- */
+[data-theme="gallery"] .glass { padding: 22px 22px 18px; border: 0; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+[data-theme="gallery"] .panel { grid-template-columns: 228px 1fr; gap: 34px; }
+[data-theme="gallery"] .wing { padding: 22px 18px 16px; }
+/* 세 칸 사이에 세로 가는 줄 (벽면 그래픽의 단 나눔) */
+[data-theme="gallery"] .wing.left { box-shadow: 1px 0 0 var(--gl-hair); }
+[data-theme="gallery"] .wing.right { box-shadow: -1px 0 0 var(--gl-hair); }
 
-/* 왼쪽: 작은 인사, 얇고 큰 시계, 기록지 라벨 같은 날짜 */
-[data-theme="gallery"] .hello { padding: 0 0 0 4px; }
-[data-theme="gallery"] .greet { font-family: var(--mono); font-weight: 500; font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--gl-sub); }
-[data-theme="gallery"] .greet b { display: block; margin-top: 6px; font-family: var(--bold); font-weight: 400; font-size: 22px; letter-spacing: 0; text-transform: none; color: var(--gl-ink); }
+/* --- 가운데 왼쪽: 전시 제목 벽 — 날짜(작은 대문자) → 큰 시각 → 기울인 인사 → 날씨 → 남은 일 ----------------- */
+[data-theme="gallery"] .hello { padding: 0 0 0 2px; }
+[data-theme="gallery"] .date { order: -2; margin: 0 0 10px; font: 600 10px/1 var(--sans); letter-spacing: .26em; text-transform: uppercase; color: var(--gl-sub); }
 [data-theme="gallery"] .clock {
-  margin-top: 8px; font-family: var(--bold); font-weight: 400; font-size: 76px; line-height: .92;
-  letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--gl-ink);
+  order: -1; margin: 0; font-family: var(--bold); font-weight: 400; font-size: 86px; line-height: .86;
+  letter-spacing: -0.025em; font-variant-numeric: tabular-nums; color: var(--gl-ink);
 }
-[data-theme="gallery"] .clock .c { color: var(--gl-acc); }
-[data-theme="gallery"] .date { font-family: var(--mono); font-weight: 500; font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--gl-sub); margin-top: 6px; }
-[data-theme="gallery"] .weather { margin-top: 14px; }
-[data-theme="gallery"] .weather svg { stroke: var(--gl-ink); stroke-width: 1.4; width: 24px; height: 24px; }
-[data-theme="gallery"] .weather .temp { font-family: var(--bold); font-weight: 400; font-size: 26px; color: var(--gl-ink); }
-[data-theme="gallery"] .weather .desc { color: var(--gl-sub); }
+[data-theme="gallery"] .clock .c { color: var(--gl-gold); }
+[data-theme="gallery"] .greet { margin-top: 10px; font: italic 400 21px/1.15 var(--bold); letter-spacing: 0; text-transform: none; color: var(--gl-ink); font-synthesis: none; }
+[data-theme="gallery"] .greet b { display: inline; margin: 0; font: inherit; color: var(--gl-gold); }
+[data-theme="gallery"] .weather { margin-top: 12px; gap: 8px; }
+[data-theme="gallery"] .weather svg { stroke: var(--gl-ink); stroke-width: 1.3; width: 20px; height: 20px; }
+[data-theme="gallery"] .weather .temp { font-family: var(--bold); font-weight: 400; font-size: 22px; color: var(--gl-ink); }
+[data-theme="gallery"] .weather .desc { font-family: var(--sans); font-size: 11px; color: var(--gl-sub); }
 [data-theme="gallery"] .headline { display: none; }
-/* 남은 개수: 얇은 큰 숫자 + 고정폭 라벨 (칸 없이) */
-[data-theme="gallery"] .count { display: flex; align-items: baseline; gap: 10px; margin-top: auto; font-family: var(--mono); font-weight: 500; font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--gl-sub); }
-[data-theme="gallery"] .count b { font-family: var(--bold); font-weight: 400; font-size: 36px; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--gl-ink); }
-/* 진행: 점수를 세는 눈금. 끝난 만큼 눈금이 밝아진다 (막대·손잡이가 없어 끌 수 있어 보이지 않는다) */
-[data-theme="gallery"] .progress { display: block; height: 9px; margin: 10px 0 2px; background: repeating-linear-gradient(90deg, var(--gl-hair) 0 1.5px, transparent 1.5px 7px); }
-[data-theme="gallery"] .progress i { display: block; height: 100%; background: repeating-linear-gradient(90deg, var(--gl-acc) 0 1.5px, transparent 1.5px 7px); transition: width .6s var(--ease-out); }
+[data-theme="gallery"] .count { display: flex; align-items: baseline; gap: 9px; margin-top: auto; font: 600 9.5px/1 var(--sans); letter-spacing: .24em; text-transform: uppercase; color: var(--gl-sub); }
+[data-theme="gallery"] .count b { font-family: var(--bold); font-weight: 400; font-size: 32px; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--gl-ink); }
+/* 진행: 끝난 만큼 밝아지는 눈금 (끌 수 있어 보이지 않게 막대·손잡이가 없다) */
+[data-theme="gallery"] .progress { display: block; height: 8px; margin: 10px 0 2px; background: repeating-linear-gradient(90deg, var(--gl-hair) 0 1px, transparent 1px 6px); }
+[data-theme="gallery"] .progress i { display: block; height: 100%; background: repeating-linear-gradient(90deg, var(--gl-gold) 0 1px, transparent 1px 6px); transition: width .6s var(--ease-out); }
 
-/* 카드: 바탕 없이. 머리글은 번호 + 고정폭 대문자, 할 일은 기록지처럼 가는 줄 */
+/* --- 머리글: 전시실 번호 (로마 숫자) + 띄어 쓴 대문자 ------------------------------------------- */
 [data-theme="gallery"] .card { background: none; border: 0; border-radius: 0; padding: 0; box-shadow: none; }
-[data-theme="gallery"] .card h2 { font-size: 0; padding: 0 2px 10px; border-bottom: 1px solid var(--gl-hair); margin-bottom: 4px; }
-[data-theme="gallery"] .card h2::before { font-family: var(--mono); font-size: 10.5px; letter-spacing: .14em; color: var(--gl-acc); margin-right: 12px; }
-[data-theme="gallery"] .card.projects h2::before { content: '01'; }
-[data-theme="gallery"] .card.todo h2::before { content: '02'; }
-[data-theme="gallery"] .card h2::after { content: attr(data-en); font-family: var(--mono); font-weight: 500; font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--gl-ink); }
+[data-theme="gallery"] .card h2, [data-theme="gallery"] .mu-head span {
+  display: flex; align-items: baseline; gap: 10px; font-size: 0; letter-spacing: 0;
+}
+[data-theme="gallery"] .card h2 { padding: 0 0 11px; margin-bottom: 6px; border-bottom: 1px solid var(--gl-hair); }
+[data-theme="gallery"] .card h2::before, [data-theme="gallery"] .mu-head span::before { font: italic 400 17px/1 var(--bold); color: var(--gl-gold); }
+[data-theme="gallery"] .card h2::after, [data-theme="gallery"] .mu-head span::after { font: 600 9.5px/1 var(--sans); letter-spacing: .26em; text-transform: uppercase; color: var(--gl-ink); }
+[data-theme="gallery"] .card.projects h2::before { content: 'I'; }
+[data-theme="gallery"] .card.projects h2::after { content: 'Collection'; }
+[data-theme="gallery"] .card.todo h2::before { content: 'II'; }
+[data-theme="gallery"] .card.todo h2::after { content: 'Programme'; }
 
-[data-theme="gallery"] .todo li { color: var(--gl-ink); font-weight: 600; border-radius: 0; border-bottom: 1px solid var(--gl-hair); }
-[data-theme="gallery"] .todo li:hover { background: var(--gl-well); }
-[data-theme="gallery"] .todo li.group { border-bottom: 0; padding-top: 14px; font-family: var(--mono); font-size: 10px; letter-spacing: .14em; text-transform: lowercase; color: var(--gl-acc); }
-[data-theme="gallery"] .box { width: 15px; height: 15px; border-radius: 1px; border: 1px solid rgba(239, 232, 220, .6); }
-[data-theme="gallery"] .box svg { stroke: #1d1b19; }
-[data-theme="gallery"] .todo li.done .box { background: var(--gl-ink); border-color: var(--gl-ink); }
-[data-theme="gallery"] .todo li.done .t { color: var(--gl-sub); text-decoration: line-through rgba(239, 232, 220, .45); }
-[data-theme="gallery"] .todo code { font-family: var(--mono); background: var(--gl-well); color: var(--gl-ink); border-radius: 1px; }
+/* --- 할 일: 줄 없이 여백으로, 프로젝트 이름은 기울인 세리프 ------------------------------------------ */
+[data-theme="gallery"] .todo li { color: var(--gl-ink); font-family: var(--sans); font-weight: 500; font-size: 13px; border: 0; border-radius: 0; min-height: 30px; padding-left: 4px; }
+[data-theme="gallery"] .todo li:hover { background: rgba(236, 229, 215, .05); }
+[data-theme="gallery"] .todo li.group { min-height: 0; padding: 12px 4px 2px; font: italic 400 15px/1.2 var(--bold); letter-spacing: 0; text-transform: none; color: var(--gl-gold); font-synthesis: none; }
+[data-theme="gallery"] .todo li.group:first-child { padding-top: 4px; }
+[data-theme="gallery"] .box { width: 13px; height: 13px; border-radius: 0; border: 1px solid rgba(236, 229, 215, .55); }
+[data-theme="gallery"] .box svg { stroke: #1a1714; }
+[data-theme="gallery"] .todo li.done .box { background: var(--gl-gold); border-color: var(--gl-gold); }
+[data-theme="gallery"] .todo li.done .t { color: var(--gl-faint); text-decoration: line-through rgba(236, 229, 215, .4); }
+[data-theme="gallery"] .todo code { font-family: var(--sans); font-size: 12px; background: rgba(236, 229, 215, .07); color: var(--gl-ink); border-radius: 0; }
 
-/* 프로젝트: 상태는 칩 대신 점 하나 + 고정폭 글자 */
-[data-theme="gallery"] .projects li { color: var(--gl-ink); font-weight: 600; border-radius: 0; border-bottom: 1px solid var(--gl-hair); }
-[data-theme="gallery"] .projects li:hover { background: var(--gl-well); }
-[data-theme="gallery"] .projects .s { display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 10px; letter-spacing: .04em; padding: 0; border-radius: 0; background: none; border: 0; }
-[data-theme="gallery"] .projects .s::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
-[data-theme="gallery"] .s.active { color: var(--gl-acc); }
-[data-theme="gallery"] .s.wait { color: #e9c9a0; }
-[data-theme="gallery"] .s.plan { color: var(--gl-ink); }
-[data-theme="gallery"] .s.paused, [data-theme="gallery"] .s.done { color: var(--gl-sub); }
-[data-theme="gallery"] .wing .card.projects h2 { padding: 0 2px 10px; }
-[data-theme="gallery"] .wing .card.projects li { padding-left: 2px; padding-right: 2px; }
+/* --- 프로젝트: 전시실 안내판 — 번호(기울인 세리프) · 이름 · 소장품 상태 ---------------------------------- */
+[data-theme="gallery"] .projects ul { counter-reset: room; }
+[data-theme="gallery"] .projects li { position: relative; min-height: 29px; padding: 4px 2px 4px 27px; border: 0; border-radius: 0; color: var(--gl-ink); font-family: var(--sans); font-weight: 500; font-size: 12.5px; }
+[data-theme="gallery"] .projects li::before { counter-increment: room; content: counter(room, decimal-leading-zero); position: absolute; left: 2px; top: 50%; translate: 0 -46%; font: italic 400 13px/1 var(--bold); color: var(--gl-faint); }
+[data-theme="gallery"] .projects li:hover { background: none; }
+[data-theme="gallery"] .projects li:hover::before { color: var(--gl-gold); }
+[data-theme="gallery"] .projects .s { font-size: 0; padding: 0; border: 0; border-radius: 0; background: none; }
+[data-theme="gallery"] .projects .s::after { font: 600 8.5px/1 var(--sans); letter-spacing: .16em; text-transform: uppercase; }
+[data-theme="gallery"] .s.active::after { content: 'On view'; color: var(--gl-gold); }
+[data-theme="gallery"] .s.wait::after { content: 'In transit'; color: #e6c79b; }
+[data-theme="gallery"] .s.plan::after { content: 'Forthcoming'; color: var(--gl-sub); }
+[data-theme="gallery"] .s.paused::after { content: 'In storage'; color: var(--gl-faint); }
+[data-theme="gallery"] .s.done::after { content: 'Archived'; color: var(--gl-faint); }
+[data-theme="gallery"] .wing .card.projects h2 { padding: 0 0 11px; }
 
-/* --- 음악 탭 ------------------------------------------------------------------- */
-[data-theme="gallery"] .mu-head { opacity: 1; padding-bottom: 10px; border-bottom: 1px solid var(--gl-hair); }
-[data-theme="gallery"] .mu-head span { font-family: var(--mono); font-weight: 500; font-size: 10.5px; letter-spacing: .14em; color: var(--gl-ink); }
-[data-theme="gallery"] .mu-head span::before { content: '03'; margin-right: 12px; color: var(--gl-acc); font-weight: 400; }
-[data-theme="gallery"] .mu-head em { font-family: var(--mono); font-size: 10px; color: var(--gl-sub); }
-[data-theme="gallery"] .mu-art { border-radius: 1px; box-shadow: none; }
-[data-theme="gallery"] .mu-title { font-family: var(--bold); font-weight: 400; font-size: 17px; line-height: 1.3; }
-[data-theme="gallery"] .music.idle .mu-title { font-size: 13px; font-weight: 400; }
-[data-theme="gallery"] .mu-artist { font-family: var(--mono); font-size: 10.5px; color: var(--gl-sub); opacity: 1; }
-[data-theme="gallery"] .mu-bar { border-radius: 0; height: 1px; background: var(--gl-hair); }
+/* --- 음악 탭: 작품 라벨 ---------------------------------------------------------------------- */
+[data-theme="gallery"] .music { gap: 0; }
+[data-theme="gallery"] .mu-head { opacity: 1; padding-bottom: 11px; margin-bottom: 14px; border-bottom: 1px solid var(--gl-hair); }
+[data-theme="gallery"] .mu-head span::before { content: 'III'; }
+[data-theme="gallery"] .mu-head span::after { content: 'Now on view'; }
+[data-theme="gallery"] .music.gl-last .mu-head span::after { content: 'Last on view'; color: var(--gl-sub); }
+[data-theme="gallery"] .mu-head em { display: none; }
+[data-theme="gallery"] .mu-art, [data-theme="gallery"] .mu-title, [data-theme="gallery"] .mu-artist { display: none; }
+[data-theme="gallery"] .gl-label { display: block; flex: 1; min-height: 0; overflow: hidden; }
+[data-theme="gallery"] .gl-label p, [data-theme="gallery"] .gl-label button { margin: 0; }
+[data-theme="gallery"] .gl-artist { font: 600 13.5px/1.3 var(--sans); color: var(--gl-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+[data-theme="gallery"] .gl-title {
+  margin-top: 4px; font: italic 400 19px/1.17 var(--bold); color: var(--gl-ink); font-synthesis: none; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
+}
+[data-theme="gallery"] .gl-med { margin-top: 12px !important; }
+[data-theme="gallery"] :is(.gl-med, .gl-dim, .gl-frame, .gl-credit) {
+  display: block; width: 100%; padding: 0; border: 0; background: none; text-align: left; color: var(--gl-sub);
+  font: 400 11.5px/1.6 var(--sans); font-variant-numeric: tabular-nums; text-shadow: inherit;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+[data-theme="gallery"] .gl-credit { font-style: italic; font-synthesis: none; }
+/* 등록번호: 라벨 맨 아래 (실제 미술관 라벨처럼 기증 줄 다음) */
+[data-theme="gallery"] .gl-acc { font: 500 10px/1.7 var(--sans); letter-spacing: .05em; font-variant-numeric: tabular-nums; color: var(--gl-faint); }
+/* 재료·액자 줄은 누르면 바뀐다: 올리면 밝아지고 ↻ 가 붙는다 */
+[data-theme="gallery"] :is(.gl-med, .gl-frame):not(:empty) { cursor: pointer; transition: color .2s, opacity .3s; }
+[data-theme="gallery"] :is(.gl-med, .gl-frame):not(:empty):hover { color: var(--gl-ink); }
+[data-theme="gallery"] :is(.gl-med, .gl-frame):not(:empty):hover::after { content: '  ↻'; color: var(--gl-gold); }
+[data-theme="gallery"] :is(.gl-med, .gl-frame):active { transform: translateY(1px); }
+[data-theme="gallery"] .gl-busy :is(.gl-med, .gl-frame) { opacity: .4; pointer-events: none; }
+[data-theme="gallery"] .mu-bar { order: 2; height: 1px; margin: 10px 0 2px; border-radius: 0; background: var(--gl-hair); }
 [data-theme="gallery"] .mu-bar i { background: var(--gl-ink); }
-[data-theme="gallery"] .mu-ctl button { border-radius: 50%; }
-[data-theme="gallery"] .mu-ctl .mu-play { background: var(--gl-ink); color: #1d1b19; }
-[data-theme="gallery"] .wing-soon { color: var(--gl-ink); border-radius: 2px; border-width: 1px; }
+[data-theme="gallery"] .mu-ctl { order: 3; gap: 10px; margin-top: 8px; }
+[data-theme="gallery"] .mu-ctl button { width: 28px; height: 28px; border-radius: 50%; color: var(--gl-ink); }
+[data-theme="gallery"] .mu-ctl svg { width: 14px; height: 14px; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .5)); }
+[data-theme="gallery"] .mu-ctl .mu-play { width: 36px; height: 36px; background: none; color: var(--gl-ink); box-shadow: inset 0 0 0 1px rgba(236, 229, 215, .55); }
+[data-theme="gallery"] .mu-ctl .mu-play svg { width: 14px; height: 14px; }
+[data-theme="gallery"] .mu-ctl button:hover { color: var(--gl-gold); }
+[data-theme="gallery"] .music.idle :is(.mu-ctl, .mu-bar) { visibility: hidden; }
+[data-theme="gallery"] .music.gl-last .gl-label { opacity: .72; }
+[data-theme="gallery"] .music.idle .gl-label::after { content: 'Play something to hang a new work.'; display: block; margin-top: 16px; font: italic 400 14px/1.3 var(--bold); color: var(--gl-faint); font-synthesis: none; }
+[data-theme="gallery"] .wing-soon { color: var(--gl-ink); border-radius: 0; border-width: 1px; }
 
-/* --- 손잡이 ---------------------------------------------------------------------- */
-[data-theme="gallery"] .tuck, [data-theme="gallery"] .reveal { border-radius: 2px; background: var(--gl-solid); color: var(--gl-ink); border: 0; box-shadow: inset 0 1px 0 var(--gl-tape), 0 8px 20px -10px var(--gl-shadow); font-family: var(--mono); font-size: 11px; letter-spacing: .06em; }
-[data-theme="gallery"] .tuck path { stroke: var(--gl-ink); }
-[data-theme="gallery"] .reveal .dot { border-radius: 2px; background: var(--gl-ink); color: #1d1b19; }
-[data-theme="gallery"] .grabber::before { border-radius: 1px; background: var(--gl-tape); opacity: .7; }
-[data-theme="gallery"] .grabber:hover::before, [data-theme="gallery"] .armed .grabber::before { background: var(--gl-acc); opacity: 1; }
+/* --- 손잡이: 황동 명판 ------------------------------------------------------------------------- */
+[data-theme="gallery"] .tuck, [data-theme="gallery"] .reveal {
+  border: 0; border-radius: 1px; background: var(--gl-brass); color: #2b2114; box-shadow: var(--gl-brass-edge);
+  font: 600 12px/1 var(--sans); letter-spacing: .01em; text-shadow: 0 1px 0 rgba(255, 244, 214, .45);
+}
+[data-theme="gallery"] .tuck path { stroke: #2b2114; }
+[data-theme="gallery"] .tuck svg path[stroke-linecap] { stroke: #2b2114; }
+[data-theme="gallery"] .reveal .dot { border-radius: 1px; background: #2b2114; color: #e2c98f; text-shadow: none; font-family: var(--bold); font-size: 13px; font-weight: 400; }
+[data-theme="gallery"] .grabber::before { height: 1px; top: 12px; border-radius: 0; background: var(--gl-gold); opacity: .55; }
+[data-theme="gallery"] .grabber:hover::before, [data-theme="gallery"] .armed .grabber::before { height: 2px; opacity: 1; }
 
-/* --- 펼친 영역 ------------------------------------------------------------------- */
-[data-theme="gallery"] .tile, [data-theme="gallery"] .pin { border-radius: 2px; background: var(--gl-well); border: 1px solid var(--gl-hair); color: var(--gl-ink); box-shadow: none; }
-[data-theme="gallery"] .tile em, [data-theme="gallery"] .pin em { font-family: var(--mono); font-style: normal; color: var(--gl-acc); }
-[data-theme="gallery"] .totop { border-radius: 2px; background: var(--gl-ink); color: #1d1b19; }
-[data-theme="gallery"] .pull-hint { font-family: var(--mono); color: var(--gl-ink); }
-[data-theme="gallery"] .more.glass { overflow-x: hidden; overflow-y: auto; }
+/* --- 펼친 영역: 그림 위로 내려오므로 먹색 바탕을 깐다 -------------------------------------------------- */
+[data-theme="gallery"] .more.glass { overflow-x: hidden; overflow-y: auto; background: rgba(21, 19, 16, .95); box-shadow: inset 0 1px 0 var(--gl-gold), 0 24px 48px -16px rgba(0, 0, 0, .7); text-shadow: none; }
+[data-theme="gallery"] .tile, [data-theme="gallery"] .pin { border-radius: 0; background: rgba(255, 244, 225, .04); border: 1px solid var(--gl-hair); color: var(--gl-ink); box-shadow: none; }
+[data-theme="gallery"] .tile em, [data-theme="gallery"] .pin em { font-family: var(--sans); font-style: normal; font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: var(--gl-gold); }
+[data-theme="gallery"] .totop { border-radius: 1px; background: var(--gl-brass); color: #2b2114; box-shadow: var(--gl-brass-edge); }
+[data-theme="gallery"] .pull-hint { font-family: var(--sans); color: var(--gl-ink); }
 
-/* --- 인사: 얇고 큰 글자, 이름만 조금 굵게, 아래에 네트 띠 같은 줄 ------------------------------------- */
-[data-theme="gallery"] .intro h1 { font-family: var(--bold); font-weight: 400; font-size: 92px; line-height: 1; letter-spacing: -0.02em; color: #efe8dc; text-shadow: 0 6px 30px rgba(0, 0, 0, .5); }
-[data-theme="gallery"] .intro .n { color: var(--gl-acc); }
-[data-theme="gallery"] .intro .line { height: 3px; width: 150px; margin: 20px auto 0; border-radius: 0; filter: none; -webkit-mask-image: none; mask-image: none; background: var(--gl-tape); }
-[data-theme="gallery"] .intro p { font-family: var(--mono); font-size: 13px; letter-spacing: .2em; text-transform: uppercase; color: #efe8dc; text-shadow: 0 2px 12px rgba(0, 0, 0, .6); }
+/* --- 바탕 그림을 꺼 두었을 때: 판에 먹색 바탕, 음악 탭은 썸네일로 ------------------------------------------ */
+[data-theme="gallery"].gl-nowall .glass { background: rgba(23, 21, 18, .9); box-shadow: inset 0 1px 0 var(--gl-gold), 0 22px 44px -18px rgba(0, 0, 0, .6); }
+[data-theme="gallery"].gl-nowall .mu-art { display: block; order: 1; margin-bottom: 10px; border-radius: 0; }
+[data-theme="gallery"].gl-nowall :is(.gl-med, .gl-dim, .gl-frame) { display: none; }
+
+/* --- 인사: 전시 개막 제목 ------------------------------------------------------------------------ */
+[data-theme="gallery"] .intro h1 { font-family: var(--bold); font-weight: 400; font-size: 96px; line-height: 1; letter-spacing: -0.02em; color: #ece5d7; text-shadow: 0 6px 30px rgba(0, 0, 0, .55); }
+[data-theme="gallery"] .intro .g { font-style: italic; }
+[data-theme="gallery"] .intro .n { color: var(--gl-gold); }
+[data-theme="gallery"] .intro .line { height: 1px; width: 180px; margin: 22px auto 0; border-radius: 0; filter: none; -webkit-mask-image: none; mask-image: none; background: var(--gl-gold); }
+[data-theme="gallery"] .intro p { font-family: var(--sans); font-weight: 600; font-size: 11px; letter-spacing: .32em; text-transform: uppercase; color: #ece5d7; text-shadow: 0 2px 12px rgba(0, 0, 0, .7); }
