@@ -26,11 +26,11 @@
 [data-theme="court"] .settings h2 { font-weight: 800; font-stretch: 87.5%; font-size: 26px; letter-spacing: -0.01em; }
 [data-theme="gallery"] {
   --set-bg: var(--gl-solid); --set-ink: var(--gl-ink); --set-sub: var(--gl-sub); --set-line: var(--gl-hair);
-  --set-field: var(--gl-well); --set-acc: var(--gl-gold); --set-acc-ink: #1d1b19;
+  --set-field: var(--gl-well); --set-acc: var(--gl-gold); --set-acc-ink: var(--gl-ink);
   --set-r: 2px; --set-r-in: 2px; --set-border: 0; --set-shadow: inset 0 1px 0 var(--gl-gold), 0 22px 44px -18px var(--gl-shadow);
-  --set-head: 'Instrument Serif', serif;
+  --set-head: 'GW Archivo', 'Pretendard Variable', sans-serif;
 }
-[data-theme="gallery"] .settings h2 { font-weight: 400; font-size: 30px; }
+[data-theme="gallery"] .settings h2 { font-weight: 800; font-size: 22px; font-stretch: 112%; }
 
 /* --- 설정 알약: 숨기기 알약과 같은 모양, 오른쪽 위 가장자리 ---------------------- */
 .tuck.gear { left: auto; right: 32px; translate: none; width: 28px; height: 28px; top: -14px; padding: 0; justify-content: center; font-size: 0; gap: 0; }
