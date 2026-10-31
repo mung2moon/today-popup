@@ -1,5 +1,6 @@
 #![windows_subsystem = "windows"]
 
+mod cover;
 mod data;
 mod desktop;
 mod extra;
@@ -134,6 +135,13 @@ async fn now_playing(have: String) -> Result<Option<media::NowPlaying>, ()> {
     Ok(tauri::async_runtime::spawn_blocking(move || media::now(&have)).await.ok().flatten())
 }
 
+/// 큰 커버 (Gallery 테마). 제목·가수로 찾아 작은 커버와 같은 그림일 때만 data: 주소로. 못 찾으면 None
+#[tauri::command]
+async fn cover_art(app: tauri::AppHandle, title: String, artist: String, thumb: Option<String>) -> Result<Option<String>, ()> {
+    let cache = app.path().app_cache_dir().unwrap_or_default().join("covers");
+    Ok(tauri::async_runtime::spawn_blocking(move || cover::find(&cache, &title, &artist, thumb.as_deref())).await.ok().flatten())
+}
+
 #[tauri::command]
 async fn media_control(action: String) {
     let _ = tauri::async_runtime::spawn_blocking(move || media::control(&action)).await;
@@ -210,7 +218,10 @@ fn main() {
         })
         .setup(|app| {
             if let Ok(cache) = app.path().app_cache_dir() {
-                std::thread::spawn(move || thumb::prune(&cache.join("thumbs")));
+                std::thread::spawn(move || {
+                    thumb::prune(&cache.join("thumbs"));
+                    thumb::prune(&cache.join("covers"));
+                });
             }
             let dir = app.path().app_config_dir()?;
             let cfg = data::load_config(&dir);
@@ -229,7 +240,7 @@ fn main() {
             });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![today, set_check, place, news, weather, pins, open_link, start_wall, stop_wall, get_config, save_config, now_playing, media_control])
+        .invoke_handler(tauri::generate_handler![today, set_check, place, news, weather, pins, open_link, start_wall, stop_wall, get_config, save_config, now_playing, cover_art, media_control])
         .build(tauri::generate_context!())
         .expect("tauri 실행 실패")
         .run(|_, event| match event {

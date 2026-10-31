@@ -1,0 +1,13 @@
+Gallery 테마 질감과 액자 — 모두 CC0 (출처 표시 의무 없음). tools/make_gallery_assets.py 로 다시 만든다.
+
+floor.jpg, floor_rough.jpg  Poly Haven granite_tile (Charlotte Baglioni)
+wall.jpg, wall_n.jpg        Poly Haven plastered_wall_04 (Rob Tuytel)
+
+frames/ — The Metropolitan Museum of Art, Open Access (CC0). 흑백 사진은 금박/흑단 색으로 옮겼고, -w 판은 장식 띠를 이어 붙여 넓힌 것
+459507   Frame, ca. 1680–1700 — Robert Lehman Collection  https://www.metmuseum.org/art/collection/search/459507
+189531   Frame, 17th–18th century — European Sculpture and Decorative Arts  https://www.metmuseum.org/art/collection/search/189531
+460300   Frame, ? — Robert Lehman Collection  https://www.metmuseum.org/art/collection/search/460300
+460759   , ca. 1710 — Robert Lehman Collection  https://www.metmuseum.org/art/collection/search/460759
+3826     Frame, 1700–1800 — The American Wing  https://www.metmuseum.org/art/collection/search/3826
+461304   Frame, unknown — Robert Lehman Collection  https://www.metmuseum.org/art/collection/search/461304
+3808     Frame, 1830–70 — The American Wing  https://www.metmuseum.org/art/collection/search/3808

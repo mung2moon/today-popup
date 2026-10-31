@@ -1,6 +1,6 @@
 # today-popup
 
-> **상태: 사용 중 — 테마 세 가지(Livery 121·Court·Gallery), 켤 때 테마가 안 바뀌는 문제 확인 중** (2026-10-31)
+> **상태: 사용 중 — 테마 세 가지(Livery 121·Court·Gallery), Gallery 를 유화·옛 액자·큰 커버로 다시 만듦, 켤 때 테마가 안 바뀌는 문제 확인 중** (2026-10-31)
 
 바탕화면 위쪽 가운데에 붙어 있는 "오늘" 위젯. 바탕화면의 일부처럼 동작한다.
 `C:\dev\WORKLOG.md` 의 가장 최근 **"다음에 할 것"**, 프로젝트 상태, 시각, 뉴스를 보여준다.
@@ -165,10 +165,14 @@ npm run tauri build               # 배포용 exe
     판은 각진 전광판(안쪽 코트 선, 노란 전광 숫자)이고 같은 해를 따라 낮 초록 → 노을 올리브 → 밤 보라로 바뀌며 그림자도 해 반대쪽으로 진다(`src/court-tab.js`).
     질감은 Poly Haven 의 CC0 사진에서 색을 뺀 결(`src/textures/court/`, `python tools/make_court_textures.py` 로 다시 만든다).
     미리보기: `wall.html?theme=court&t=20:30` (시각 고정). **조절판:** `.claude/launch.json` 의 `today-popup` 서버를 띄우고 `/court-tune.html` — 시각·카메라·그림자·채도·숫자 값을 슬라이더로 바꿔 보고, '바뀐 값' 줄을 알려 주면 `court.js` 맨 위 `CT` 기본값에 옮긴다. 메모리: 위젯 전체 WebView2 약 810MB (2026-10-24 실측, 같은 방법으로 잰 Livery 유리 없음 715MB)
-  - `gallery` Gallery: 미술관 벽의 **핀 조명 아래 걸린 금박 액자에 지금 듣는 곡의 커버**가 걸린다 (`src/gallery.js`, 그림은 전부 CSS).
-    액자 안쪽은 커버 비율을 따라 커지고 줄어든다(높이 24vh·너비 38vw 안). 유튜브 썸네일처럼 위아래·좌우에 검은 띠가 붙은 커버는 띠를 잘라 낸 비율을 쓴다.
-    왼쪽 작품 설명 카드에 아티스트·곡 제목·앱. 일시정지면 조명이 조금, 아무것도 안 틀면 더 낮아진다(마지막 커버는 그대로 둔다). 곡은 3초마다 묻고 바탕이 가려진 동안은 묻지 않는다.
-    판은 먹색 벽 + 금박 줄, 큰 글자는 Instrument Serif. 미리보기: `wall.html?theme=gallery&art=<그림 주소>&title=…&artist=…&playing=0`
+  - `gallery` Gallery: 미술관 벽에 **지금 듣는 곡의 커버를 유화로 그려 옛 액자에** 건다 (`src/gallery.js`, WebGL2 로 곡·재생 상태가 바뀔 때만 한 장 그린다).
+    - 방: 회반죽 벽, 0.6m 화강암 타일 바닥(조명·그림이 비치는 광택 반사), 벽 밑 그림자 틈, 필름 그레인. 그림 중심 1.47m, 조명은 수직에서 30°(CCI Notes 2/3), 그림은 작게 걸어 벽을 넓게 남긴다. 설명 카드는 없다
+    - 액자: 메트로폴리탄 미술관 CC0 사진 7종을 오려 금박·흑단 색으로 다시 칠하고, 비율별로 넓힌 판까지 14장. 커버 비율에 가장 가까운 액자를 고르고 안쪽 비율로 가운데를 자른다
+    - 그림: 유화 필터 세 가지(oil·master·impression, 곡마다 고정) — 이방성 Kuwahara + 붓결(LIC) + 물감 두께·바니시
+    - 큰 커버: 크롬이 넘기는 커버는 150×83 이라 흐려서, 제목·가수로 유튜브(가로)·iTunes(정사각)에서 큰 원본을 찾고 작은 커버와 같은 그림일 때만 쓴다 (`src-tauri/src/cover.rs`, 디스크에 7일). **곡 제목·가수가 유튜브·iTunes 로 나간다**
+    - 일시정지면 조명이 조금, 아무것도 안 틀면 더 낮아진다(마지막 그림은 그대로). 곡은 3초마다 묻고 바탕이 가려진 동안은 묻지 않는다
+    - 재료: `python tools/make_gallery_assets.py` (약 2분, Poly Haven·Met CC0, 출처는 `src/textures/gallery/SOURCES.txt`). 미리보기: `wall.html?theme=gallery&art=<그림 주소>&playing=0`
+    - 메모리: 위젯 전체 WebView2 약 866MB (2026-10-31, 그림 걸린 상태, Court 와 같은 방법)
   - 배경은 따로 정하지 않으면 마우스에 반응하지 않는다
   - 밝은 유리·Orchard·Spectrum·Atomic 테마는 2026-10-24, NEO C·Aurora·Riso·Groovy 70s·Synthwave·Windows 95·Film '67·Pool 은 2026-10-31 사용자 요청으로 삭제. Livery 의 간유리(미리 흐린 사진, 꺼 두었던 것)도 같은 날 지움 (이력은 git 에)
   - 하나로 고정: `config.json` 에 `"theme": "court"` 처럼 적는다 (지우면 다시 순환. 없는 이름이면 무시하고 순환)

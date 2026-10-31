@@ -1,35 +1,383 @@
-// Gallery 테마 배경: 지금 재생 중인 곡의 커버를 액자에 건다 (wall.html 의 .scene.gallery).
-// 3초마다 곡을 묻고, 곡이 바뀌면 커버의 위아래·좌우 검은 띠를 잘라 낸 뒤 그 비율로 액자 크기를 바꾼다.
-// 미리보기(브라우저): wall.html?theme=gallery&art=wallpapers/livery.jpg&title=…&artist=…
+// Gallery 테마 배경: 미술관 벽에 지금 듣는 곡의 커버를 유화처럼 그려 옛 액자에 걸어 둔다 (wall.html 의 .scene.gallery).
+// WebGL2 로 한 장을 그려 2D 캔버스에 옮기고 서서히 바꾼다. 곡·재생 상태·화면 크기가 바뀔 때만 그린다 (평소엔 GPU 를 쓰지 않는다).
+// 세상 좌표(미터): x 오른쪽, y 위, z 벽에서 카메라 쪽. 벽 = z 0, 바닥 = y 0. 카메라는 눈높이에서 벽을 똑바로 본다 (세로선이 서는 건축 사진 구도)
+// 치수 근거: 그림 가운데 1.47m(58인치 관례), 조명은 수직에서 30° 로 그림 가운데를 겨눈다(CCI Notes 2/3), 그림과 주변의 밝기 비 1:10 남짓(ERCO 의 강한 대비),
+// 벽 밑동은 15mm 그늘 줄눈, 바닥은 0.6m 광택 화강암. 액자 사진은 메트로폴리탄 미술관 CC0 (textures/gallery/SOURCES.txt)
+// 미리보기(브라우저): wall.html?theme=gallery&art=<그림 주소>&key=<아무 글자>&playing=0
 (() => {
-  const $ = (id) => document.getElementById(id);
   const scene = document.querySelector('.scene.gallery');
-  const art = $('glArt');
+  const root = document.documentElement;
   const invoke = window.__TAURI__?.core?.invoke;
-  let key = '';
-  let shown = false;    // 한 번이라도 커버를 걸었는지 (아무것도 안 틀면 마지막 그림을 그대로 둔다)
-  let ratio = 1;
+  const q = new URLSearchParams(location.search);
+  // 조절 값. 미리보기 콘솔에서 galleryTune.x = …; galleryRedraw() 로 움직여 보고 정한 값을 여기로 옮긴다
+  const GT = window.galleryTune = Object.assign({
+    scale: .14,          // 벽 1m 가 화면 높이의 몇 배인가 (작을수록 방이 크고 그림이 작다)
+    centre: .52,         // 그림 가운데의 화면 높이 (위에서부터 비율). 위젯(위 40%) 바로 아래, 바닥에 그림 전체가 비칠 만큼 위
+    eye: 1.6,            // 카메라 높이 (m)
+    dist: 7.5,           // 카메라에서 벽까지 (m). 바닥 원근만 바꾼다
+    hang: 1.47,          // 그림 가운데 높이 (m)
+    area: .5,            // 그림(액자 안쪽) 넓이 (m²). 비율이 달라도 크기가 비슷해 보이게 넓이로 맞춘다
+    lampH: 6.5,          // 조명 높이 (m)
+    aim: 30,             // 조명이 수직에서 기운 각 (°)
+    beam: 8.5,           // 빛이 반으로 줄어드는 각 (°, 빛줄기 축에서)
+    flag: 37,            // 갓 가리개: 수직에서 이 각보다 눕는 빛(그림 위로 새는 빛)을 줄인다 (°)
+    power: 105,          // 조명 세기
+    warm: [1, .86, .7],  // 조명 색 (3000K 쯤)
+    ambient: .22,        // 방 안을 도는 빛
+    wall: [.11, .1, .092],  // 벽 색 (선형)
+    plaster: .35,        // 벽 미장 얼룩 세기 (칠한 벽이라 옅게)
+    bump: .18,           // 벽 미장 굴곡 세기 (스치는 빛에 겨우 보일 만큼)
+    gloss: .85,          // 바닥 반사 세기
+    blur: .012,          // 바닥 반사 흐림 (반사된 빛이 퍼지는 각, rad)
+    tile: 3,             // 바닥 질감 한 장(5×5 장 = 0.6m 타일)이 덮는 너비 (m)
+    exposure: 1,
+    grain: .15,          // 필름 결 (Court 와 같은 세기)
+    vignette: .38,
+    dimPaused: .72, dimIdle: .5,
+  }, window.GALLERY_TUNE || {});
 
-  // 액자 안쪽 크기: 높이 24vh · 너비 38vw 안에 커버 비율대로 (액자 아래가 바닥에 닿지 않고, 위가 위젯에 닿지 않는다)
-  function fit(to = ratio) {
-    ratio = to || 1;
-    const r = Math.min(2.4, Math.max(.5, ratio));
-    const ah = Math.min(innerHeight * .24, innerWidth * .38 / r);
-    scene.style.setProperty('--aw', `${(ah * r).toFixed(1)}px`);
-    scene.style.setProperty('--ah', `${ah.toFixed(1)}px`);
+  // 붓질 세 가지. 곡마다 하나를 고른다 (같은 곡은 늘 같은 그림)
+  //  radius: 쿠와하라 반경, wobble: 가장자리 일렁임, len·cell: 붓 자국 길이·굵기 (px, 긴 변 600px 기준), stroke: 붓 자국 결, impasto: 물감 두께 그늘, varnish: 누런 바니시
+  const STYLES = [
+    { name: 'oil', radius: 6, hard: 2, sharp: 4, wobble: 2.2, stroke: 1, len: 9, cell: 2, impasto: 1, varnish: .5, sat: .72, contrast: .97, lift: .05 },
+    { name: 'master', radius: 7, hard: 2.5, sharp: 4, wobble: 1.6, stroke: .6, len: 7, cell: 1.7, impasto: .7, varnish: .85, sat: .62, contrast: 1.08, lift: .07 },
+    { name: 'impression', radius: 4.5, hard: 1.5, sharp: 3, wobble: 2.8, stroke: 1.3, len: 6, cell: 2.6, impasto: 1.2, varnish: .25, sat: .85, contrast: .95, lift: .04 },
+  ];
+
+  const hash = (s) => { let h = 2166136261; for (const ch of String(s)) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+  const load = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+
+  // --- WebGL ---------------------------------------------------------------------------------------
+
+  const VS = `#version 300 es
+out vec2 v;
+void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); v = p; gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
+  const HEAD = `#version 300 es
+precision highp float;
+precision highp int;
+in vec2 v;
+out vec4 o;
+float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+vec3 lin(vec3 c) { return pow(max(c, 0.0), vec3(2.2)); }
+float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+`;
+
+  // 1. 커버를 작업 해상도로 (액자 안쪽 비율로 잘라서). 이후 그림 단계는 모두 GL 방향(아래가 0)
+  const FS_PREP = `uniform sampler2D uSrc; uniform vec4 uCrop; uniform vec2 uSize; uniform float uWobble, uSeed;
+float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+void main() {
+  vec2 px = v * uSize;
+  vec2 j = vec2(vn(px / 14.0 + uSeed) + 0.5 * vn(px / 6.0 + uSeed + 7.0), vn(px / 14.0 + uSeed + 31.0) + 0.5 * vn(px / 6.0 + uSeed + 53.0)) - 0.75;
+  vec2 q = clamp(v + j * uWobble / uSize, 0.0, 1.0);
+  vec2 s = vec2(mix(uCrop.x, uCrop.z, q.x), mix(uCrop.y, uCrop.w, 1.0 - q.y));
+  o = vec4(texture(uSrc, s).rgb, 1.0);
+}`;
+
+  // 2. 구조 텐서 (색의 기울기 방향): 붓질이 형태의 결을 따라가게 한다
+  const FS_TENSOR = `uniform sampler2D uImg;
+vec3 at(ivec2 p) { return texelFetch(uImg, clamp(p, ivec2(0), textureSize(uImg, 0) - 1), 0).rgb; }
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  vec3 gx = (-at(p + ivec2(-1, -1)) - 2.0 * at(p + ivec2(-1, 0)) - at(p + ivec2(-1, 1)) + at(p + ivec2(1, -1)) + 2.0 * at(p + ivec2(1, 0)) + at(p + ivec2(1, 1))) / 4.0;
+  vec3 gy = (-at(p + ivec2(-1, -1)) - 2.0 * at(p + ivec2(0, -1)) - at(p + ivec2(1, -1)) + at(p + ivec2(-1, 1)) + 2.0 * at(p + ivec2(0, 1)) + at(p + ivec2(1, 1))) / 4.0;
+  o = vec4(dot(gx, gx), dot(gy, gy), dot(gx, gy), 1.0);
+}`;
+  const FS_TBLUR = `uniform sampler2D uT;
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy), mx = textureSize(uT, 0) - 1;
+  vec4 s = vec4(0.0); float w = 0.0;
+  for (int y = -5; y <= 5; y++) for (int x = -5; x <= 5; x++) {
+    float g = exp(-float(x * x + y * y) / 8.0);
+    s += g * texelFetch(uT, clamp(p + ivec2(x, y), ivec2(0), mx), 0); w += g;
+  }
+  o = s / w;
+}`;
+  // 3. 비등방 쿠와하라 (Kyprianidis 2009, 다항식 가중치 판): 사진의 잔결을 지우고 결을 따라 납작한 물감 면을 만든다
+  const FS_KUWA = `uniform sampler2D uImg, uT; uniform float uRadius, uHard, uSharp;
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy), mx = textureSize(uImg, 0) - 1;
+  vec4 t = texelFetch(uT, p, 0);
+  float E = t.x, G = t.y, F = t.z, D = sqrt((E - G) * (E - G) + 4.0 * F * F);
+  float l1 = 0.5 * (E + G + D), l2 = 0.5 * (E + G - D);
+  vec2 ev = vec2(l1 - E, -F);
+  vec2 d = length(ev) > 0.0 ? normalize(ev) : vec2(0.0, 1.0);
+  float phi = -atan(d.y, d.x);
+  float A = (l1 + l2 > 0.0) ? (l1 - l2) / (l1 + l2) : 0.0;
+  float a = uRadius * clamp(1.0 + A, 0.1, 2.0), b = uRadius * clamp(1.0 / (1.0 + A), 0.1, 2.0);
+  float cp = cos(phi), sp = sin(phi);
+  mat2 SR = mat2(0.5 / a, 0.0, 0.0, 0.5 / b) * mat2(cp, sp, -sp, cp);
+  int rx = int(sqrt(a * a * cp * cp + b * b * sp * sp)), ry = int(sqrt(a * a * sp * sp + b * b * cp * cp));
+  float zeta = 2.0 / uRadius, zc = 0.58, eta = (zeta + cos(zc)) / (sin(zc) * sin(zc));
+  vec4 m[8]; vec3 s[8];
+  for (int k = 0; k < 8; k++) { m[k] = vec4(0.0); s[k] = vec3(0.0); }
+  for (int y = -ry; y <= ry; y++) for (int x = -rx; x <= rx; x++) {
+    vec2 u = SR * vec2(float(x), float(y));
+    if (dot(u, u) > 0.25) continue;
+    vec3 c = texelFetch(uImg, clamp(p + ivec2(x, y), ivec2(0), mx), 0).rgb;
+    float w[8], z, sum = 0.0;
+    float vxx = zeta - eta * u.x * u.x, vyy = zeta - eta * u.y * u.y;
+    z = max(0.0, u.y + vxx); w[0] = z * z; z = max(0.0, -u.x + vyy); w[2] = z * z;
+    z = max(0.0, -u.y + vxx); w[4] = z * z; z = max(0.0, u.x + vyy); w[6] = z * z;
+    vec2 r = 0.70710678 * vec2(u.x - u.y, u.x + u.y);
+    vxx = zeta - eta * r.x * r.x; vyy = zeta - eta * r.y * r.y;
+    z = max(0.0, r.y + vxx); w[1] = z * z; z = max(0.0, -r.x + vyy); w[3] = z * z;
+    z = max(0.0, -r.y + vxx); w[5] = z * z; z = max(0.0, r.x + vyy); w[7] = z * z;
+    for (int k = 0; k < 8; k++) sum += w[k];
+    float g = exp(-3.125 * dot(u, u)) / max(sum, 1e-6);
+    for (int k = 0; k < 8; k++) { float wk = w[k] * g; m[k] += vec4(c * wk, wk); s[k] += c * c * wk; }
+  }
+  vec4 acc = vec4(0.0);
+  for (int k = 0; k < 8; k++) {
+    if (m[k].w <= 0.0) continue;
+    vec3 mu = m[k].rgb / m[k].w, va = abs(s[k] / m[k].w - mu * mu);
+    float w = 1.0 / (1.0 + pow(uHard * 1000.0 * (va.r + va.g + va.b), 0.5 * uSharp));
+    acc += vec4(mu * w, w);
+  }
+  o = vec4(acc.rgb / max(acc.w, 1e-6), 1.0);
+}`;
+  // 4. 붓 자국: 잡음을 형태의 결(텐서의 작은 고유벡터) 따라 끌어 문지른다 (선적분 합성곱). 결이 없는 곳은 비스듬한 붓질
+  const FS_STROKE = `uniform sampler2D uT; uniform float uLen, uCell, uSeed;
+float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+vec2 flow(vec2 p, vec2 prev) {
+  vec4 t = texture(uT, p / vec2(textureSize(uT, 0)));
+  float E = t.x, G = t.y, F = t.z, D = sqrt((E - G) * (E - G) + 4.0 * F * F);
+  float l1 = 0.5 * (E + G + D), l2 = 0.5 * (E + G - D), A = (l1 + l2 > 1e-7) ? (l1 - l2) / (l1 + l2) : 0.0;
+  vec2 tg = vec2(l1 - E, -F); tg = length(tg) > 1e-9 ? normalize(vec2(-tg.y, tg.x)) : vec2(1.0, 0.0);
+  vec2 dflt = vec2(0.8, 0.6);
+  if (dot(tg, dflt) < 0.0) tg = -tg;
+  vec2 d = normalize(mix(dflt, tg, smoothstep(0.05, 0.35, A) * smoothstep(0.03, 0.1, sqrt(l1))));   // 결이 흐린 곳(배경)은 한 방향 붓질
+  return dot(d, prev) < 0.0 ? -d : d;
+}
+void main() {
+  vec2 p0 = gl_FragCoord.xy;
+  float acc = 0.0, ws = 0.0;
+  for (int side = 0; side < 2; side++) {
+    vec2 p = p0, d = flow(p0, vec2(0.8, 0.6)) * (side == 0 ? 1.0 : -1.0);
+    for (int i = 0; i < 14; i++) {
+      if (float(i) > uLen) break;
+      float w = 1.0 - float(i) / (uLen + 1.0);
+      acc += w * vnoise(p / uCell + uSeed); ws += w;
+      d = flow(p, d); p += d;
+    }
+  }
+  float k = 0.2 / sqrt(max(1.0, 2.0 * uLen / uCell));
+  o = vec4(0.5 + 0.18 * (acc / ws - 0.5) / k, 0.0, 0.0, 1.0);        // 0.5 ± 0.18 (표준편차)
+}`;
+  // 5. 마무리: 붓 자국의 높낮이를 위쪽 조명으로 비추고(물감 두께), 바니시·채도·대비로 옛 그림 색을 낸다
+  const FS_FINISH = `uniform sampler2D uImg, uStroke; uniform float uStrokeAmt, uImpasto, uVarnish, uSat, uContrast, uLift;
+float st(ivec2 p) { return (texelFetch(uStroke, clamp(p, ivec2(0), textureSize(uStroke, 0) - 1), 0).r - 0.5) / 0.18; }
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  vec3 c = texelFetch(uImg, p, 0).rgb;
+  float s0 = st(p), slope = st(p + ivec2(0, 1)) - st(p - ivec2(0, 1));   // + 면 위로 갈수록 두꺼워진다 = 면이 아래를 본다
+  float thick = mix(0.6, 1.25, luma(c));                                  // 밝은 곳일수록 물감을 두껍게 얹었다
+  c *= 1.0 + uStrokeAmt * 0.05 * s0;
+  c = c * (1.0 - uImpasto * 0.07 * slope * thick) + uImpasto * 0.035 * max(0.0, -slope * thick - 0.6);
+  float l = luma(c);
+  c = mix(vec3(l), c, uSat);
+  c = (c - 0.5) * uContrast + 0.5;
+  c = mix(c, c * vec3(1.0, 0.93, 0.78), uVarnish);
+  c = c * (1.0 - uLift) + uLift * vec3(0.32, 0.24, 0.15);
+  vec2 e = gl_FragCoord.xy / vec2(textureSize(uImg, 0)) - 0.5;
+  c *= 1.0 - 0.16 * uVarnish * smoothstep(0.3, 0.5, max(abs(e.x), abs(e.y)));
+  o = vec4(clamp(c, 0.0, 1.0), 1.0);
+}`;
+
+  // 방: uPass 0 = 벽의 빛(바닥 반사용, 반 해상도), 1 = 최종 그림
+  const FS_ROOM = `uniform vec2 uRes, uFull;
+uniform float uS, uYh, uYf, uF, uEye, uDist, uBeam, uFlag, uBump, uPlaster, uHasArt, uDepth, uLip, uTile, uGloss, uBlurK, uExpo, uGrain, uVig, uSeed;
+uniform vec3 uLamp, uAxis, uLight, uAmb, uWallCol;
+uniform vec4 uObj, uOpen, uArtR;
+uniform int uPass;
+uniform sampler2D uWall, uWallN, uFloor, uFloorR, uFrame, uArt, uRefl;
+
+float spot(vec3 dir) {       // 조명에서 나가는 방향의 빛 세기: 부드러운 중심 + 반사갓이 흘리는 넓은 빛
+  float x = acos(clamp(dot(dir, uAxis), -1.0, 1.0)) / uBeam;
+  float flag = 1.0 - 0.85 * smoothstep(uFlag - 0.03, uFlag + 0.05, atan(-dir.z, -dir.y));   // 위쪽 가리개: 수직에서 uFlag 보다 눕는 빛을 줄인다
+  return (exp(-0.693 * x * x) + 0.05 * exp(-0.077 * x * x)) * flag;
+}
+vec3 lampE(vec3 P, vec3 n) { vec3 L = uLamp - P; float r2 = dot(L, L); L *= inversesqrt(r2); return uLight * spot(-L) * max(dot(n, L), 0.0) / r2; }
+vec2 fuv(vec2 p) { return vec2((p.x - uObj.x) / (uObj.z - uObj.x), (uObj.w - p.y) / (uObj.w - uObj.y)); }
+float box(vec2 u, vec4 r, float k) { vec2 a = smoothstep(r.xy - k, r.xy + k, u) * (1.0 - smoothstep(r.zw - k, r.zw + k, u)); return a.x * a.y; }
+float cover(vec2 u, float lod) {     // 액자+그림이 이 자리를 얼마나 덮나 (lod 만큼 흐리게). 액자 사진 밖으로 멀어지면 서서히 0
+  vec2 fade = smoothstep(vec2(-0.3), vec2(0.0), u) * smoothstep(vec2(1.3), vec2(1.0), u);
+  return max(textureLod(uFrame, clamp(u, 0.0, 1.0), lod).a, box(u, uOpen, exp2(lod) / 1000.0)) * fade.x * fade.y;
+}
+
+vec3 wall(vec2 p) {
+  vec3 P = vec3(p, 0.0);
+  vec2 tu = p / 3.2, tv = mat2(0.8, 0.6, -0.6, 0.8) * p / 1.9 + 0.37;   // 두 배율·각도를 섞어 질감 반복을 숨긴다
+  float det = 0.6 * texture(uWall, tu).r + 0.4 * texture(uWall, tv).r;
+  vec3 n = 0.6 * (texture(uWallN, tu).xyz * 2.0 - 1.0) + 0.4 * (texture(uWallN, tv).xyz * 2.0 - 1.0);
+  n = normalize(vec3(n.xy * uBump, max(n.z, 0.2)));
+  vec3 alb = uWallCol * (1.0 + (det - 0.5) * 2.4 * uPlaster);
+  float sh = 1.0, ao = 1.0;
+  if (uHasArt > 0.5) {
+    vec3 L = normalize(uLamp - P);
+    sh = 1.0 - 0.9 * cover(fuv(p + L.xy * (uDepth / L.z)), 2.5);   // 액자가 아래로 드리운 그림자 (길이 = 깊이 × 1.73)
+    ao = 1.0 - 0.5 * cover(fuv(p), 6.0);                            // 액자 둘레는 방의 빛도 덜 받는다
+  }
+  vec3 amb = uAmb * ao * (1.2 - 0.45 * smoothstep(0.0, 4.5, p.y));    // 바닥에서 튄 빛이 아래쪽 벽을 조금 더 밝힌다
+  vec3 c = alb * (lampE(P, n) * sh + amb);
+  return c * mix(0.12, 1.0, smoothstep(0.012, 0.017, p.y));           // 벽 밑동 15mm 그늘 줄눈
+}
+
+vec3 framed(vec2 p, vec3 c) {
+  vec2 u = fuv(p);
+  if (any(lessThan(u, vec2(0.0))) || any(greaterThan(u, vec2(1.0)))) return c;
+  vec3 E = lampE(vec3(p, uDepth), vec3(0.0, 0.0, 1.0));
+  float ia = box(u, uArtR, 0.0004);
+  if (ia > 0.0) {
+    vec2 au = (u - uArtR.xy) / (uArtR.zw - uArtR.xy);
+    vec3 a = lin(texture(uArt, vec2(au.x, 1.0 - au.y)).rgb);
+    vec3 L = normalize(uLamp - vec3(p, uDepth - uLip));
+    float sh = 1.0 - 0.85 * textureLod(uFrame, fuv(p + L.xy * (uLip / L.z)), 2.0).a;   // 액자 턱이 그림 위쪽에 드리운 그림자
+    float ao = 1.0 - 0.4 * textureLod(uFrame, u, 4.5).a;
+    c = mix(c, a * (E * sh + uAmb * ao), ia);
+  }
+  vec4 f = texture(uFrame, u);
+  if (f.a > 0.002) {
+    vec3 fc = lin(f.rgb / f.a);
+    float hi = smoothstep(0.3, 0.85, luma(fc));
+    c = mix(c, fc * 0.78 * (E * (1.0 + 0.35 * hi) + uAmb), f.a);    // 금박은 사진에서 밝은 곳(빛을 받는 면)이 조금 더 번쩍인다
+  }
+  return c;
+}
+
+vec3 floorC(vec2 fr) {
+  float t = uF * uEye / (fr.y - uYh), z = uDist - t, x = (fr.x - 0.5 * uFull.x) * t / uF;
+  vec3 P = vec3(x, 0.0, z);
+  vec2 tu = vec2(x / uTile + 0.5, z / uTile);
+  vec3 alb = lin(texture(uFloor, tu).rgb);
+  float rough = texture(uFloorR, tu).r;
+  vec2 id = floor(tu * 5.0);
+  float h1 = hash(id + 3.1), h2 = hash(id + 17.3), h3 = hash(id + 41.7);
+  vec3 amb = uAmb * 0.7 * (0.45 + 0.55 * exp(-z / 2.0));
+  vec3 diff = alb * (1.0 + 0.12 * (h1 - 0.5)) * (lampE(P, vec3(0.0, 1.0, 0.0)) + amb) * mix(0.5, 1.0, smoothstep(0.0, 0.15, z));
+  // 거울상: 벽의 점은 화면에서 바닥선을 중심으로 뒤집힌 자리에 비친다. 타일마다 아주 조금 기울어 비친 상이 어긋난다
+  float cv = uEye / length(vec3(x, uEye, t));
+  float Fr = 0.04 + 0.96 * pow(1.0 - cv, 5.0);
+  float gl = uGloss * (1.0 - smoothstep(0.6, 0.75, rough)) * (0.8 + 0.4 * h3);
+  float yw = uEye * z / t, path = length(vec2(z, yw));
+  float bl = uBlurK * path * (0.8 + 0.8 * h1) * uS;             // 퍼짐 (px, 최종 해상도)
+  vec2 m = vec2(fr.x + (h2 - 0.5) * 0.003 * path * uS, 2.0 * uYf - fr.y + (h3 - 0.5) * 0.004 * path * uS);
+  float lod = log2(max(bl * 0.5 * 0.7, 1.0));
+  vec3 r = vec3(0.0); float ws = 0.0;
+  for (int i = -3; i <= 3; i++) {                                // 세로로 길게 번진다 (스치는 각도의 광택 반사)
+    float k = float(i) / 3.0, w = 1.0 - 0.6 * abs(k);
+    vec2 uv = vec2(m.x, m.y + k * bl * 2.2) / uFull;
+    r += w * textureLod(uRefl, vec2(uv.x, 1.0 - uv.y), lod).rgb; ws += w;
+  }
+  r /= ws;
+  return mix(diff, r, Fr * gl);
+}
+
+vec3 aces(vec3 x) { return clamp(x * (2.51 * x + 0.03) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
+
+void main() {
+  vec2 fr = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) * (uFull / uRes);   // 최종 해상도 px, 위에서부터
+  vec3 c;
+  if (uPass == 0 || fr.y < uYf) {
+    vec2 p = vec2((fr.x - 0.5 * uFull.x) / uS, uEye + (uYh - fr.y) / uS);
+    c = wall(p);
+    if (uHasArt > 0.5) c = framed(p, c);
+  } else c = floorC(fr);
+  if (uPass == 0) { o = vec4(c, 1.0); return; }
+  vec2 e = (fr / uFull - vec2(0.5, 0.55)) * vec2(uFull.x / uFull.y, 1.0);
+  c *= max(0.0, 1.0 - uVig * dot(e, e));
+  c = pow(aces(c * uExpo), vec3(1.0 / 2.2));
+  float n = mix(40.0, 215.0, hash(gl_FragCoord.xy + uSeed)) / 255.0;            // Court 와 같은 필름 결 (겹치기)
+  c = mix(c, mix(2.0 * c * n, 1.0 - 2.0 * (1.0 - c) * (1.0 - n), step(0.5, c)), uGrain);
+  o = vec4(c, 1.0);
+}`;
+
+  let gl = null, cv = null, vao, P = {}, T = {}, ANISO = null;
+  let framesP = null;                // textures/gallery/frames.json (처음 쓸 때 한 번 읽는다)
+  const frameList = () => (framesP ||= fetch('textures/gallery/frames.json').then((r) => r.json()));
+  let art = null;                    // 다 그린 그림 { tex, key, w, h }
+  let frameTex = null, frameFile = '';
+
+  function compile(fs) {
+    const p = gl.createProgram();
+    for (const [type, src] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, HEAD + fs]]) {
+      const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+      gl.attachShader(p, s);
+    }
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    const loc = {};
+    for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const u = gl.getActiveUniform(p, i); loc[u.name] = gl.getUniformLocation(p, u.name); }
+    return { p, loc };
+  }
+  function imgTex(img, { premul = false, wrap = gl.REPEAT, aniso = 0 } = {}) {
+    const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, premul);
+    gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, img);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
+    if (aniso && ANISO) gl.texParameterf(gl.TEXTURE_2D, ANISO.TEXTURE_MAX_ANISOTROPY_EXT, aniso);
+    return t;
+  }
+  function target(w, h, fmt, mips = false) {
+    const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+    const levels = mips ? Math.floor(Math.log2(Math.max(w, h))) + 1 : 1;
+    gl.texStorage2D(gl.TEXTURE_2D, levels, fmt, w, h);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mips ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+    return { t, fb, w, h };
+  }
+  const drop = (...ts) => ts.forEach((x) => { if (!x) return; gl.deleteTexture(x.t); gl.deleteFramebuffer(x.fb); });
+  function run(pr, to, u) {
+    gl.useProgram(pr.p);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, to ? to.fb : null);
+    gl.viewport(0, 0, to ? to.w : cv.width, to ? to.h : cv.height);
+    let unit = 0;
+    for (const [k, val] of Object.entries(u)) {
+      const l = pr.loc[k]; if (l == null) continue;
+      if (val instanceof WebGLTexture) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, val); gl.uniform1i(l, unit++); }
+      else if (typeof val === 'number') gl.uniform1f(l, val);
+      else if (typeof val === 'object' && 'int' in val) gl.uniform1i(l, val.int);
+      else gl[`uniform${val.length}fv`](l, val);
+    }
+    gl.bindVertexArray(vao);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
-  // 유튜브 썸네일처럼 위아래(또는 좌우)에 검은 띠가 붙은 커버는 띠를 잘라 낸다
+  async function ensureGL() {
+    if (gl) return;
+    cv = document.createElement('canvas');
+    gl = cv.getContext('webgl2', { alpha: false, antialias: false, depth: false, preserveDrawingBuffer: true, powerPreference: 'low-power' });
+    if (!gl || !gl.getExtension('EXT_color_buffer_float')) throw new Error('WebGL2 + float targets needed');
+    ANISO = gl.getExtension('EXT_texture_filter_anisotropic');
+    vao = gl.createVertexArray();
+    P = { prep: compile(FS_PREP), tensor: compile(FS_TENSOR), tblur: compile(FS_TBLUR), kuwa: compile(FS_KUWA), stroke: compile(FS_STROKE), finish: compile(FS_FINISH), room: compile(FS_ROOM) };
+    const dir = 'textures/gallery/';
+    const [fl, flr, wl, wn] = await Promise.all([load(dir + 'floor.jpg'), load(dir + 'floor_rough.jpg'), load(dir + 'wall.jpg'), load(dir + 'wall_n.jpg')]);
+    T = { floor: imgTex(fl, { aniso: 12 }), floorR: imgTex(flr, { aniso: 12 }), wall: imgTex(wl), wallN: imgTex(wn) };
+    const one = document.createElement('canvas'); one.width = one.height = 1;
+    T.none = imgTex(one, { wrap: gl.CLAMP_TO_EDGE });
+  }
+
+  // --- 커버 → 액자 고르기 → 유화 -----------------------------------------------------------------------
+
+  // 유튜브 썸네일처럼 위아래(또는 좌우)에 검은 띠가 붙은 커버는 띠를 뺀 부분을 쓴다 (원본 좌표 0~1)
   function trim(img) {
     const s = Math.min(1, 160 / Math.max(img.naturalWidth, img.naturalHeight));
     const w = Math.max(1, Math.round(img.naturalWidth * s)), h = Math.max(1, Math.round(img.naturalHeight * s));
-    const c = document.createElement('canvas');
-    c.width = w; c.height = h;
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
     const g = c.getContext('2d', { willReadFrequently: true });
     g.drawImage(img, 0, 0, w, h);
     const d = g.getImageData(0, 0, w, h).data;
-    // 한 줄이 거의 같은 어두운 색이면 띠다
-    const bar = (n, at) => {
+    const bar = (n, at) => {           // 한 줄이 거의 같은 어두운 색이면 띠다
       let sum = 0, sq = 0;
       for (let i = 0; i < n; i++) { const p = at(i) * 4, l = (d[p] + d[p + 1] + d[p + 2]) / 3; sum += l; sq += l * l; }
       const m = sum / n;
@@ -40,63 +388,191 @@
     while (b > h * 2 / 3 && bar(w, (i) => b * w + i)) b--;
     while (l < w / 3 && bar(h, (i) => i * w + l)) l++;
     while (r > w * 2 / 3 && bar(h, (i) => i * w + r)) r--;
-    if (t === 0 && l === 0 && b === h - 1 && r === w - 1) return { src: img.src, ratio: w / h };
-    const sx = l / s, sy = t / s, sw = (r - l + 1) / s, sh = (b - t + 1) / s;
-    const o = document.createElement('canvas');
-    o.width = Math.round(sw); o.height = Math.round(sh);
-    o.getContext('2d').drawImage(img, sx, sy, sw, sh, 0, 0, o.width, o.height);
-    return { src: o.toDataURL('image/jpeg', .92), ratio: sw / sh };
+    c.width = c.height = 0;
+    return [l / w, t / h, (r + 1) / w, (b + 1) / h];
   }
 
-  function hang(src) {
-    const img = new Image();
-    img.onload = () => {
-      let out;
-      try { out = trim(img); } catch { out = { src, ratio: img.naturalWidth / img.naturalHeight }; }
-      fit(out.ratio);
-      const layer = document.createElement('div');
-      layer.className = 'next';
-      layer.style.backgroundImage = `url("${out.src}")`;
-      art.append(layer);
-      requestAnimationFrame(() => requestAnimationFrame(() => layer.classList.add('on')));
-      // 다 나타나면 아래 그림으로 옮기고 겹친 층을 치운다
-      setTimeout(() => { art.style.backgroundImage = layer.style.backgroundImage; layer.remove(); }, 1500);
-      shown = true;
-    };
-    img.src = src;
+  // 커버 비율과 가장 가까운 액자 (로그 비율 차가 0.06 안이면 같은 후보로 보고 곡마다 다르게)
+  function pickFrame(frames, ratio, h) {
+    const d = (f) => Math.abs(Math.log(f.ratio / ratio));
+    const best = Math.min(...frames.map(d));
+    const near = frames.filter((f) => d(f) <= best + .06);
+    return near[(h >>> 8) % near.length];
   }
 
-  function show(np) {
-    if (!np) {
-      scene.style.setProperty('--lit', shown ? .55 : .4);
-      $('glNote').textContent = 'Nothing playing';
-      key = '';
-      return;
-    }
-    scene.style.setProperty('--lit', np.playing ? 1 : .72);
-    $('glArtist').textContent = np.artist || np.app || 'Unknown artist';
-    $('glTitle').textContent = np.title || 'Untitled';
-    $('glNote').textContent = `${np.playing ? 'Now playing' : 'Paused'}${np.app ? ` · ${np.app}` : ''}`;
-    if (np.key !== key) {
-      key = np.key;
-      if (np.thumb) hang(np.thumb);
-    }
+  // 커버 한 장: 띠를 빼고, 액자를 고르고, 액자 안쪽 비율로 가운데를 자른다
+  async function prepare(src, key) {
+    const [img, frames] = await Promise.all([load(src), frameList()]);
+    const box = trim(img);
+    const r = ((box[2] - box[0]) * img.naturalWidth) / ((box[3] - box[1]) * img.naturalHeight);
+    const h = hash(key);
+    const fr = pickFrame(frames, r, h);
+    const [ox0, oy0, ox1, oy1] = fr.open, ro = (ox1 - ox0) / (oy1 - oy0);
+    let [x0, y0, x1, y1] = box;
+    if (r > ro) { const k = (x1 - x0) * (1 - ro / r) / 2; x0 += k; x1 -= k; } else { const k = (y1 - y0) * (1 - r / ro) / 2; y0 += k; y1 -= k; }
+    return { img, crop: [x0, y0, x1, y1], frame: fr, style: STYLES[h % STYLES.length], key, seed: (h % 997) / 7.3 };
   }
 
-  const active = () => document.documentElement.dataset.theme === 'gallery' && !document.body.classList.contains('paused');
+  // 유화: 작업 해상도 = 화면에 보일 크기의 두 배 (붓 자국이 화면에서 2~4px 로 보이게)
+  function paint(cover, px) {
+    const fr = cover.frame, ro = (fr.open[2] - fr.open[0]) / (fr.open[3] - fr.open[1]);
+    const long = Math.max(256, Math.min(1024, Math.round(px * 2)));
+    const w = ro >= 1 ? long : Math.round(long * ro), h = ro >= 1 ? Math.round(long / ro) : long;
+    const src = imgTex(cover.img, { wrap: gl.CLAMP_TO_EDGE });
+    const a = target(w, h, gl.RGBA8), t1 = target(w, h, gl.RGBA16F), t2 = target(w, h, gl.RGBA16F), k = target(w, h, gl.RGBA8), s = target(w, h, gl.RGBA16F);
+    const out = target(w, h, gl.RGBA8, true);
+    const st = cover.style;
+    const k0 = long / 600;          // 붓 크기는 작업 해상도에 비례 (화면에서 늘 비슷한 크기)
+    run(P.prep, a, { uSrc: src, uCrop: cover.crop, uSize: [w, h], uWobble: st.wobble * k0, uSeed: cover.seed });
+    run(P.tensor, t1, { uImg: a.t });
+    run(P.tblur, t2, { uT: t1.t });
+    run(P.kuwa, k, { uImg: a.t, uT: t2.t, uRadius: st.radius * k0, uHard: st.hard, uSharp: st.sharp });
+    run(P.stroke, s, { uT: t2.t, uLen: Math.min(14, st.len * k0), uCell: st.cell * k0, uSeed: cover.seed });
+    run(P.finish, out, { uImg: k.t, uStroke: s.t, uStrokeAmt: st.stroke, uImpasto: st.impasto, uVarnish: st.varnish, uSat: st.sat, uContrast: st.contrast, uLift: st.lift });
+    gl.bindTexture(gl.TEXTURE_2D, out.t); gl.generateMipmap(gl.TEXTURE_2D);
+    gl.deleteTexture(src); drop(a, t1, t2, k, s);
+    gl.deleteFramebuffer(out.fb);
+    return { tex: out.t, key: cover.key, px: long };
+  }
+
+  // --- 장면 배치 --------------------------------------------------------------------------------------
+
+  function layout(W, H, fr) {
+    const S = GT.scale * H, p = GT.centre * H;
+    const Yh = p - (GT.eye - GT.hang) * S, Yf = Yh + GT.eye * S;
+    const lampZ = (GT.lampH - GT.hang) * Math.tan(GT.aim * Math.PI / 180);
+    const ax = [0, GT.hang - GT.lampH, -lampZ], al = Math.hypot(...ax);
+    const L = { uS: S, uYh: Yh, uYf: Yf, uF: S * GT.dist, uEye: GT.eye, uDist: GT.dist, uLamp: [0, GT.lampH, lampZ], uAxis: ax.map((v) => v / al) };
+    if (!fr) return L;
+    // 액자 안쪽 넓이를 GT.area 로. 액자 사진 1px 이 몇 m 인가
+    const [ox0, oy0, ox1, oy1] = fr.open, ow = ox1 - ox0, oh = oy1 - oy0;
+    const mpp = Math.sqrt(GT.area / (ow * oh));
+    const cx = (ox0 + ox1) / 2, cy = (oy0 + oy1) / 2;
+    const border = Math.min(ox0, oy0, fr.w - ox1, fr.h - oy1) * mpp;
+    const depth = Math.max(.035, Math.min(.11, border * .55));
+    const bleed = .012;
+    return Object.assign(L, {
+      uObj: [-cx * mpp, GT.hang - (fr.h - cy) * mpp, (fr.w - cx) * mpp, GT.hang + cy * mpp],
+      uOpen: [ox0 / fr.w, oy0 / fr.h, ox1 / fr.w, oy1 / fr.h],
+      uArtR: [(ox0 - bleed * ow) / fr.w, (oy0 - bleed * oh) / fr.h, (ox1 + bleed * ow) / fr.w, (oy1 + bleed * oh) / fr.h],
+      uDepth: depth, uLip: depth * .4, artPx: oh * mpp * S * Math.max(1, ow / oh),
+    });
+  }
+
+  function room(W, H, lit) {
+    const fr = cover?.frame || null;
+    const L = layout(W, H, fr);
+    const has = !!(fr && art && frameTex);
+    const u = Object.assign({}, L, {
+      uFull: [W, H], uBeam: GT.beam * Math.PI / 180, uFlag: GT.flag * Math.PI / 180, uBump: GT.bump, uPlaster: GT.plaster, uHasArt: has ? 1 : 0,
+      uLight: GT.warm.map((v) => v * GT.power * lit), uAmb: [1, .93, .86].map((v) => v * GT.ambient * (.4 + .6 * lit)), uWallCol: GT.wall,
+      uTile: GT.tile, uGloss: GT.gloss, uBlurK: GT.blur, uExpo: GT.exposure, uGrain: GT.grain, uVig: GT.vignette, uSeed: Math.random() * 100,
+      uWall: T.wall, uWallN: T.wallN, uFloor: T.floor, uFloorR: T.floorR,
+      uFrame: has ? frameTex : T.none, uArt: has ? art.tex : T.none,
+    });
+    if (!has) Object.assign(u, { uObj: [0, 0, 0, 0], uOpen: [0, 0, 0, 0], uArtR: [0, 0, 0, 0], uDepth: .05, uLip: .02 });
+    const half = target(Math.ceil(W / 2), Math.ceil(H / 2), gl.RGBA16F, true);
+    run(P.room, half, Object.assign({}, u, { uRes: [half.w, half.h], uPass: { int: 0 }, uRefl: T.none }));
+    gl.bindTexture(gl.TEXTURE_2D, half.t); gl.generateMipmap(gl.TEXTURE_2D);
+    cv.width = W; cv.height = H;
+    run(P.room, null, Object.assign(u, { uRes: [W, H], uPass: { int: 1 }, uRefl: half.t }));
+    const out = document.createElement('canvas'); out.width = W; out.height = H;
+    out.getContext('2d').drawImage(cv, 0, 0);
+    drop(half);
+    return out;
+  }
+
+  // --- 언제 그리나: 테마가 gallery 일 때, 곡·재생 상태·화면 크기가 바뀌면. 화면이 가려져 있으면 다시 보일 때 --------------
+
+  let cover = null;          // 지금 걸 커버 (prepare 결과)
+  let lit = GT.dimIdle, busy = false, dirty = false;
+  const active = () => root.dataset.theme === 'gallery';
+
+  async function draw() {
+    if (!active()) return;
+    if (document.body.classList.contains('paused') || busy) { dirty = true; return; }
+    busy = true; dirty = false;
+    try {
+      await ensureGL();
+      const dpr = devicePixelRatio || 1, W = Math.round(innerWidth * dpr), H = Math.round(innerHeight * dpr);
+      if (cover) {
+        if (frameFile !== cover.frame.file) {
+          const img = await load(`textures/gallery/frames/${cover.frame.file}`);
+          if (frameTex) gl.deleteTexture(frameTex);
+          frameTex = imgTex(img, { premul: true, wrap: gl.CLAMP_TO_EDGE }); frameFile = cover.frame.file;
+        }
+        const want = layout(W, H, cover.frame).artPx;
+        if (!art || art.key !== cover.key || Math.abs(art.px - Math.max(256, Math.min(1024, Math.round(want * 2)))) > 64) {
+          if (art) gl.deleteTexture(art.tex);
+          art = paint(cover, want);
+        }
+      }
+      show(room(W, H, lit));
+    } catch (e) { console.error('gallery', e); }
+    finally { busy = false; }
+    if (dirty) draw();
+  }
+  // 새 그림을 위에 올려 서서히 나타나게 하고, 아래 그림은 다 덮인 뒤 메모리째 버린다
+  function show(c) {
+    const old = [...scene.querySelectorAll('canvas')];
+    scene.append(c);
+    requestAnimationFrame(() => requestAnimationFrame(() => c.classList.add('on')));
+    setTimeout(() => old.forEach((x) => { x.remove(); x.width = x.height = 0; }), 1600);
+  }
+  // 다른 테마로 바뀌면 장면이 사라진 뒤 GL 과 그림을 모두 놓아준다 (gallery 가 아닐 때는 메모리를 쓰지 않는다)
+  function release() {
+    if (active() || !gl) return;
+    scene.querySelectorAll('canvas').forEach((c) => { c.remove(); c.width = c.height = 0; });
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    gl = null; cv.width = cv.height = 0; cv = null; art = null; frameTex = null; frameFile = ''; T = {};
+  }
+
+  // --- 곡 ---------------------------------------------------------------------------------------------
+
+  let key = '', seq = 0;
+  async function hang(np) {
+    const my = ++seq;
+    let src = null;
+    // 크롬(유튜브)이 넘겨주는 커버는 150×83 이라 흐리다. 제목·가수로 큰 원본을 찾고, 작은 커버와 같은 그림인지 대 보고 쓴다 (media.rs cover_art)
+    if (invoke && (np.title || np.artist)) { try { src = await invoke('cover_art', { title: np.title || '', artist: np.artist || '', thumb: np.thumb || null }); } catch {} }
+    src = src || np.thumb;
+    if (!src || my !== seq) return;
+    try { cover = await prepare(src, np.key); } catch { return; }
+    if (my !== seq) return;
+    try { localStorage.setItem('gallery-last', JSON.stringify({ key: np.key, title: np.title, artist: np.artist })); } catch {}
+    draw();
+  }
+  function update(np) {
+    const l = !np ? GT.dimIdle : np.playing ? 1 : GT.dimPaused;
+    const changed = l !== lit;
+    lit = l;
+    if (np && np.key !== key) { key = np.key; if (np.thumb || np.title) return hang(np); }
+    if (changed) draw();
+  }
   async function poll() {
-    if (active()) {
-      try { show(await invoke('now_playing', { have: key })); } catch {}
+    if (active() && !document.body.classList.contains('paused')) {
+      try { update(await invoke('now_playing', { have: key })); } catch {}
     }
     setTimeout(poll, 3000);
   }
 
-  fit(1);
-  addEventListener('resize', () => fit());
+  new MutationObserver(() => (active() ? draw() : setTimeout(release, 1200))).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+  new MutationObserver(() => { if (dirty && !document.body.classList.contains('paused')) draw(); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(draw, 300); });
+  window.galleryRedraw = draw;
+
   if (invoke) {
+    // 켰을 때 아무것도 안 틀고 있으면 지난번에 건 그림을 (디스크에 남은 큰 커버로) 다시 건다
+    let last = null; try { last = JSON.parse(localStorage.getItem('gallery-last')); } catch {}
+    if (last && (last.title || last.artist)) {
+      invoke('cover_art', { title: last.title || '', artist: last.artist || '', thumb: null })
+        .then(async (src) => { if (src && !cover && !key) { cover = await prepare(src, last.key); draw(); } }).catch(() => {});
+    }
     poll();
   } else {
-    const q = new URLSearchParams(location.search);
-    show({ key: 'demo', title: q.get('title') || 'Kind of Blue', artist: q.get('artist') || 'Miles Davis', app: 'Spotify', playing: q.get('playing') !== '0', thumb: q.get('art') });
+    const a = q.get('art');
+    if (a) update({ key: q.get('key') || a, title: 'preview', playing: q.get('playing') !== '0', thumb: a });
+    else draw();
   }
+  draw();
 })();
