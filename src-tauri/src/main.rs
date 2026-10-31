@@ -102,7 +102,7 @@ async fn start_wall(app: tauri::AppHandle) -> Result<(), String> {
     let wall_hwnd = HWND(wall.hwnd().map_err(|e| e.to_string())?.0 as _);
     desktop::attach_wall(wall_hwnd, p.x, p.y, sz.width as i32, sz.height as i32);
     let main_hwnd = app.get_webview_window("main").and_then(|w| w.hwnd().ok()).map(|h| h.0 as isize).unwrap_or(0);
-    watch_desktop(app.clone(), p, sz, mon.scale_factor(), [main_hwnd, wall_hwnd.0 as isize]);
+    watch_desktop(app.clone(), p, sz, [main_hwnd, wall_hwnd.0 as isize]);
     Ok(())
 }
 
@@ -157,40 +157,29 @@ fn place(window: WebviewWindow, width: f64, height: f64) -> Result<(), String> {
     Ok(())
 }
 
-/// 배경 창에 알린다: 바탕화면이 보이는지(2번/초), 배터리인지, 커서 위치(모니터 기준 CSS px, 30번/초).
-/// 가려져 있는 동안은 커서를 보내지 않는다 (배경도 움직임을 멈춘다)
-fn watch_desktop(app: tauri::AppHandle, pos: tauri::PhysicalPosition<i32>, size: tauri::PhysicalSize<u32>, k: f64, own: [isize; 2]) {
+/// 배경 창에 알린다: 바탕화면이 보이는지, 배터리인지 (2번/초, 바뀔 때만).
+/// 배경은 가려지면 움직임을 멈추고, 배터리면 계속 도는 것만 멈춘다
+fn watch_desktop(app: tauri::AppHandle, pos: tauri::PhysicalPosition<i32>, size: tauri::PhysicalSize<u32>, own: [isize; 2]) {
     use windows::Win32::Foundation::RECT;
     let mon = RECT { left: pos.x, top: pos.y, right: pos.x + size.width as i32, bottom: pos.y + size.height as i32 };
     std::thread::spawn(move || {
         let own = own.map(|h| HWND(h as _));
-        let (mut last_cur, mut last_vis, mut last_bat, mut n) = ((i32::MIN, 0), None, None, 0u32);
+        let (mut last_vis, mut last_bat) = (None, None);
         loop {
             if app.get_webview_window("wall").is_none() {
                 return;                                 // 설정에서 배경을 껐다
             }
-            if n % 15 == 0 {
-                let vis = desktop::desktop_visible(mon, &own);
-                if last_vis != Some(vis) {
-                    last_vis = Some(vis);
-                    let _ = app.emit_to("wall", "wall-visible", vis);
-                }
-                let bat = desktop::on_battery();
-                if last_bat != Some(bat) {
-                    last_bat = Some(bat);
-                    let _ = app.emit_to("wall", "wall-battery", bat);
-                }
+            let vis = desktop::desktop_visible(mon, &own);
+            if last_vis != Some(vis) {
+                last_vis = Some(vis);
+                let _ = app.emit_to("wall", "wall-visible", vis);
             }
-            n = n.wrapping_add(1);
-            if last_vis == Some(true) {
-                let cur = desktop::cursor();
-                if cur != last_cur {
-                    last_cur = cur;
-                    let p = serde_json::json!({ "x": (cur.0 - pos.x) as f64 / k, "y": (cur.1 - pos.y) as f64 / k });
-                    let _ = app.emit_to("wall", "cursor", p);
-                }
+            let bat = desktop::on_battery();
+            if last_bat != Some(bat) {
+                last_bat = Some(bat);
+                let _ = app.emit_to("wall", "wall-battery", bat);
             }
-            std::thread::sleep(std::time::Duration::from_millis(33));
+            std::thread::sleep(std::time::Duration::from_millis(500));
         }
     });
 }

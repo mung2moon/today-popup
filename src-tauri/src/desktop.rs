@@ -129,13 +129,6 @@ pub fn on_battery() -> bool {
     unsafe { windows::Win32::System::Power::GetSystemPowerStatus(&mut s).is_ok() && s.ACLineStatus == 0 }
 }
 
-/// 커서 위치 (화면 좌표, 물리 픽셀)
-pub fn cursor() -> (i32, i32) {
-    let mut p = POINT::default();
-    unsafe { let _ = GetCursorPos(&mut p); }
-    (p.x, p.y)
-}
-
 // --- 잠금 해제 ---------------------------------------------------------------
 
 static UNLOCK: OnceLock<Box<dyn Fn() + Send + Sync>> = OnceLock::new();

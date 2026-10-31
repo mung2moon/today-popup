@@ -7,10 +7,6 @@
 @font-face { font-family: 'Anton'; font-display: block; src: url(../fonts/Anton.woff2) format('woff2'); }
 
 [data-theme="livery"] {
-  /* 간유리: 미리 흐리게 만든 바탕화면 사진(tools/make_frost.py)과 그 위쪽 빈 곳 색 (밝기 0.82 를 같이 적용한 색).
-     2026-10-24 끔 (사용자 결정: 여러 문제로 간유리 없이 쓴다). 다시 켜려면 아래 두 줄의 주석을 푼다
-  --glass-frost: 'wallpapers/livery-frost.jpg';
-  --glass-frost-base: linear-gradient(90deg, #1f1f1f, #222221 35%, #262323 65%, #262222); */
   --lv-text: #f3f5f8;
   --lv-sub: rgba(243, 245, 248, .62);
   --lv-blue: #2a7bea;
@@ -128,13 +124,3 @@
 [data-theme="livery"] .intro.in .n { transform: scaleY(1.15); }
 [data-theme="livery"] .intro .line { height: 4px; width: 120px; margin: 22px auto 0; border-radius: 2px; filter: none; -webkit-mask-image: none; mask-image: none; background: var(--lv-blue); }
 [data-theme="livery"] .intro p { font-family: 'Outfit', sans-serif; font-size: 16px; letter-spacing: .34em; text-transform: uppercase; color: var(--lv-text); text-shadow: 0 2px 12px rgba(0, 0, 0, .7); }
-
-/* --- 간유리 판 (판·좌우 탭·아래로 펼친 영역) ------------------------------------------------------
- * 바탕은 glass.js 가 미리 흐린 사진을 화면 위치에 맞춰 깐다. 여기서는 빛 받는 왼쪽 위 가는 테와 그림자만 */
-.real-glass[data-theme="livery"] .panel.glass, .real-glass[data-theme="livery"] .wing.glass, .real-glass[data-theme="livery"] .more.glass {
-  border: 0; background-color: transparent;
-  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, .35), inset -1px -1px 0 rgba(255, 255, 255, .08), 0 20px 40px -20px rgba(0, 0, 0, .6);
-}
-.real-glass[data-theme="livery"] .card { background: rgba(0, 0, 0, .16); border: 0; }
-.real-glass[data-theme="livery"] .wing .card.projects { background: none; }
-.real-glass[data-theme="livery"] .tile, .real-glass[data-theme="livery"] .pin { background: rgba(0, 0, 0, .22); border: 0; }

@@ -1,5 +1,5 @@
 // 바탕화면 배경 창. 위젯 창이 테마·패널 상태를 알려 주고, Rust 가 가려짐·배터리를 알려 준다.
-// 미리보기(브라우저)에서는 ?theme=pool&open=0 으로 상태를 정한다.
+// 미리보기(브라우저)에서는 ?theme=court&open=0 으로 상태를 정한다.
 const $ = (id) => document.getElementById(id);
 const pad = (n) => String(n).padStart(2, '0');
 const tauri = window.__TAURI__;
@@ -19,13 +19,13 @@ if (tauri) {
   tauri.event.emit('wall-ready');               // 늦게 떴으면 지금 상태를 다시 받는다
 } else {
   const q = new URLSearchParams(location.search);
-  apply({ theme: q.get('theme') || 'pool', open: q.get('open') !== '0' });
+  apply({ theme: q.get('theme') || 'court', open: q.get('open') !== '0' });
 }
 
 // 장면 글꼴을 미리 읽어 둔다 (테마가 바뀌는 순간 큰 글자가 깜빡이지 않게)
 ['Archivo Wide', 'Anton'].forEach((f) => document.fonts.load(`700 16px "${f}"`).catch(() => {}));
 
-// --- Livery 시계·날짜 (분이 바뀔 때만 다시 쓴다). Court·Pool 은 각자 캔버스에 그린다 -------------------
+// --- Livery 시계·날짜 (분이 바뀔 때만 다시 쓴다). Court 는 court.js 가 캔버스에 그린다 -------------------
 
 function tick() {
   const d = new Date();

@@ -15,7 +15,7 @@ const draft = process.argv.includes('--draft');
 const FPS = draft ? 30 : 60;
 const DPR = draft ? 1 : 2;
 const W = 1440, H = 810;
-const DURATION = 36.5;
+const DURATION = 28.5;
 const out = join(here, 'out', draft ? 'draft.mp4' : 'today-popup.mp4');
 const EDGE = process.env.BROWSER || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const FFMPEG = process.env.FFMPEG || 'ffmpeg';
@@ -46,8 +46,8 @@ const moves = [
   [18.2, 19.0, [720, 22]],                                // 위쪽 가운데: 알약이 내려온다
   [19.3, 19.6, "$('reveal')"],
   [20.4, 21.4, [1010, 560]],
-  // 테마 순회 동안 천천히 화면을 가로지른다 (배경이 커서에 조금씩 반응)
-  [22.6, 24.6, [360, 640]], [25.6, 27.6, [1100, 600]], [28.6, 30.6, [430, 520]], [31.6, 33.2, [980, 690]],
+  // 테마를 바꾸는 동안 천천히 화면을 가로지른다
+  [22.6, 24.6, [360, 640]],
 ];
 
 const ease = (x) => (x < .5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2);
@@ -90,9 +90,9 @@ const cues = [
   [19.0, () => caption('')],
   [19.7, click],                                          // 다시 열기
   [21.6, () => caption('잠금을 풀 때마다, 다음 테마로.')],
-  ...themeSwap(22.0), ...themeSwap(25.0), ...themeSwap(28.0), ...themeSwap(31.0),
-  [33.6, () => caption('')],
-  [34.0, () => S$(`document.getElementById('end').classList.add('on')`)],
+  ...themeSwap(22.0),                                     // 테마가 두 개뿐이라 한 번만 바꾼다 (Court → Livery 121)
+  [25.4, () => caption('')],
+  [25.8, () => S$(`document.getElementById('end').classList.add('on')`)],
 ];
 
 // --- 촬영 ------------------------------------------------------------------
