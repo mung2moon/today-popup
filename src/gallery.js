@@ -205,7 +205,8 @@ vec2 fuv(vec2 p) { return vec2((p.x - uObj.x) / (uObj.z - uObj.x), (uObj.w - p.y
 float box(vec2 u, vec4 r, float k) { vec2 a = smoothstep(r.xy - k, r.xy + k, u) * (1.0 - smoothstep(r.zw - k, r.zw + k, u)); return a.x * a.y; }
 float cover(vec2 u, float lod) {     // 액자+그림이 이 자리를 얼마나 덮나 (lod 만큼 흐리게). 액자 사진 밖으로 멀어지면 서서히 0
   vec2 fade = smoothstep(vec2(-0.3), vec2(0.0), u) * smoothstep(vec2(1.3), vec2(1.0), u);
-  return max(textureLod(uFrame, clamp(u, 0.0, 1.0), lod).a, box(u, uOpen, exp2(lod) / 1000.0)) * fade.x * fade.y;
+  // 그림은 안쪽(uOpen)보다 조금 넓게(uArtR) 깔린다. 액자 사진의 구멍이 uOpen 보다 넓은 곳에서 그림자에 밝은 줄이 생기지 않게 uArtR 로 덮는다
+  return max(textureLod(uFrame, clamp(u, 0.0, 1.0), lod).a, box(u, uArtR, exp2(lod) / 1000.0)) * fade.x * fade.y;
 }
 
 vec3 wall(vec2 p) {
