@@ -6,15 +6,14 @@
   const stage = document.getElementById('stage');
   const wrap = document.getElementById('wrap');
   const todosEl = document.getElementById('todos');
-  const artEl = document.getElementById('muArt');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 
   // 벽과 같은 값 (gallery.js 의 GT 중 이 창에 필요한 것). 두 창은 서로의 값을 모르므로 여기에 같은 값을 둔다
   const GT = { scale: .14, centre: .52, eye: 1.6, dist: 7.5, hang: 1.47, lampH: 6.5, aim: 30, beam: 8.5, flag: 37, power: 105,
     warm: [1, .86, .7], ambient: .22, exposure: 1, grain: .15, vignette: .38 };
-  const FILL = .38;                                 // 벽 글씨에 따로 비추는 빛 (윗벽은 가리개 때문에 거의 주변광만 받아서 그대로는 어둡다)
-  const IVORY = [.84, .77, .63];                    // 글자 물감 (선형)
-  const OXBLOOD = hsv(4 / 360, .55, .42);           // 커버 색을 모를 때
+  const FILL = .8;                                  // 띠 바로 위에서 벽을 스치듯 비추는 빛 (윗벽은 가리개 때문에 주변광만 받아 어둡다. 스치는 빛이라 물감 굴곡이 살아난다)
+  const IVORY = [.86, .82, .74];                    // 글자 물감 (선형)
+  const PAINT = [.03, .085, .26];                    // 코발트 블루 (선형): 따뜻한 벽과 살짝 맞서는 색
 
   const cv = document.createElement('canvas');
   cv.className = 'gw-canvas';
@@ -71,7 +70,7 @@ vec3 brush(vec2 q, vec4 g, vec4 t) {
   float e = 1. - .055 * noise(vec2(px / 7., s * 9. + sd * 4.)) - .02 * noise(vec2(px / 2.6, s * 3. + sd));
   float a = 1. - smoothstep(e - .045, e, av);                   // 옆 가장자리는 털 끝처럼 고르지 않다
   float dry = smoothstep(.45, 1., u);
-  a *= smoothstep(dry * .8 - .08, dry * .8 + .05, br);          // 끝으로 갈수록 물감이 모자라 털 자국만 남는다
+  a *= smoothstep(dry * .6 - .08, dry * .6 + .05, br);          // 끝으로 갈수록 물감이 모자라 털 자국만 남는다
   float end = L * (.9 + .16 * noise(vec2(v * fine * .8 + s * 5., 7.)));
   a *= 1. - smoothstep(end - 6., end, px);
   a *= smoothstep(0., 3., px + 10. * (1. - av * av) - 6.);      // 붓을 댄 자리는 둥글다
@@ -79,10 +78,14 @@ vec3 brush(vec2 q, vec4 g, vec4 t) {
   a *= 1. - smoothstep(front - 2.5, front, px);                 // 붓이 아직 안 지나간 곳
   float z = (px - front + 5.) / 10.;
   float wet = exp(-z * z) * (1. - k);
-  float h = mix(1.2, .45, u) + .9 * exp(-px * px / 400.)        // 처음 댄 자리의 물감 덩어리
-          + .5 * smoothstep(.5, .9, av)                         // 양옆으로 밀려난 둑
-          + .55 * (br - .5)                                     // 털 자국
-          + 1.2 * wet * (1. - av * av);
+  float lump = noise(vec2(px / 34. + s * 11., v * 1.7 + s * 5.)) - .5;       // 눌러 편 물감의 큰 굴곡
+  float ze = (px - end + 9.) / 7.;
+  float h = mix(1.7, 1.05, u) + 1.3 * exp(-px * px / 500.)      // 처음 댄 자리의 물감 덩어리
+          + 1.4 * lump + .3 * (noise(vec2(px / 16., v * 2.2 + s * 3.)) - .5)
+          + .9 * smoothstep(.55, .93, av) * (.3 + noise(vec2(px / 26. + s * 3., sd * 2.)))   // 양옆으로 밀려난 둑 (고르지 않게)
+          + .12 * (br - .5)                                     // 붓 자국 (가늘게 긁힌 줄로 보이지 않을 만큼만)
+          + .8 * exp(-ze * ze)                                  // 붓을 든 자리에 남은 턱
+          + 1.4 * wet * (1. - av * av);
   return vec3(a, max(h, .05) * a, wet * a);
 }
 
@@ -118,7 +121,7 @@ vec4 field(vec2 q, out float hov) {
   vec2 j = q + (vec2(noise(q * .45), noise(q * .45 + 9.)) - .5) * 1.2;      // 글자 가장자리도 붓으로 그은 듯 고르지 않게
   vec2 g = mix(glyph(uTex, j) * r, glyph(uOld, j), uFade);
   float ta = smoothstep(.3, .66, g.x + .2 * (noise(q * .7) - .5));
-  H += (.85 * smoothstep(.04, .8, g.y) + .25 * g.x) * (1. + .3 * (noise(q * .9 + 3.) - .5));
+  H += (1.15 * smoothstep(.04, .8, g.y) + .35 * g.x) * (1. + .25 * (noise(q * .18 + 3.) - .5));
   Wt = max(Wt, 3.2 * r * (1. - r) * g.x * (1. - uFade));
   float ka = 0.;
   for (int i = 0; i < 3; i++) {
@@ -143,13 +146,13 @@ void main() {
   float hov, hd;
   vec4 f = field(q, hov);
   float hx = field(q + vec2(1., 0.), hd).x, hy = field(q + vec2(0., 1.), hd).x;
-  vec4 fu = field(q - vec2(0., 3.5), hd);           // 빛(위) 쪽 물감: 그림자
+  vec4 fu = field(q - vec2(0., 5.), hd);             // 빛(위) 쪽 물감: 그림자
   float cut = mix(uBand.w + 30., uBand.y - 30., uGone);                     // 닫을 때는 아래부터 위로 걷힌다
   float keep = 1. - smoothstep(-10., 10., q.y - cut + 26. * (noise(vec2(q.x / 34., 5.)) - .5));
-  float A = f.y * keep, sh = .36 * fu.y * keep * (1. - f.y);
+  float A = f.y * keep, sh = .5 * fu.y * keep * (1. - f.y);
   if (A + sh < .002) { o = vec4(0.); return; }
-  vec3 n = normalize(vec3(-(hx - f.x) * 2.2, (hy - f.x) * 2.2, 1.));       // 벽 좌표 (y 가 위)
-  float occ = clamp((fu.x - f.x - .2) / .9, 0., 1.);
+  vec3 n = normalize(vec3(-(hx - f.x) * 2.4, (hy - f.x) * 2.4, 1.));       // 벽 좌표 (y 가 위)
+  float occ = clamp((fu.x - f.x - .3) / 1.2, 0., 1.);
   vec3 band = uPaint * (1. + .1 * (noise(q * vec2(.012, .05) + uBand.xy) - .5));
   vec3 alb = mix(band, uIvory * (1. + .1 * hov), f.z);
   vec2 sp = q + uWin;
@@ -158,11 +161,15 @@ void main() {
   vec3 Lv = uLamp - P; float r2 = dot(Lv, Lv); vec3 L = Lv * inversesqrt(r2);
   vec3 V = normalize(vec3(0., uEye, uDist) - P);
   vec3 direct = uLight * spot(-L) / r2;
-  vec3 E = (direct + uFill) * max(dot(n, L), 0.) + uAmb * (1.2 - .45 * smoothstep(0., 4.5, p.y)) * (.72 + .28 * dot(n, vec3(0., .48, .88)));
-  E *= 1. - .5 * occ;
-  float nh = max(dot(n, normalize(L + V)), 0.);
-  float ks = mix(.045, .5, f.w) + .05 * hov;        // 마른 새틴, 젖은 곳은 번들
-  vec3 c = alb * E + (direct + uFill) * ks * pow(nh, mix(36., 150., f.w));
+  vec3 Lf = normalize(vec3(-.12 * p.x, 1., .42));  // 띠 바로 위에서 벽을 스치는 빛
+  vec3 E = direct * max(dot(n, L), 0.) + uFill * max(dot(n, Lf), 0.) + uAmb * (1.2 - .45 * smoothstep(0., 4.5, p.y)) * (.72 + .28 * dot(n, vec3(0., .48, .88)));
+  E *= 1. - .55 * occ;
+  // 광택: 아크릴은 말라도 번들거린다. 빛 쪽으로 기운 둑·가장자리·글자 윗면에 작고 밝은 반사가 맺히고, 위를 향한 면에는 방이 비친다
+  float F = .04 + .96 * pow(1. - max(dot(n, V), 0.), 5.), sharp = mix(220., 420., f.w);
+  float nf = max(dot(n, normalize(Lf + V)), 0.), nl = max(dot(n, normalize(L + V)), 0.);
+  vec3 R = reflect(-V, n);
+  vec3 c = alb * E + F * (sharp + 8.) / 25. * (uFill * pow(nf, sharp) + direct * pow(nl, sharp)) * (1. + .4 * hov)
+         + F * mix(vec3(.01), vec3(.2, .19, .17), smoothstep(-.35, .75, R.y)) * (uAmb / .22);
   vec2 e = (sp / uScreen - vec2(.5, .55)) * vec2(uScreen.x / uScreen.y, 1.);
   c *= max(0., 1. - uVig * dot(e, e));
   c = pow(aces(c * uExpo), vec3(1. / 2.2));
@@ -198,58 +205,13 @@ void main() {
   }
   let texCur = texture(), texOld = texture();
 
-  // --- 색 ----------------------------------------------------------------------
-  function hsv(h, s, v) {                           // → 선형 반사율
-    const f = (n) => { const k = (n + h * 6) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); };
-    return [f(5), f(3), f(1)].map((c) => c ** 2.2);
-  }
   const css = (c) => `rgb(${c.map((x) => Math.round(255 * x ** (1 / 2.2))).join(',')})`;
-
-  // 커버에서 가장 많이 차지하는 진한 색의 색상만 가져오고, 밝기·채도는 미술관 벽 물감처럼 깊게 맞춘다
-  function coverPaint(url) {
-    return new Promise((res) => {
-      const im = new Image();
-      im.onload = () => {
-        try {
-          const c = document.createElement('canvas');
-          c.width = c.height = 24;
-          const x = c.getContext('2d', { willReadFrequently: true });
-          x.drawImage(im, 0, 0, 24, 24);
-          const d = x.getImageData(0, 0, 24, 24).data, bins = new Float32Array(18), hs = [];
-          for (let i = 0; i < d.length; i += 4) {
-            const r = d[i] / 255, g = d[i + 1] / 255, b = d[i + 2] / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b);
-            if (mx - mn < .04) continue;
-            let h = mx === r ? (g - b) / (mx - mn) : mx === g ? 2 + (b - r) / (mx - mn) : 4 + (r - g) / (mx - mn);
-            h = ((h / 6) % 1 + 1) % 1;
-            const w = ((mx - mn) / mx) ** 2 * mx;
-            bins[Math.floor(h * 18) % 18] += w; hs.push([h, w]);
-          }
-          let best = 0;
-          for (let i = 1; i < 18; i++) if (bins[i] > bins[best]) best = i;
-          if (bins[best] < 4) return res(hsv(28 / 360, .3, .4));     // 흑백에 가까운 커버: 따뜻한 회갈색
-          let sx = 0, sy = 0, sw = 0;
-          for (const [h, w] of hs) {
-            const dd = Math.abs(((h * 18 - best - .5 + 27) % 18) - 9);
-            if (dd > 1.5) continue;
-            sx += Math.cos(h * 2 * Math.PI) * w; sy += Math.sin(h * 2 * Math.PI) * w; sw += w;
-          }
-          const h = ((Math.atan2(sy, sx) / (2 * Math.PI)) % 1 + 1) % 1;
-          res(hsv(h, .5, .42));
-        } catch { res(null); }
-      };
-      im.onerror = () => res(null);
-      im.src = url;
-    });
-  }
 
   // --- 상태 ----------------------------------------------------------------------
   let isOpen = false, L = null, seeds = [], tOpen = 0, tHide = 0, tFade = -1e9, freeze = null, hover = -1, raf = 0;
   const kept = new Set();                           // 펼쳐 둔 사이 체크한 일: 그 자리에 줄 그은 채로 남긴다
   const strikes = new Map();                        // 할 일 → { at, out }
   const lastDone = new Map();
-  let stored = null;
-  try { stored = JSON.parse(localStorage.getItem('gw-paint')); } catch {}
-  let paint = { from: stored || OXBLOOD, to: stored || OXBLOOD, t0: 0, ms: 1 };
   let lit = { from: .5, to: .5, t0: 0, ms: 1 };
   const ease = (k) => k * k * (3 - 2 * k);
   const val = (tw, now) => {
@@ -257,7 +219,7 @@ void main() {
     return Array.isArray(tw.to) ? tw.to.map((v, i) => tw.from[i] + (v - tw.from[i]) * e) : tw.from + (tw.to - tw.from) * e;
   };
   const moving = (tw, now) => now - tw.t0 < tw.ms;
-  root.style.setProperty('--gw-paint', css(paint.to));
+  root.style.setProperty('--gw-paint', css(PAINT));
   const active = () => root.dataset.theme === 'gallery';
   const fontsReady = Promise.all([
     document.fonts.load('800 84px "GW Archivo"'), document.fonts.load('700 16px "Pretendard Variable"'),
@@ -416,25 +378,12 @@ void main() {
     setTimeout(() => { tick(); rebuild(); }, 60000 - (Date.now() % 60000) + 40);
   })();
 
-  // 음악: 틀면 벽 조명이 밝아지고, 커버가 바뀌면 띠 물감 색도 커버를 따라간다 (wings.js 가 받아 둔 것을 읽는다)
+  // 음악: 틀면 벽 조명이 밝아진다 (wings.js 가 받아 둔 재생 정보를 읽는다)
   setInterval(() => {
     if (!isOpen || !active()) return;
     const m = typeof mu === 'undefined' ? null : mu, want = m ? (m.playing ? 1 : .72) : .5;
     if (want !== lit.to) { const now = performance.now(); lit = { from: val(lit, now), to: want, t0: now, ms: 900 }; kick(); }
   }, 1000);
-  let lastArt = '';
-  new MutationObserver(async () => {
-    const url = (artEl.style.backgroundImage.match(/url\("?(.+?)"?\)$/) || [])[1] || '';
-    if (!url || url === lastArt) return;            // 아무것도 안 틀면 마지막 색을 그대로 둔다 (벽도 마지막 그림을 걸어 둔다)
-    lastArt = url;
-    const c = await coverPaint(url);
-    if (!c) return;
-    const now = performance.now();
-    paint = { from: val(paint, now), to: c, t0: now, ms: isOpen ? 1400 : 1 };
-    root.style.setProperty('--gw-paint', css(c));
-    try { localStorage.setItem('gw-paint', JSON.stringify(c)); } catch {}
-    kick();
-  }).observe(artEl, { attributes: true, attributeFilter: ['style'] });
 
   // --- 그리기 ----------------------------------------------------------------------
   const kick = () => { if (!raf) raf = requestAnimationFrame(loop); };
@@ -478,7 +427,7 @@ void main() {
     gl.uniform4fv(at('uKg'), kg); gl.uniform4fv(at('uKt'), kt); gl.uniform1i(at('uNK'), nk);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texCur); gl.uniform1i(at('uTex'), 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texOld); gl.uniform1i(at('uOld'), 1);
-    gl.uniform3fv(at('uPaint'), val(paint, now)); gl.uniform3fv(at('uIvory'), IVORY);
+    gl.uniform3fv(at('uPaint'), PAINT); gl.uniform3fv(at('uIvory'), IVORY);
     gl.uniform1f(at('uS'), S); gl.uniform1f(at('uYh'), Yh); gl.uniform1f(at('uEye'), GT.eye); gl.uniform1f(at('uDist'), GT.dist);
     gl.uniform1f(at('uBeam'), (GT.beam * Math.PI) / 180); gl.uniform1f(at('uFlag'), (GT.flag * Math.PI) / 180);
     gl.uniform1f(at('uVig'), GT.vignette); gl.uniform1f(at('uExpo'), GT.exposure); gl.uniform1f(at('uGrain'), GT.grain);
@@ -487,7 +436,7 @@ void main() {
     gl.uniform3fv(at('uAmb'), [1, .93, .86].map((v) => v * GT.ambient * amb));
     gl.uniform3fv(at('uFill'), GT.warm.map((v) => v * FILL * amb));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    return freeze === null && (t < L.end || fade > 0 || (tHide && gone < 1) || busy || moving(lit, now) || moving(paint, now));
+    return freeze === null && (t < L.end || fade > 0 || (tHide && gone < 1) || busy || moving(lit, now));
   }
 
   // 미리보기에서 붓질 중간을 멈춰 보기: __gw.at(.5) / __gw.at(null) / __gw.replay()
