@@ -1,7 +1,7 @@
 /*
  * GALLERY: 미술관 벽의 핀 조명 아래 지금 듣는 곡의 커버가 유화로 걸리는 테마 (배경은 wall 의 gallery.js).
- * 탭은 판이 아니라 벽에 직접 바른 두꺼운 아크릴 물감이다. 열면 위에서부터 붓질 세 번이 띠를 칠하고, 그 위에 시각·날짜·할 일이
- * 아이보리 물감 글씨로 올라온다 (gallery-wall.js 가 캔버스에 벽과 같은 조명으로 그린다). 띠는 따뜻한 벽과 살짝 맞서는 코발트 블루.
+ * 탭은 판이 아니라 벽에 붓으로 직접 쓴 글씨다. 열면 실제 크기의 납작붓이 시각·날짜·날씨를 영어 손글씨로 한 획씩 칠한다
+ * (gallery-wall.js 가 캔버스에 벽과 같은 조명으로 그린다). 물감은 따뜻한 벽과 살짝 맞서는 코발트 블루.
  * 여기서는 원래 판을 감추고, 숨기기·설정·다시 열기 손잡이와 인사 화면만 꾸민다
  */
 @font-face { font-family: 'GW Archivo'; font-weight: 100 900; font-stretch: 62% 125%; font-display: block; src: url(../fonts/ArchivoVar.woff2) format('woff2'); }
@@ -33,10 +33,6 @@
 .gw-canvas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; transition: opacity .25s; }
 .gw-canvas[hidden] { display: none; }
 .stage.setting ~ .gw-canvas { opacity: 0; }
-.gw-hits { position: absolute; inset: 0; pointer-events: none; }
-.gw-hit { position: absolute; padding: 0; border: 0; border-radius: 4px; background: none; cursor: pointer; pointer-events: auto; }
-.gw-hit:focus-visible { outline: 1px solid var(--gl-sub); outline-offset: 0; }
-.setting .gw-hits, .hidden .gw-hits { display: none; }
 .gw-nogl[data-theme="gallery"] .panel { display: block !important; }   /* WebGL 이 없으면 기본 판으로 */
 
 /* 숨기기·설정: 물감 위에 얹힌 작은 먹색 조각 */
@@ -50,14 +46,15 @@
 [data-theme="gallery"] .tuck.gear { width: 26px; height: 26px; top: -12px; right: 24px; padding: 0; }
 [data-theme="gallery"] .tuck:not(.gear) { font-size: 0; gap: 0; width: 34px; padding: 0; justify-content: center; }
 
-/* 숨었을 때: 내려오는 손잡이. 점은 지금 띠 물감 색 */
+/* 숨었을 때: 내려오는 손잡이. 할 일 수 대신 물감 한 점과 영어 말 */
 [data-theme="gallery"] .reveal {
-  height: 30px; padding: 0 14px 0 7px; border-radius: 3px;
+  height: 30px; padding: 0 14px 0 9px; border-radius: 3px; font-size: 0 !important; gap: 9px;
   background: rgba(16, 14, 11, .84); color: var(--gl-ink);
   font: 700 10.5px/1 'GW Archivo', sans-serif; font-stretch: 125%; letter-spacing: .16em; text-transform: uppercase;
   box-shadow: 0 10px 24px -10px rgba(0, 0, 0, .8);
 }
-[data-theme="gallery"] .reveal .dot { min-width: 18px; height: 18px; border-radius: 2px; background: var(--gw-paint, #7a2a22); color: var(--gl-ink); font: 700 10.5px/1 'Pretendard Variable', sans-serif; letter-spacing: 0; }
+[data-theme="gallery"] .reveal .dot { min-width: 0; width: 14px; height: 10px; padding: 0; border-radius: 5px 2px 6px 3px; background: var(--gw-paint, #7a2a22); font-size: 0; }
+[data-theme="gallery"] .reveal::after { content: 'Today'; font-size: 10.5px; }
 
 /* 인사: 바탕 없이 벽 위에 글자만 */
 [data-theme="gallery"] .intro { background: none; backdrop-filter: none; color: var(--gl-ink); }
