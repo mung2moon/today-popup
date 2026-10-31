@@ -24,6 +24,13 @@
   --set-head: 'Archivo Wide', sans-serif;
 }
 [data-theme="court"] .settings h2 { font-weight: 800; font-stretch: 87.5%; font-size: 26px; letter-spacing: -0.01em; }
+[data-theme="gallery"] {
+  --set-bg: var(--gl-solid); --set-ink: var(--gl-ink); --set-sub: var(--gl-sub); --set-line: var(--gl-hair);
+  --set-field: var(--gl-well); --set-acc: var(--gl-acc); --set-acc-ink: #1d1b19;
+  --set-r: 2px; --set-r-in: 2px; --set-border: 0; --set-shadow: inset 0 1px 0 var(--gl-tape), 0 22px 44px -18px var(--gl-shadow);
+  --set-head: 'Instrument Serif', serif;
+}
+[data-theme="gallery"] .settings h2 { font-weight: 400; font-size: 30px; }
 
 /* --- 설정 알약: 숨기기 알약과 같은 모양, 오른쪽 위 가장자리 ---------------------- */
 .tuck.gear { left: auto; right: 32px; translate: none; width: 28px; height: 28px; top: -14px; padding: 0; justify-content: center; font-size: 0; gap: 0; }
@@ -131,6 +138,11 @@
 .t-court i { background: linear-gradient(90deg, transparent 49%, rgba(255, 255, 255, .9) 49% 51%, transparent 51%) 50% 50% / 64% 54% no-repeat,
   linear-gradient(#7ba54a, #7ba54a) 50% 50% / calc(64% - 4px) calc(54% - 4px) no-repeat, linear-gradient(#f2f0e8, #f2f0e8) 50% 50% / 64% 54% no-repeat, #b8543f; }
 .t-court i::before { left: 26%; bottom: 7px; content: '12:40'; font: 800 15px/1 'Archivo Wide', sans-serif; letter-spacing: .04em; color: #efe9dc; text-shadow: 0 -6px 0 rgba(30, 30, 60, .35); }
+
+/* 핀 조명 아래 금빛 액자 하나 */
+.t-gallery i { background: radial-gradient(ellipse 46% 80% at 50% 10%, rgba(255, 238, 205, .5), transparent 70%),
+  linear-gradient(#3c6f8f, #c98a52) 50% 46% / 22% 46% no-repeat, linear-gradient(#c9a254, #6e5020) 50% 46% / calc(22% + 8px) calc(46% + 8px) no-repeat,
+  linear-gradient(#26241f 74%, #161513 74%); }
 
 /* 피드 줄 */
 .feeds { display: grid; gap: 10px; }

@@ -1,6 +1,6 @@
 # today-popup
 
-> **상태: 사용 중 — 테마 두 가지(Livery 121·Court), 나머지 삭제** (2026-10-31)
+> **상태: 사용 중 — 테마 세 가지(Livery 121·Court·Gallery), 켤 때 테마가 안 바뀌는 문제 확인 중** (2026-10-31)
 
 바탕화면 위쪽 가운데에 붙어 있는 "오늘" 위젯. 바탕화면의 일부처럼 동작한다.
 `C:\dev\WORKLOG.md` 의 가장 최근 **"다음에 할 것"**, 프로젝트 상태, 시각, 뉴스를 보여준다.
@@ -165,6 +165,10 @@ npm run tauri build               # 배포용 exe
     판은 각진 전광판(안쪽 코트 선, 노란 전광 숫자)이고 같은 해를 따라 낮 초록 → 노을 올리브 → 밤 보라로 바뀌며 그림자도 해 반대쪽으로 진다(`src/court-tab.js`).
     질감은 Poly Haven 의 CC0 사진에서 색을 뺀 결(`src/textures/court/`, `python tools/make_court_textures.py` 로 다시 만든다).
     미리보기: `wall.html?theme=court&t=20:30` (시각 고정). **조절판:** `.claude/launch.json` 의 `today-popup` 서버를 띄우고 `/court-tune.html` — 시각·카메라·그림자·채도·숫자 값을 슬라이더로 바꿔 보고, '바뀐 값' 줄을 알려 주면 `court.js` 맨 위 `CT` 기본값에 옮긴다. 메모리: 위젯 전체 WebView2 약 810MB (2026-10-24 실측, 같은 방법으로 잰 Livery 유리 없음 715MB)
+  - `gallery` Gallery: 미술관 벽의 **핀 조명 아래 걸린 금박 액자에 지금 듣는 곡의 커버**가 걸린다 (`src/gallery.js`, 그림은 전부 CSS).
+    액자 안쪽은 커버 비율을 따라 커지고 줄어든다(높이 24vh·너비 38vw 안). 유튜브 썸네일처럼 위아래·좌우에 검은 띠가 붙은 커버는 띠를 잘라 낸 비율을 쓴다.
+    왼쪽 작품 설명 카드에 아티스트·곡 제목·앱. 일시정지면 조명이 조금, 아무것도 안 틀면 더 낮아진다(마지막 커버는 그대로 둔다). 곡은 3초마다 묻고 바탕이 가려진 동안은 묻지 않는다.
+    판은 먹색 벽 + 금박 줄, 큰 글자는 Instrument Serif. 미리보기: `wall.html?theme=gallery&art=<그림 주소>&title=…&artist=…&playing=0`
   - 배경은 따로 정하지 않으면 마우스에 반응하지 않는다
   - 밝은 유리·Orchard·Spectrum·Atomic 테마는 2026-10-24, NEO C·Aurora·Riso·Groovy 70s·Synthwave·Windows 95·Film '67·Pool 은 2026-10-31 사용자 요청으로 삭제. Livery 의 간유리(미리 흐린 사진, 꺼 두었던 것)도 같은 날 지움 (이력은 git 에)
   - 하나로 고정: `config.json` 에 `"theme": "court"` 처럼 적는다 (지우면 다시 순환. 없는 이름이면 무시하고 순환)

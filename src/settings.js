@@ -12,7 +12,7 @@ function settingsHeight() {
 }
 
 const TABS = [['general', '일반'], ['theme', '테마'], ['news', '뉴스'], ['pins', '핀 보드'], ['weather', '날씨'], ['files', '파일']];
-const THEME_NAMES = [['livery', 'Livery 121'], ['court', 'Court']];
+const THEME_NAMES = [['livery', 'Livery 121'], ['court', 'Court'], ['gallery', 'Gallery']];
 
 // --- 그리기 -------------------------------------------------------------------
 

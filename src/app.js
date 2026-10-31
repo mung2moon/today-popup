@@ -522,7 +522,7 @@ more.addEventListener('click', (e) => {
 // --- 테마 -------------------------------------------------------------------
 
 // 잠금을 풀 때마다 다음 테마로. 주소에 ?theme=이름 을 붙이면 그 테마로 고정 (미리보기용)
-const THEMES = ['livery', 'court'];
+const THEMES = ['livery', 'court', 'gallery'];
 function nextTheme() {
   const fixed = new URLSearchParams(location.search).get('theme') || pinnedTheme;
   if (fixed && THEMES.includes(fixed)) return fixed;      // 지운 테마 이름이 설정에 남아 있으면 무시하고 순환
@@ -573,7 +573,7 @@ async function refreshWeather() {
   if (!w) setTimeout(refreshWeather, 60_000);
 }
 // 테마 글꼴을 미리 읽어 둔다. 처음 쓰는 글꼴로 테마가 바뀌면 그 순간 글자가 잠깐 사라졌다 나타난다 (font-display: block)
-['Archivo Wide', 'Plex Mono', 'Anton']
+['Archivo Wide', 'Plex Mono', 'Anton', 'Instrument Serif']
   .forEach((f) => document.fonts.load(`700 16px "${f}"`).catch(() => {}));
 tick();
 setInterval(tick, 10_000);

@@ -337,11 +337,11 @@ button { font: inherit; cursor: default; }
 /* --- 좌우 작은 탭 (왼쪽: 준비 중, 오른쪽: 지금 재생 중인 음악) ----------------------------- */
 /* 켜는 테마는 아래 :is(...) 목록에 더한다. 무대가 1180, 가운데 판 680 + 좌우 236 (1 : 2.9 : 1) */
 .wing { display: none; }
-:is([data-theme="livery"], [data-theme="court"]) .stage { width: 1180px; }
-:is([data-theme="livery"], [data-theme="court"]) .panel-wrap { display: grid; grid-template-columns: 236px 1fr 236px; gap: 14px; align-items: stretch; }
+:is([data-theme="livery"], [data-theme="court"], [data-theme="gallery"]) .stage { width: 1180px; }
+:is([data-theme="livery"], [data-theme="court"], [data-theme="gallery"]) .panel-wrap { display: grid; grid-template-columns: 236px 1fr 236px; gap: 14px; align-items: stretch; }
 /* 탭 높이 = 가운데 판 높이. contain: size 로 탭 내용이 줄 높이를 키우지 못하게 하고, 넘치는 목록은 탭 안에서 스크롤 */
-:is([data-theme="livery"], [data-theme="court"]) .wing { display: flex; flex-direction: column; contain: size; }
-:is([data-theme="livery"], [data-theme="court"]) .tuck.gear { right: calc(236px + 14px + 28px); }
+:is([data-theme="livery"], [data-theme="court"], [data-theme="gallery"]) .wing { display: flex; flex-direction: column; contain: size; }
+:is([data-theme="livery"], [data-theme="court"], [data-theme="gallery"]) .tuck.gear { right: calc(236px + 14px + 28px); }
 .wing { transform-origin: 50% 0; transition: transform .55s var(--ease-out), opacity .4s var(--ease-out); }
 .wing.left { transition-delay: .05s; }
 .wing.right { transition-delay: .08s; }
