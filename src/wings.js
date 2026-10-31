@@ -15,6 +15,7 @@ placeProjects();
 // 오른쪽: 지금 재생 중인 음악. 탭이 보이는 테마이고 패널이 열려 있을 때만 2초마다 묻는다.
 const music = $('music');
 let muKey = '';
+let muThumb = false;    // 이 곡의 커버를 받았나. 크롬은 제목을 먼저, 커버를 조금 뒤에 알려서 받을 때까지 다시 묻는다
 let mu = null;          // 마지막으로 받은 재생 정보
 let muAt = 0;           // 받은 시각 (재생 중이면 그 뒤로 흐른 시간만큼 진행 막대를 민다)
 
@@ -25,11 +26,11 @@ const wingsShown = () => getComputedStyle(music).display !== 'none' && !stage.cl
 async function pollMusic() {
   if (!wingsShown()) return;
   let np = null;
-  try { np = await invoke('now_playing', { have: muKey }); } catch {}
+  try { np = await invoke('now_playing', { have: muThumb ? muKey : '' }); } catch {}
   mu = np; muAt = performance.now();
   music.classList.toggle('idle', !np);
   if (!np) {
-    muKey = '';
+    muKey = ''; muThumb = false;
     setTitle('Nothing playing');
     $('muArtist').textContent = '';
     $('muApp').textContent = '';
@@ -38,11 +39,13 @@ async function pollMusic() {
     $('muBar').style.width = '0';
     return;
   }
-  if (np.key !== muKey) {
-    muKey = np.key;
-    setTitle(np.title);
-    $('muArtist').textContent = np.artist;
-    $('muApp').textContent = np.app;
+  if (np.key !== muKey || (np.thumb && !muThumb)) {
+    if (np.key !== muKey) {
+      setTitle(np.title);
+      $('muArtist').textContent = np.artist;
+      $('muApp').textContent = np.app;
+    }
+    muKey = np.key; muThumb = !!np.thumb;
     $('muArt').style.backgroundImage = np.thumb ? `url("${np.thumb}")` : '';
     $('muArt').classList.toggle('empty', !np.thumb);
   }

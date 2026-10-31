@@ -16,7 +16,9 @@
     eye: 1.6,            // 카메라 높이 (m)
     dist: 7.5,           // 카메라에서 벽까지 (m). 바닥 원근만 바꾼다
     hang: 1.47,          // 그림 가운데 높이 (m)
-    area: .5,            // 그림(액자 안쪽) 넓이 (m²). 비율이 달라도 크기가 비슷해 보이게 넓이로 맞춘다
+    area: 1.125,         // 그림(액자 안쪽) 넓이 (m²). 비율이 달라도 크기가 비슷해 보이게 넓이로 맞춘다
+    clear: .41,          // 위젯 아래 끝 (화면 높이 비율). 액자 위 끝이 이보다 올라가면 낮춰 걸고, 그래도 넘치면 줄인다
+    floorGap: .45,       // 낮춰 걸 때 액자 밑과 바닥 사이 최소 (m)
     lampH: 6.5,          // 조명 높이 (m)
     aim: 30,             // 조명이 수직에서 기운 각 (°)
     beam: 8.5,           // 빛이 반으로 줄어드는 각 (°, 빛줄기 축에서)
@@ -446,13 +448,16 @@ void main() {
     if (!fr) return L;
     // 액자 안쪽 넓이를 GT.area 로. 액자 사진 1px 이 몇 m 인가
     const [ox0, oy0, ox1, oy1] = fr.open, ow = ox1 - ox0, oh = oy1 - oy0;
-    const mpp = Math.sqrt(GT.area / (ow * oh));
+    // 테두리가 넓은 액자는 크게 키우면 위젯 밑으로 들어간다: 위 끝(yTop)과 바닥 틈 사이에 들도록 줄이고, 가운데(hy)를 낮춰 건다
+    const yTop = GT.hang + (GT.centre - GT.clear) / GT.scale;
+    const mpp = Math.min(Math.sqrt(GT.area / (ow * oh)), (yTop - GT.floorGap) / fr.h);
     const cx = (ox0 + ox1) / 2, cy = (oy0 + oy1) / 2;
+    const hy = Math.min(GT.hang, yTop - cy * mpp);
     const border = Math.min(ox0, oy0, fr.w - ox1, fr.h - oy1) * mpp;
     const depth = Math.max(.035, Math.min(.11, border * .55));
     const bleed = .012;
     return Object.assign(L, {
-      uObj: [-cx * mpp, GT.hang - (fr.h - cy) * mpp, (fr.w - cx) * mpp, GT.hang + cy * mpp],
+      uObj: [-cx * mpp, hy - (fr.h - cy) * mpp, (fr.w - cx) * mpp, hy + cy * mpp],
       uOpen: [ox0 / fr.w, oy0 / fr.h, ox1 / fr.w, oy1 / fr.h],
       uArtR: [(ox0 - bleed * ow) / fr.w, (oy0 - bleed * oh) / fr.h, (ox1 + bleed * ow) / fr.w, (oy1 + bleed * oh) / fr.h],
       uDepth: depth, uLip: depth * .4, artPx: oh * mpp * S * Math.max(1, ow / oh),
@@ -530,6 +535,7 @@ void main() {
   // --- 곡 ---------------------------------------------------------------------------------------------
 
   let key = '', seq = 0;
+  let thumbed = false;       // 이 곡의 썸네일을 받아 걸었나. 크롬은 제목을 먼저, 커버를 조금 뒤에 알려서 받을 때까지 다시 묻는다
   async function hang(np) {
     const my = ++seq;
     let src = null;
@@ -546,12 +552,12 @@ void main() {
     const l = !np ? GT.dimIdle : np.playing ? 1 : GT.dimPaused;
     const changed = l !== lit;
     lit = l;
-    if (np && np.key !== key) { key = np.key; if (np.thumb || np.title) return hang(np); }
-    if (changed) draw();
+    if (np && (np.key !== key || (np.thumb && !thumbed))) { key = np.key; thumbed = !!np.thumb; hang(np); }
+    if (changed) draw();       // 커버가 아직 없어 hang 이 그냥 돌아와도 조명은 바뀐다
   }
   async function poll() {
     if (active() && !document.body.classList.contains('paused')) {
-      try { update(await invoke('now_playing', { have: key })); } catch {}
+      try { update(await invoke('now_playing', { have: thumbed ? key : '' })); } catch {}
     }
     setTimeout(poll, 3000);
   }
