@@ -1,0 +1,2 @@
+Anton: Google Fonts 에서 받은 글꼴이다. SIL Open Font License 1.1 (전문은 OFL.txt).
+저작권은 원저작자에게 있다: https://fonts.google.com/specimen/Anton
