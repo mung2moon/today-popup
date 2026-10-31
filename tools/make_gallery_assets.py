@@ -71,7 +71,7 @@ FRAMES = [
     dict(id=460759, finish='gilt', outer='rect', widen=[(1.0, [.5])]),
     dict(id=3826, finish='gilt', outer='rect', tone=.9, crop=(0, 0, 1820, 1940), widen=[(16 / 9, [.5])]),
     dict(id=461304, finish='ebony', outer='rect', inset=(2, 7, 2, 2), open_fix=(0, -124, 0, 0)),   # 위는 고리 자국까지 깎고, 안쪽 위 모서리는 뒤판 그늘 경계가 아니라 실제 턱(y≈668)으로
-    dict(id=3808, finish='gilt', outer='rect', widen=[(1.0, [.5]), (1.5, [.5])]),
+    dict(id=3808, finish='gilt', outer='rect', open_fix=(-41, -79, 35, 38), widen=[(1.0, [.5]), (1.5, [.5])]),   # 사진 속 액자에 흰 판지가 비뚤게 끼워져 있어, 판지 가장자리가 아니라 액자 안쪽 턱으로
 ]
 
 # 금박: 깊은 홈(붉은 볼 바탕이 비치는 갈색) → 올리브 금 → 밝은 금 → 반짝임
@@ -122,11 +122,53 @@ def analyze(im):
     op = [ax0 / s, ay0 / s, ax1 / s, ay1 / s]
     return frame, s, op
 
-def outer_rect(mask, inset):
-    rows, cols = mask.mean(1), mask.mean(0)
-    ys = np.where(rows > .6 * rows.max())[0]; xs = np.where(cols > .6 * cols.max())[0]
-    l, t, r, b = inset
-    return xs[0] + l, ys[0] + t, xs[-1] + 1 - r, ys[-1] + 1 - b
+def fit_line(t, v):
+    """v = k·t + c 를 맞춘다. 튀는 점(고리 자국·그림자)은 몇 번 걸러 낸다"""
+    t, v = t.astype(float), v.astype(float)
+    for _ in range(4):
+        k, c = np.polyfit(t, v, 1)
+        r = np.abs(v - (k * t + c))
+        keep = r <= max(1.5, np.percentile(r, 85))
+        t, v = t[keep], v[keep]
+    return k, c
+
+def outer_quad(im, mask):
+    """액자 바깥 네 변(가운데 70%)에 직선을 맞춰 네 모서리(왼위·오위·오아래·왼아래, 1000px)와 변마다 기운 각(°)을 낸다.
+    변 자리는 마스크 경계 둘레(±20px)에서 가장 바깥의 센 밝기 턱으로 옮긴다 (마스크는 액자 밑에 진 그림자까지 품기도 한다)"""
+    h, w = mask.shape
+    gs = ndi.gaussian_filter(np.asarray(im.resize((w, h), Image.LANCZOS).convert('L'), np.float32) / 255, 1.0)
+    gx, gy = np.abs(ndi.sobel(gs, 1)), np.abs(ndi.sobel(gs, 0))
+    rows, cols = np.where(mask.any(1))[0], np.where(mask.any(0))[0]
+    y0, y1, x0, x1 = rows[0], rows[-1], cols[0], cols[-1]
+    ty = np.arange(int(y0 + .15 * (y1 - y0)), int(y1 - .15 * (y1 - y0)))
+    tx = np.arange(int(x0 + .15 * (x1 - x0)), int(x1 - .15 * (x1 - x0)))
+    def snap(prof, p, outward):
+        a = max(0, p - 20); seg = prof[a: p + 21]
+        strong = np.where(seg >= .6 * seg.max())[0]
+        return a + (strong[0] if outward < 0 else strong[-1])
+    L = fit_line(ty, np.array([snap(gx[y], mask[y].argmax(), -1) for y in ty]))                 # x = k·y + c
+    R = fit_line(ty, np.array([snap(gx[y], w - 1 - mask[y, ::-1].argmax(), 1) for y in ty]))
+    T = fit_line(tx, np.array([snap(gy[:, x], mask[:, x].argmax(), -1) for x in tx]))          # y = k·x + c
+    B = fit_line(tx, np.array([snap(gy[:, x], h - 1 - mask[::-1, x].argmax(), 1) for x in tx]))
+    def meet(V, H):
+        y = (H[0] * V[1] + H[1]) / (1 - H[0] * V[0])
+        return V[0] * y + V[1], y
+    return np.array([meet(L, T), meet(R, T), meet(R, B), meet(L, B)]), [np.degrees(np.arctan(k)) for k in (L[0], R[0], T[0], B[0])]
+
+def rectify(im, q):
+    """벽에 건 채 비스듬히 찍은 사진: 액자 바깥 네 모서리(q, 원본 px)가 곧은 직사각형이 되게 원근을 편다.
+    직사각형은 마주 보는 변 길이의 평균, 가운데는 그대로. 바깥에서 끌어오는 자리는 가장자리 색으로 채운다 (검은 띠가 안 생기게)"""
+    tw = (np.hypot(*(q[1] - q[0])) + np.hypot(*(q[2] - q[3]))) / 2
+    th = (np.hypot(*(q[3] - q[0])) + np.hypot(*(q[2] - q[1]))) / 2
+    cx, cy = q.mean(0)
+    dst = [(cx - tw / 2, cy - th / 2), (cx + tw / 2, cy - th / 2), (cx + tw / 2, cy + th / 2), (cx - tw / 2, cy + th / 2)]
+    pad = int(.06 * max(im.size))
+    A, b = [], []
+    for (x, y), (u, v) in zip(dst, q + pad):                    # 나온 판 (x, y) → 둘레를 덧댄 원본 (u, v)
+        A += [[x, y, 1, 0, 0, 0, -u * x, -u * y], [0, 0, 0, x, y, 1, -v * x, -v * y]]; b += [u, v]
+    co = np.linalg.solve(np.array(A), np.array(b))
+    big = Image.fromarray(np.pad(np.asarray(im), ((pad, pad), (pad, pad), (0, 0)), mode='edge'))
+    return big.transform(im.size, Image.PERSPECTIVE, tuple(co), Image.BICUBIC)
 
 def recolor(rgb, alpha, finish, tone):
     """사진의 조명 기울기를 걷고(액자 크기의 1/5 보다 큰 밝기 변화) 마감 색을 입힌다"""
@@ -213,14 +255,23 @@ def frames():
     for f in FRAMES:
         o, im = met_image(f['id'])
         if f.get('crop'): im = im.crop(f['crop'])
+        if f['outer'] == 'rect':      # 곧은 사각 액자인데 변이 기울어 찍혔으면 원근부터 편다 (안 펴면 바깥 띠가 쐐기꼴, 넓힌 판 이음매에 턱)
+            m, s, _ = analyze(im)
+            q, deg = outer_quad(im, m)
+            if max(map(abs, deg)) > .25:
+                im = rectify(im, q / s)
+                print(f['id'], 'rectified (L R T B deg)', [round(float(d), 2) for d in deg])
         mask_s, s, op = analyze(im)
         if f['outer'] == 'mask':
             mask_s = ndi.binary_erosion(mask_s, iterations=3)   # 사진 배경이 번진 테두리
         mask = np.asarray(Image.fromarray((mask_s * 255).astype(np.uint8)).resize(im.size, Image.BILINEAR), np.float32) / 255
         mask = ndi.gaussian_filter(mask, 1.2)
         mask = np.clip((mask - .5) * 3 + .5, 0, 1)
-        if f['outer'] == 'rect':
-            ox0, oy0, ox1, oy1 = [int(round(v / s)) for v in outer_rect(mask_s, f.get('inset', (2, 2, 2, 2)))]
+        if f['outer'] == 'rect':      # 편 사진의 네 변 (마스크 덩어리가 아니라 실제 모서리) 에서 inset 만큼 안으로
+            q, _ = outer_quad(im, mask_s)
+            l, t, r, b = f.get('inset', (2, 2, 2, 2))
+            box = ((q[0, 0] + q[3, 0]) / 2 + l, (q[0, 1] + q[1, 1]) / 2 + t, (q[1, 0] + q[2, 0]) / 2 - r, (q[2, 1] + q[3, 1]) / 2 - b)
+            ox0, oy0, ox1, oy1 = [int(round(v / s)) for v in box]
             mask = np.zeros_like(mask); mask[oy0:oy1, ox0:ox1] = 1
         else:
             ys, xs = np.where(mask > .5); ox0, oy0, ox1, oy1 = xs.min(), ys.min(), xs.max() + 1, ys.max() + 1
