@@ -1,7 +1,7 @@
 /*
  * GALLERY: 미술관 벽의 핀 조명 아래 지금 듣는 곡의 커버가 유화로 걸리는 테마 (배경은 wall 의 gallery.js).
  * 탭은 판이 아니라 벽에 붓으로 직접 쓴 글씨다. 열면 실제 크기의 납작붓이 시각·날짜·날씨를 영어 손글씨로 한 획씩 칠한다
- * (gallery-wall.js 가 캔버스에 벽과 같은 조명으로 그린다). 물감은 따뜻한 벽과 살짝 맞서는 코발트 블루.
+ * (gallery-wall.js 가 캔버스에 벽과 같은 조명으로 그린다). 물감은 벽과 어울리는 따뜻한 밝은 회색.
  * 여기서는 원래 판을 감추고, 숨기기·설정·다시 열기 손잡이와 인사 화면만 꾸민다
  */
 @font-face { font-family: 'GW Archivo'; font-weight: 100 900; font-stretch: 62% 125%; font-display: block; src: url(../fonts/ArchivoVar.woff2) format('woff2'); }
