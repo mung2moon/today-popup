@@ -1,9 +1,9 @@
-// Court 위젯: 판 대신 클레이 코트 바닥에 흰 라인처럼 칠한 글씨 (날짜·날씨·남은 할 일).
+// Court 위젯: 판 대신 클레이 코트 바닥에 흰 라인처럼 칠한 글씨 (날짜·날씨·할 일 목록).
 // 글씨는 바닥 위(세상 좌표, 미터)에 놓고 바탕화면과 같은 카메라(court-cam.js)로 찍는다. 그래서 코트 라인과 같은 원근으로 눕는다.
 // 빛은 배경 창(court.js)이 1분마다 보내는 '화면 위쪽 띠의 바닥색'을 한낮 흙색으로 나눠 얻는다. 숫자 조각의 그림자가 지나가면
 // 글씨도 어두워지고, 밤에는 조명 색을 띤다. 창은 투명해서 흙이 덮인 만큼 바탕(진짜 흙)이 비친다.
-// 열면 라인 브러시가 줄마다 쓸고 지나가 흙을 걷어 내고, 숨기면 드래그 매트가 띠마다 지나가며 흙으로 덮는다 (덮인 글씨는 아주 옅게 남는다).
-// 할 일 줄을 누르면 끝낸 것으로 표시한다: 그 줄을 덮고 다시 칠한다. 끝낸 일은 아래로 가서 흙에 반쯤 덮여 있고, 누르면 되살아난다.
+// 도구는 여닫을 때만 지나간다: 열면 라인 브러시가 줄마다 쓸어 흙을 걷어 내고, 숨기면 드래그 매트가 띠마다 지나가며 흙으로 덮는다
+// (덮인 글씨는 아주 옅게 남는다). 할 일 줄을 누르면 그 줄 글자만 흙에 반쯤 덮이고(끝냄) 다시 누르면 걷힌다. 목록은 휠로 굴려 더 본다.
 // 미리보기: court-preview.html?t=10:20 (배경과 겹쳐 보여 준다)
 (() => {
   const root = document.documentElement;
@@ -22,11 +22,13 @@
   }
 
   // --- 바닥 위 배치 (세상 좌표, 미터) -------------------------------------------------------------
-  const XL = -23.77 / 2, XR = 23.77 / 2;              // 코트 바깥 라인(복식 사이드라인)을 북쪽으로 늘인 선. 글씨 블록 양 끝을 맞춘다
-  const ROW = { head: 13.9, rule: 13.36, label: 12.25, main: 10.7, items: [9.35, 8.3, 7.25] };   // 기준선 (코트 가운데에서 북쪽으로)
-  const ORDER = ['head', 'rule', 'label', 'main', 'item0', 'item1', 'item2'];
-  const LANES = [{ keys: ['head', 'rule', 'label'], y: [11.98, 14.75] }, { keys: ['main'], y: [9.98, 11.98] }, { keys: ['item0', 'item1', 'item2'], y: [6.75, 9.98] }];
-  const DUST = { done: .72, hidden: .93 };          // 흙에 덮인 정도 (1 = 다 덮임). 끝낸 줄 · 숨긴 탭 (덮여도 아주 옅게 비친다)
+  const XL = -6.4, XR = 6.4;                          // 코트의 두 서비스 라인을 북쪽으로 늘인 선. 글씨 블록 양 끝을 맞춘다
+  const Y = { head: 14, rule: 13.55, label: 12.95, list: 12.05 };   // 기준선 (코트 가운데에서 북쪽으로). list = 목록 첫 줄
+  const SIZE = { head: .4, small: .34, tag: .32, item: .55 };   // 글자 크기 (em = m). 할 일은 모두 같은 크기
+  const PITCH = .9, ROWS = 5;                         // 할 일 줄 간격 · 한 번에 보이는 줄 (더 있으면 다음 줄이 흙 속으로 흐려지며 비치고, 휠로 굴린다)
+  const VIEW = [Y.list - ROWS * PITCH + .2, Y.list + .63];   // 목록이 보이는 띠 [아래, 위]. 아래 0.45m · 위 0.15m 는 흐려지는 자리
+  const FIXED = ['head', 'rule', 'label', 'track'];   // 붙박인 칸. track = 목록 오른쪽의 굴림 막대 (할 일이 다 안 보일 때만)
+  const DUST = { done: .72, hidden: .93 };          // 흙에 덮인 정도 (1 = 다 덮임). 끝낸 일의 글자 · 숨긴 탭 (덮여도 아주 옅게 비친다)
   const INK = [238, 233, 222];                        // 흰 칠 (한낮 햇빛 아래 보이는 색)
   const CLAY = [183, 95, 73];                         // 한낮 햇빛 아래 흙색. 빛 = 바닥색 ÷ 이것 (court.js 기본값으로 그린 10:20 장면의 글씨 자리에서 그늘 아닌 곳의 중앙값)
   const NIGHT = [.86, .87, 1.55];                     // 배경 창이 없을 때 쓰는 밤빛 (21:40 장면의 같은 자리 ÷ CLAY)
@@ -41,17 +43,9 @@
   spot.className = 'cl-spot';
   spot.hidden = true;
   spot.innerHTML = '<span class="cl-tip"></span>';
-  const lines = ['main', 'item0', 'item1', 'item2'].map((key) => {   // 할 일 줄: 누르면 끝냄 · 되살림
-    const b = document.createElement('button');
-    b.className = 'cl-line';
-    b.hidden = true;
-    b.dataset.key = key;
-    b.innerHTML = '<span class="cl-tip"></span>';
-    return b;
-  });
-  document.body.append(cv, spot, ...lines);
+  document.body.append(cv, spot);
   const gl = cv.getContext('webgl2', { premultipliedAlpha: true, antialias: false });
-  if (!gl) { root.classList.add('cl-nogl'); spot.remove(); lines.forEach((b) => b.remove()); return; }
+  if (!gl) { root.classList.add('cl-nogl'); spot.remove(); return; }
 
   // --- 셰이더: 화면 점 → 원근 전 점 (court.js keystone 의 역) → 바닥에 칠한 층을 읽어 그 자리 빛을 곱한다 ------------
   const VS = `#version 300 es
@@ -196,50 +190,48 @@ void main() {
   const plain = (s) => String(s).replace(/\*\*([^*]+)\*\*/g, '$1').replace(/`([^`]+)`/g, '$1');
 
   let today = window.todayData || null;
-  let lastDone = null;                              // 방금 끝낸 할 일 (id). 아래 줄에 남겨 두어 다시 켜도 되살릴 수 있다
-  try { lastDone = localStorage.getItem('court-last-done'); } catch {}
   function texts() {
-    const now = clockNow();
-    const date = now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).replace(/,/g, '').toUpperCase();
+    const now = clockNow(), day = (o) => now.toLocaleDateString('en-GB', o).replace(/,/g, '').toUpperCase();
     let sky = '';
     if (!weatherEl.hidden) {
       const temp = weatherEl.querySelector('.temp')?.textContent.trim() || '';
       const word = weatherEl.querySelector('.desc')?.firstChild?.textContent.trim() || '';
       sky = `${temp}  ${word}`.trim().toUpperCase();
     }
-    return { date, sky, todos: today?.todos || [] };
+    return { date: day({ weekday: 'long', day: 'numeric', month: 'long' }), dateShort: day({ weekday: 'short', day: 'numeric', month: 'short' }), sky, todos: today?.todos || [] };
   }
 
-  // 지금 보여 줄 칸들. 칸 = 같이 쓸고 덮는 글자 묶음
-  function layout(d) {
-    const left = d.todos.filter((t) => !t.done), done = d.todos.filter((t) => t.done), next = left[0];
-    const L = {};
-    L.head = { runs: [lat(d.date, .7, XL, ROW.head, { track: .26, max: 15.5 }), lat(d.sky, .7, XR, ROW.head, { track: .26, align: 'right', max: 7.5 })] };
-    L.rule = { runs: [], bar: [XL, XR, ROW.rule - .05, ROW.rule + .05] };    // 베이스라인처럼 10cm 폭
-    const tag = next ? (next.project ? `NEXT  ·  ${next.project.toUpperCase()}` : 'NEXT') : d.todos.length ? 'ALL DONE' : 'TODAY';
-    L.label = { runs: [lat(tag, .47, XL, ROW.label, { track: .27, max: 17 }), lat(left.length ? `${left.length} LEFT` : '', .47, XR, ROW.label, { track: .27, align: 'right' })] };
-    const mainText = next ? plain(next.text) : d.todos.length ? '다 끝냈어요' : '오늘은 정해진 일이 없어요';
-    L.main = { item: next, runs: [run(mainText, 'kor', 600, 1.5, XL - .05, ROW.main, { max: XR - XL })] };
-    // 아래 세 줄: 남은 일의 다음 것들. 방금 끝낸 일은 맨 아래에 흙에 반쯤 덮인 채로 남기고 (누르면 되살린다), 자리가 남으면 다른 끝낸 일도
-    const rest = left.slice(1), recent = done.find((t) => String(t.id) === lastDone), room = recent ? 2 : 3;
-    const list = (rest.length > room ? [...rest.slice(0, room - 1), { more: rest.length - room + 1 }] : rest)
-      .concat(recent || [], done.filter((t) => t !== recent)).slice(0, 3);
-    const tags = list.map((t) => (t.more ? '' : (t.project || '').toUpperCase()));
-    const tagW = clamp(Math.max(0, ...tags.map((s) => lat(s, .4, 0, 0, { track: .235 }).w * .4)) + .8, 3.2, 6);
-    list.forEach((t, i) => {
-      const y = ROW.items[i];
-      L[`item${i}`] = t.more
-        ? { runs: [lat(`+ ${t.more} MORE`, .4, XL + tagW, y, { track: .235 })] }
-        : { item: t, done: t.done, runs: [lat(tags[i], .4, XL, y - .02, { track: .235, max: tagW - .6 }), run(plain(t.text), 'kor', 500, .8, XL + tagW, y, { max: XR - XL - tagW })] };
-    });
-    for (const k of ORDER) {
-      const s = L[k] || { runs: [] };
-      s.rest = s.done ? DUST.done : 0;
-      s.sig = JSON.stringify([s.runs.map((r) => [r.text, +r.x.toFixed(3), r.size]), s.bar, s.rest]);
-      s.rect = rectOf(s);
-      L[k] = s;
-    }
-    return L;
+  // 칸 = 같이 칠하고 덮는 글자 묶음. 위 세 칸(날짜·날씨, 줄, 라벨)은 제자리에, 할 일은 한 줄씩 칸이 되어 목록과 함께 굴러간다
+  function finish(s) {
+    s.rest = s.done ? DUST.done : 0;
+    s.sig = JSON.stringify([s.runs.map((r) => [r.text, +r.x.toFixed(3), r.size]), s.bar, s.rest]);
+    s.rect = rectOf(s);
+    s.textRect = s.item ? rectOf({ runs: [s.runs[1]] }) : null;   // 끝내면 이 글자만 덮인다 (프로젝트 이름은 묶음 전체의 것)
+    return s;
+  }
+  function layoutFixed(d) {
+    const sky = lat(d.sky, SIZE.head, XR, Y.head, { track: .2, align: 'right', max: 5.6 });
+    const room = XR - XL - sky.w * sky.size - (d.sky ? .9 : 0);
+    let date = lat(d.date, SIZE.head, XL, Y.head, { track: .2 });
+    if (date.w * date.size > room) date = lat(d.dateShort, SIZE.head, XL, Y.head, { track: .2, max: room });   // 길면 SUN 1 NOV
+    const left = d.todos.filter((t) => !t.done).length;
+    const tag = !d.todos.length ? 'TODAY' : left ? 'NEXT UP' : 'ALL DONE';
+    return {
+      head: finish({ runs: [date, sky] }),
+      rule: finish({ runs: [], bar: [XL, XR, Y.rule - .025, Y.rule + .025] }),      // 코트 라인처럼 5cm 폭
+      label: finish({ runs: [lat(tag, SIZE.small, XL, Y.label, { track: .24 }), lat(left ? `${left} LEFT` : '', SIZE.small, XR, Y.label, { track: .24, align: 'right' })] }),
+      track: finish({ runs: [], bar: d.todos.length > ROWS ? [XR + .42, XR + .48, VIEW[0] + .5, VIEW[1] - .2] : null, track: true }),
+    };
+  }
+  // 할 일은 WORKLOG 순서 그대로 (끝낸 일도 제자리에서 흙에 반쯤 덮인다). 프로젝트 이름은 묶음의 첫 줄에만 쓴다. 줄의 y 는 기준선 0 에서 잰다
+  function layoutRows(d) {
+    if (!d.todos.length) return [finish({ id: '-', runs: [run('오늘은 정해진 일이 없어요', 'kor', 500, SIZE.item, XL, 0, { max: XR - XL })] })];
+    const tags = d.todos.map((t, i) => (t.project && t.project !== d.todos[i - 1]?.project ? t.project.toUpperCase() : ''));
+    const tagW = tags.some(Boolean) ? clamp(Math.max(...tags.map((s) => lat(s, SIZE.tag, 0, 0, { track: .14 }).w * SIZE.tag)) + .8, 2.4, 5.2) : 0;
+    return d.todos.map((t, i) => finish({
+      id: String(t.id), item: t, done: !!t.done,
+      runs: [lat(tags[i], SIZE.tag, XL, 0, { track: .14, max: tagW - .6 }), run(plain(t.text), 'kor', 500, SIZE.item, XL + tagW, 0, { max: XR - XL - tagW })],
+    }));
   }
   function rectOf(s) {                              // 칸이 차지하는 바닥 [x0, x1, 아래 y, 위 y] (m, 여유 20cm)
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
@@ -252,95 +244,127 @@ void main() {
   }
 
   // --- 칸 상태와 지나가는 도구 ------------------------------------------------------------------------
-  // view: 지금 바닥에 칠해진 글자, dust: 지금 덮인 정도, q: 차례로 지나갈 도구 { tool, to, dir, x0, x1, band, t0, dur, swap }
-  // 도구가 지나간 쪽은 to 만큼, 아직 안 지나간 쪽은 dust 만큼 덮여 있다. swap 이 있으면 다 덮은 뒤 그 글자로 바꾼다
-  const blank = () => ({ runs: [], rest: 0, sig: '', rect: null });
-  const slots = Object.fromEntries(ORDER.map((k) => [k, { view: blank(), dust: DUST.hidden, q: [] }]));
+  // view: 지금 바닥에 칠해진 글자, dust: 지금 덮인 흙 (열림 0, 숨김 DUST.hidden), q: 차례로 지나갈 것 { tool: brush·drag·fade, to, dir, x0, x1, band, t0, dur }
+  // 브러시·매트는 지나간 쪽이 to 만큼, 아직 안 지나간 쪽이 dust 만큼 덮여 있다. fade 는 칸 전체가 고르게 to 로 간다.
+  // 끝낸 일은 따로: r 만큼 그 줄의 글자만 덮이고, 누르면 rf 동안 0.24초에 걸쳐 바뀐다 (도구는 지나가지 않는다)
+  const blank = () => ({ runs: [], rest: 0, sig: '', rect: null, textRect: null });
+  const fixed = Object.fromEntries(FIXED.map((k) => [k, { view: blank(), dust: DUST.hidden, q: [], r: 0, rf: null }]));
+  let rows = [];                                    // 할 일 줄 칸 (i = 목록에서 몇 번째)
   let passes = [];                                  // 드래그 매트 (매트와 그 뒤에 남는 결을 그린다)
   let isOpen = false, laid = false;
+  let scroll = 0, scrollTo = 0, wheelT = 0, lastT = 0;   // 목록을 굴린 양 (줄 단위). scrollTo 를 향해 부드럽게 따라간다
+  const slots = () => [...FIXED.map((k) => fixed[k]), ...rows];
+  const maxScroll = () => Math.max(0, rows.length - ROWS);
+  const lane = (s) => (s.i !== undefined || s === fixed.track ? 1 : 0);   // 0 = 위 띠 (날짜·줄·라벨), 1 = 목록 띠
+  const rowY = (s) => (s.i === undefined ? 0 : Y.list - (s.i - scroll) * PITCH);   // 칸의 기준선 (붙박인 칸은 0 = 제자리)
+  const inView = (s) => s.i === undefined || (rowY(s) > VIEW[0] - .7 && rowY(s) < VIEW[1] + .3);
+  const absRect = (s) => { const r = s.view.rect, y = rowY(s); return r && [r[0], r[1], r[2] + y, r[3] + y]; };
   const frontAt = (a, now) => { const k = ease(clamp((now - a.t0) / a.dur)); return a.dir > 0 ? mix(a.x0, a.x1, k) : mix(a.x1, a.x0, k); };
-  const target = (s) => { for (let i = s.q.length - 1; i >= 0; i--) if (s.q[i].swap) return s.q[i].swap; return s.view; };
   const has = (v) => v.runs.some((r) => r.text) || !!v.bar;
   const sweepMs = (w) => 260 + w * 26;             // 라인 브러시: 1초에 약 38m (실제보다 빨리 감는다)
+  const tooling = (now) => slots().some((s) => s.q.some((a) => a.tool !== 'fade')) || passes.some((p) => now < p.t0 + p.dur);
+  function dustAt(s, now) {                         // 지금 칸이 덮인 정도 (fade 가 진행 중이면 그 사이 값)
+    const a = s.q[0];
+    return a?.tool === 'fade' && now >= a.t0 ? mix(s.dust, a.to, ease(clamp((now - a.t0) / a.dur))) : s.dust;
+  }
+  const rAt = (s, now) => (s.rf && now >= s.rf.t0 ? mix(s.rf.from, s.rf.to, ease(clamp((now - s.rf.t0) / s.rf.dur))) : s.r);
+  function settle(s) { if (s.rf) { s.r = s.rf.to; s.rf = null; } }
 
-  function brush(s, nv, t0) {                       // 라인 브러시로 줄을 따라 쓸어 흙을 걷어 낸다
-    const [x0, x1, yB, yT] = nv.rect;
-    s.q.push({ tool: 'brush', to: nv.rest, dir: 1, x0: x0 - .5, x1: x1 + .5, band: [yB, yT], t0, dur: sweepMs(x1 - x0) });
-    return t0 + sweepMs(x1 - x0);
+  function brush(s, t0) {                           // 라인 브러시로 줄을 따라 쓸어 흙을 걷어 낸다
+    const [x0, x1, yB, yT] = absRect(s);
+    s.q.push({ tool: 'brush', to: 0, dir: 1, x0: x0 - .5, x1: x1 + .5, band: [yB, yT], t0, dur: sweepMs(x1 - x0) });
   }
   function drag(band, dir, t0, dur, x0 = XL - 2.7, x1 = XR + 2.7) {   // 드래그 매트 한 번 (뒤 가장자리가 x0 → x1)
     const p = { band, dir, x0, x1, t0, dur };
     passes.push(p);
     return p;
   }
-  function openAll(now) {                           // 숨김 → 열기: 위 줄부터 차례로 브러시가 지나간다
-    let i = 0;
-    for (const k of ORDER) {
-      const s = slots[k], nv = target(s);
-      s.view = nv; s.q = []; s.dust = DUST.hidden;
-      if (!has(nv)) { s.dust = nv.rest; continue; }
-      if (reduce.matches) { s.dust = nv.rest; continue; }
-      brush(s, nv, now + 90 + i++ * 105);
+  function openAll(now) {                           // 숨김 → 열기: 목록을 맨 위로 돌리고, 위 줄부터 차례로 브러시가 지나간다
+    scroll = scrollTo = 0;
+    let i = 0, end = now;
+    const after = [];
+    for (const s of slots()) {
+      s.q = [];
+      s.dust = DUST.hidden;
+      settle(s);
+      if (!has(s.view) || !inView(s) || reduce.matches) { s.dust = 0; continue; }
+      if (s.i >= ROWS || s === fixed.track) { after.push(s); continue; }
+      brush(s, now + 90 + i++ * 80);
+      end = Math.max(end, s.q[0].t0 + s.q[0].dur * .5);
     }
+    for (const s of after) s.q.push({ tool: 'fade', to: 0, t0: end, dur: 360 });   // 흐려지는 자리에 비치는 다음 줄과 굴림 막대는 브러시 없이 뒤따라 드러난다
     if (reduce.matches) cv.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240 });
   }
-  function hideAll(now) {                           // 열기 → 숨김: 드래그 매트가 위 띠 → 가운데 띠(돌아서) → 아래 띠
+  function hideAll(now) {                           // 열기 → 숨김: 드래그 매트가 위 띠 → 목록 띠(돌아서)
     passes = passes.filter((p) => now < p.t0 + p.dur);
-    for (const k of ORDER) { const s = slots[k]; s.view = target(s); s.q = []; s.dust = has(s.view) ? s.view.rest : 0; }
-    LANES.forEach((lane, li) => {
-      const dir = li % 2 ? -1 : 1, t0 = now + 40 + li * 520, p = reduce.matches ? null : drag(lane.y, dir, t0, 600);
-      for (const k of lane.keys) {
-        const s = slots[k];
-        if (!p) { s.dust = DUST.hidden; continue; }
+    [[VIEW[1] + .02, 14.6], [VIEW[0] - .1, VIEW[1] + .02]].forEach(([yB, yT], li) => {
+      const dir = li ? -1 : 1, t0 = now + 40 + li * 480, p = reduce.matches ? null : drag([yB, yT], dir, t0, 560);
+      for (const s of slots().filter((s) => lane(s) === li)) {
+        s.dust = has(s.view) ? dustAt(s, now) : 0;
+        s.q = [];
+        settle(s);
+        if (!p || !inView(s)) { s.dust = DUST.hidden; continue; }
         s.q.push({ tool: 'drag', to: DUST.hidden, dir, x0: p.x0, x1: p.x1, t0, dur: p.dur });
       }
     });
-    if (reduce.matches) for (const k of ORDER) slots[k].dust = DUST.hidden;
   }
-  // 내용이 바뀐 칸만: 작은 드래그 매트로 덮고 → 새 글자로 바꿔 → 브러시로 쓸어 드러낸다. 숨어 있으면 덮인 채로 바꾼다
+  // 내용이 바뀌면 그 자리에서 바로 바꿔 칠한다 (도구는 여닫을 때만). 끝냄·되살림은 그 줄의 글자만 살짝 덮이거나 걷힌다
   function relayout(now = performance.now()) {
     if (!active()) return;
-    const L = layout(texts());
-    let i = 0;
-    for (const k of ORDER) {
-      const s = slots[k], nv = L[k], cur = target(s);
-      if (cur.sig === nv.sig) continue;
-      if (!laid || !isOpen || reduce.matches) { s.view = nv; s.q = []; s.dust = isOpen ? nv.rest : DUST.hidden; continue; }
-      let t = Math.max(now + i++ * 140, ...s.q.map((a) => a.t0 + a.dur));
-      if (has(cur) && cur.rect) {
-        const [x0, x1, yB, yT] = cur.rect, dur = 260 + (x1 - x0) * 14;
-        drag([yB, yT], 1, t, dur, x0 - 2.7, x1 + .6);
-        s.q.push({ tool: 'drag', to: DUST.hidden, dir: 1, x0: x0 - 2.7, x1: x1 + .6, t0: t, dur, swap: nv });
-        t += dur + 60;
-      } else s.q.push({ tool: 'none', to: DUST.hidden, dir: 1, x0: 0, x1: 0, t0: t, dur: 1, swap: nv });
-      if (has(nv)) brush(s, nv, t);
-    }
+    const d = texts(), F = layoutFixed(d), old = new Map(rows.map((r) => [r.id, r]));
+    for (const k of FIXED) if (fixed[k].view.sig !== F[k].sig) fixed[k].view = F[k];
+    rows = layoutRows(d).map((nv, i) => {
+      const r = old.get(nv.id) || { id: nv.id, view: blank(), dust: isOpen ? 0 : DUST.hidden, q: [], r: nv.rest, rf: null };
+      r.i = i;
+      if (r.view.sig === nv.sig) return r;
+      const flip = old.has(nv.id) && r.view.rest !== nv.rest;
+      r.view = nv;
+      if (isOpen && laid && flip && !reduce.matches) r.rf = { from: rAt(r, now), to: nv.rest, t0: now, dur: 240 };
+      else { r.r = nv.rest; r.rf = null; }
+      return r;
+    });
+    scrollTo = clamp(scrollTo, 0, maxScroll());
+    scroll = clamp(scroll, 0, maxScroll());
     laid = true;
-    placeDom(); kick();
+    placeDom(); flat = true; kick();
   }
   function step(now) {                              // 다 지나간 도구는 결과를 남기고 빠진다
-    for (const k of ORDER) {
-      const s = slots[k];
-      while (s.q.length && now >= s.q[0].t0 + s.q[0].dur) {
-        const a = s.q.shift();
-        s.dust = a.to;
-        if (a.swap) s.view = a.swap;
-      }
+    for (const s of slots()) {
+      while (s.q.length && now >= s.q[0].t0 + s.q[0].dur) s.dust = s.q.shift().to;
+      if (s.rf && now >= s.rf.t0 + s.rf.dur) settle(s);
     }
     passes = passes.filter((p) => now < p.t0 + p.dur + 3200);
   }
-  const busy = (now) => ORDER.some((k) => slots[k].q.length) || passes.length > 0 || lightMix(now) < 1;
+  const busy = (now) => slots().some((s) => s.q.length || s.rf) || passes.length > 0 || lightMix(now) < 1 || scroll !== scrollTo || scrollTo !== Math.round(scrollTo);
 
   // 할 일 줄을 누르면: app.js 가 체크를 저장한다 (같은 할 일 객체의 done 이 바뀐다). 그다음 바뀐 칸만 다시 칠한다
-  function toggle(key) {
-    const it = target(slots[key]).item;
+  function toggle(r) {
+    const it = r?.view.item;
     if (!it || !isOpen) return;
     const li = document.querySelector(`#todos li[data-id="${CSS.escape(String(it.id))}"]`);
     if (li) li.dispatchEvent(new PointerEvent('pointerdown'));
     else it.done = !it.done;
-    lastDone = it.done ? String(it.id) : null;
-    try { lastDone ? localStorage.setItem('court-last-done', lastDone) : localStorage.removeItem('court-last-done'); } catch {}
     relayout();
+  }
+  // 휠: 한 칸(100px) = 한 줄. 터치패드처럼 줄 사이에서 멈추면 가까운 줄에 맞춘다. 여닫는 동안은 굴리지 않는다
+  addEventListener('wheel', (e) => {
+    if (!active() || stage.classList.contains('setting')) return;
+    e.stopPropagation();                             // Court 에는 '굴려서 펼치기'가 없다 (숨어 있어도 app.js 의 무대 휠 처리로 보내지 않는다)
+    if (!isOpen || !maxScroll() || tooling(performance.now())) return;
+    const px = e.deltaY * (e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? 800 : 1);
+    scrollTo = clamp(scrollTo + px / 100, 0, maxScroll());
+    wheelT = performance.now();
+    btns.forEach((b) => b.classList.remove('rest'));
+    kick();
+  }, { capture: true, passive: true });
+  function follow(now) {                            // scroll 이 scrollTo 를 따라간다 (0.08초 지수 감쇠 = 튀지 않는 스프링). 움직였으면 true
+    const dt = Math.min(50, now - lastT);
+    lastT = now;
+    if (now - wheelT > 160) scrollTo = Math.round(scrollTo);
+    if (scroll === scrollTo) return false;
+    scroll += (scrollTo - scroll) * (1 - Math.exp(-dt / 80));
+    if (Math.abs(scrollTo - scroll) < .002) scroll = scrollTo;
+    return true;
   }
 
   // --- 그리기 ----------------------------------------------------------------------------------
@@ -356,6 +380,17 @@ void main() {
   const proj = (v, x, y, z = 0) => { const [px, py] = v.cam.P(x, y, z); return [(px - v.wx) * v.d, (py - v.wy) * v.d]; };
   function poly(c, v, pts) { c.beginPath(); pts.forEach(([x, y, z = 0], i) => { const [px, py] = proj(v, x, y, z); i ? c.lineTo(px, py) : c.moveTo(px, py); }); c.closePath(); c.fill(); }
   function bar(c, v, a, b, w) { const p = proj(v, ...a), q = proj(v, ...b); c.lineWidth = w * v.cam.S * v.d; c.beginPath(); c.moveTo(...p); c.lineTo(...q); c.stroke(); }
+  function ink(c, v, vw, dy) {                      // 칸의 글자와 줄을 흰 칠로 (dy = 칸 기준선)
+    for (const r of vw.runs) { if (!r.text) continue; setFont(c, r); toWorld(c, v, r.x, r.y + dy, r.size / 100); c.fillText(r.text, 0, 0); }
+    if (!vw.bar) return;
+    const [x0, x1, y0, y1] = vw.bar;
+    toWorld(c, v, 0, dy, 1);
+    if (!vw.track) { c.fillRect(x0, -y1, x1 - x0, y1 - y0); return; }
+    // 굴림 막대: 옅게 칠한 길 위에 지금 보이는 만큼의 토막 (굴리면 따라 내려간다)
+    const span = y1 - y0, len = Math.max(.6, span * ROWS / Math.max(ROWS, rows.length)), top = y1 - (span - len) * (maxScroll() ? scroll / maxScroll() : 0);
+    c.globalAlpha = .2; c.fillRect(x0, -y1, x1 - x0, span);
+    c.globalAlpha = 1; c.fillRect(x0, -top, x1 - x0, len);
+  }
 
   const fp = document.createElement('canvas'), fo = document.createElement('canvas'), fs = document.createElement('canvas');   // 칠 · 도구 · 흙 덮개 (원근 전)
   function paint(v, now) {
@@ -363,32 +398,47 @@ void main() {
     c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
     c.clearRect(0, 0, fp.width, fp.height);
     c.fillStyle = '#fff';
-    for (const k of ORDER) {
-      const vw = slots[k].view;
-      for (const r of vw.runs) { if (!r.text) continue; setFont(c, r); toWorld(c, v, r.x, r.y, r.size / 100); c.fillText(r.text, 0, 0); }
-      if (vw.bar) { const [x0, x1, y0, y1] = vw.bar; toWorld(c, v, 0, 0, 1); c.fillRect(x0, -y1, x1 - x0, y1 - y0); }
-    }
-    // 쓸고 나서도 군데군데 남은 흙
+    for (const k of FIXED) ink(c, v, fixed[k].view, 0);
+    c.save();                                        // 할 일 줄은 목록 띠 안에만
+    toWorld(c, v, 0, 0, 1);
+    c.beginPath(); c.rect(XL - 1, -VIEW[1], XR - XL + 2, VIEW[1] - VIEW[0]); c.clip();
+    for (const r of rows) if (inView(r)) ink(c, v, r.view, rowY(r));
+    c.restore();
     toWorld(c, v, 0, 0, 1);
     c.globalCompositeOperation = 'destination-out';
-    c.fillStyle = pattern(c, PAT.fine);
+    for (const [y0, y1] of [[VIEW[0], VIEW[0] + .45], [VIEW[1], VIEW[1] - .15]]) {   // 목록 끝은 흙 속으로 흐려진다 (아래로 더 있으면 다음 줄이 비친다)
+      const gr = c.createLinearGradient(0, -y0, 0, -y1);
+      gr.addColorStop(0, '#000'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      c.fillStyle = gr;
+      c.fillRect(XL - 1, -Math.max(y0, y1), XR - XL + 2, Math.abs(y1 - y0));
+    }
+    c.fillStyle = pattern(c, PAT.fine);              // 쓸고 나서도 군데군데 남은 흙
     c.fillRect(XL - 5, -16, XR - XL + 10, 10.5);
     // 덮인 흙: 칸마다 지금 덮인 정도. 도구가 지나가는 중이면 그 앞을 경계로 지나간 쪽과 아직인 쪽이 다르다
     const g = fs.getContext('2d');
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over';
     g.clearRect(0, 0, fs.width, fs.height);
     toWorld(g, v, 0, 0, 1);
-    for (const k of ORDER) {
-      const s = slots[k], rect = s.view.rect, a = s.q[0], on = a && now >= a.t0;
-      if (!rect || (!on && s.dust <= 0)) continue;
-      const [x0, x1, yB, yT] = rect;
-      if (on) {
-        const f = frontAt(a, now), e = a.tool === 'drag' ? .45 : .3;
-        const gr = g.createLinearGradient(f - e * a.dir, 0, f + e * a.dir, 0);
-        gr.addColorStop(0, `rgba(0,0,0,${a.to})`); gr.addColorStop(1, `rgba(0,0,0,${s.dust})`);
-        g.fillStyle = gr;
-      } else g.fillStyle = `rgba(0,0,0,${s.dust})`;
-      g.fillRect(x0 - .4, -yT, x1 - x0 + .8, yT - yB);
+    const band = (s, [x0, x1, yB, yT], dy) => (s.i === undefined ? [x0, x1, yB + dy, yT + dy] : [x0, x1, Math.max(yB + dy, VIEW[0]), Math.min(yT + dy, VIEW[1])]);   // 할 일 줄의 흙은 목록 띠 밖(위 라벨)으로 번지지 않는다
+    for (const s of slots()) {
+      if (!inView(s)) continue;
+      const a = s.q[0], on = a && now >= a.t0 && a.tool !== 'fade', dust = dustAt(s, now), done = rAt(s, now);
+      if (s.view.rect && (on || dust > 0)) {
+        const [x0, x1, yB, yT] = band(s, s.view.rect, rowY(s));
+        if (yT > yB) {
+          if (on) {
+            const f = frontAt(a, now), e = a.tool === 'drag' ? .45 : .3;
+            const gr = g.createLinearGradient(f - e * a.dir, 0, f + e * a.dir, 0);
+            gr.addColorStop(0, `rgba(0,0,0,${a.to})`); gr.addColorStop(1, `rgba(0,0,0,${dust})`);
+            g.fillStyle = gr;
+          } else g.fillStyle = `rgba(0,0,0,${dust})`;
+          g.fillRect(x0 - .4, -yT, x1 - x0 + .8, yT - yB);
+        }
+      }
+      if (done > 0 && s.view.textRect) {            // 끝낸 일: 덮인 흙과 겹쳐 1 − (1−덮개)(1−끝냄) 만큼
+        const [x0, x1, yB, yT] = band(s, s.view.textRect, rowY(s));
+        if (yT > yB) { g.fillStyle = `rgba(0,0,0,${done})`; g.fillRect(x0, -yT, x1 - x0, yT - yB); }
+      }
     }
     g.globalCompositeOperation = 'source-in';
     g.fillStyle = pattern(g, PAT.heavy);
@@ -467,20 +517,22 @@ void main() {
       c.setTransform(1, 0, 0, 1, 0, 0);
       if (now < p.t0 + p.dur) mat(c, v, p, f, now, sun);
     }
-    for (const k of ORDER) {
-      const a = slots[k].q[0];
+    for (const s of slots()) {
+      const a = s.q[0];
       if (a && a.tool === 'brush' && now >= a.t0 && now < a.t0 + a.dur) broom(c, v, a, frontAt(a, now), sun);
     }
   }
 
   let raf = 0, flat = true, seed = Math.random() * 100;
-  const kick = () => { if (!raf) raf = requestAnimationFrame(loop); };
+  const kick = () => { if (!raf) { lastT = performance.now(); raf = requestAnimationFrame(loop); } };
   function loop(now) { raf = 0; if (active() && draw(now)) raf = requestAnimationFrame(loop); }
   function draw(now) {
     const v = view(), bw = Math.max(1, Math.round(v.W * v.d)), bh = Math.max(1, Math.round(v.H * v.d));
     if (cv.width !== bw || cv.height !== bh) { cv.width = bw; cv.height = bh; flat = true; }
     step(now);
-    const moving = ORDER.some((k) => slots[k].q.some((a) => now >= a.t0)) || passes.length > 0;
+    const rolled = follow(now);
+    if (rolled) placeDom();
+    const moving = rolled || slots().some((s) => s.q.some((a) => now >= a.t0) || (s.rf && now >= s.rf.t0)) || passes.length > 0;
     if (flat || moving) {                           // 바닥에 칠한 층은 바뀔 때만 다시 그린다 (빛만 바뀌면 셰이더만)
       for (const c of [fp, fo, fs]) if (c.width !== bw || c.height !== bh) { c.width = bw; c.height = bh; }
       paint(v, now); tools(v, now);
@@ -511,51 +563,61 @@ void main() {
     const xs = pts.map((p) => p[0] - v.wx), ys = pts.map((p) => p[1] - v.wy);
     return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
   }
-  function rowRect(s) {                             // 할 일 줄을 누르는 자리: 블록 폭 전체, 글자 높이만큼 (위아래 줄과 겹치지 않게)
-    const r = s.runs.reduce((a, b) => (b.size > a.size ? b : a));
-    return [XL - .2, XR + .2, r.y - .3 * r.size, r.y + .86 * r.size];
-  }
-  const union = (rs) => rs.reduce((u, r) => (u ? [Math.min(u[0], r[0]), Math.max(u[1], r[1]), Math.min(u[2], r[2]), Math.max(u[3], r[3])] : r), null);
   const setBox = (el, r, pad = 6) => Object.assign(el.style, { left: `${r[0] - pad}px`, top: `${r[1] - pad}px`, width: `${r[2] - r[0] + 2 * pad}px`, height: `${r[3] - r[1] + 2 * pad}px` });
+  const btns = [];                                  // 할 일 줄 단추 (보이는 줄에 차례로 붙인다)
+  function rowBtn(n) {
+    if (!btns[n]) {
+      const b = document.createElement('button');
+      b.className = 'cl-line';
+      b.hidden = true;
+      b.innerHTML = '<span class="cl-tip"></span>';
+      b.addEventListener('click', () => { b.classList.add('rest'); toggle(b.row); });
+      b.addEventListener('pointerleave', () => b.classList.remove('rest'));   // 누른 뒤에는 마우스가 떠났다 돌아올 때까지 다음 안내를 띄우지 않는다
+      spot.after(b);
+      btns[n] = b;
+    }
+    return btns[n];
+  }
   function placeDom() {
     const on = active() && !stage.classList.contains('setting'), v = view();
-    const rect = (k) => target(slots[k]).rect;
-    const head = union((isOpen ? ['head', 'rule', 'label'] : ORDER).map(rect).filter(Boolean));
-    spot.hidden = !on || !head;
-    if (!spot.hidden) setBox(spot, screenRect(v, head));
+    const top = Y.head + .7 * SIZE.head + .25;
+    spot.hidden = !on;
+    if (on) setBox(spot, screenRect(v, isOpen ? [XL - .3, XR + .3, VIEW[1] + .02, top] : [XL - .3, XR + .3, VIEW[0] + .4, top]));
     spot.querySelector('.cl-tip').textContent = isOpen ? 'Cover' : 'Sweep';
     spot.setAttribute('aria-label', isOpen ? 'Cover the lines with clay' : 'Sweep the lines clean');
-    for (const b of lines) {
-      const t = target(slots[b.dataset.key]);
-      b.hidden = !on || !isOpen || !t.item || !t.rect;
-      if (b.hidden) continue;
-      setBox(b, screenRect(v, rowRect(t)), 0);
-      b.querySelector('.cl-tip').textContent = t.item.done ? 'Undo' : 'Done';
-      b.setAttribute('aria-label', `${t.item.done ? 'Bring back' : 'Mark done'}: ${plain(t.item.text)}`);
+    let n = 0;
+    if (on && isOpen) {
+      for (const r of rows) {
+        const k = r.i - scroll, y = rowY(r);
+        if (!r.view.item || k < -.4 || k > ROWS - .6) continue;
+        const b = rowBtn(n++);
+        b.hidden = false;
+        b.row = r;
+        b.dataset.row = String(Math.round(k));
+        setBox(b, screenRect(v, [XL - .2, XR + .2, y - .3 * SIZE.item, y + .86 * SIZE.item]), 0);
+        b.querySelector('.cl-tip').textContent = r.view.item.done ? 'Undo' : 'Done';
+        b.setAttribute('aria-label', `${r.view.item.done ? 'Bring back' : 'Mark done'}: ${plain(r.view.item.text)}`);
+      }
     }
+    for (let i = n; i < btns.length; i++) btns[i].hidden = true;
   }
   // 창 크기: 글씨 블록 + 도구가 드나드는 양옆 4.2m + 아래 띠. app.js 가 창 너비 = 무대 + 60, 높이 = 24 + 판 + 64 로 쓴다
   function size() {
     const SW = screen.width, SH = screen.height, cam = courtCamera(SW, SH);
-    const pts = [[XL - 4.2, 6.4], [XR + 4.2, 6.4], [XL - 4.2, 15.6], [XR + 4.2, 15.6]].map(([x, y]) => cam.warp(cam.P(x, y)));
+    const pts = [[XL - 4.2, VIEW[0] - .3], [XR + 4.2, VIEW[0] - .3], [XL - 4.2, 15.6], [XR + 4.2, 15.6]].map(([x, y]) => cam.warp(cam.P(x, y)));
     const half = Math.max(...pts.map((p) => Math.abs(p[0] - SW / 2))) + 4, bottom = Math.max(...pts.map((p) => p[1])) + 8;
     stage.style.setProperty('--cl-w', `${Math.ceil(2 * half - 60)}px`);
     stage.style.setProperty('--cl-h', `${Math.max(60, Math.ceil(bottom - 88))}px`);
   }
 
-  // 누른 뒤에는 마우스가 그 자리를 떠났다 돌아올 때까지 다음 안내를 띄우지 않는다
   spot.addEventListener('click', () => { spot.classList.add('rest'); document.getElementById(isOpen ? 'tuck' : 'reveal').click(); });
   spot.addEventListener('pointerleave', () => spot.classList.remove('rest'));
-  for (const b of lines) {
-    b.addEventListener('click', () => { b.classList.add('rest'); toggle(b.dataset.key); });
-    b.addEventListener('pointerleave', () => b.classList.remove('rest'));
-  }
 
   // --- 상태 맞추기 ------------------------------------------------------------------------------
   function sync() {
     const on = active(), open = on && !stage.classList.contains('hidden');
     cv.hidden = !on;
-    if (!on) { isOpen = false; laid = false; spot.hidden = true; lines.forEach((b) => { b.hidden = true; }); return; }
+    if (!on) { isOpen = false; laid = false; spot.hidden = true; btns.forEach((b) => { b.hidden = true; }); return; }
     size();
     const now = performance.now();
     if (!laid) { fallbackLight(); askLight(); relayout(now); }
@@ -568,12 +630,12 @@ void main() {
   new MutationObserver(sync).observe(stage, { attributes: true, attributeFilter: ['class'] });
   new MutationObserver(() => relayout()).observe(weatherEl, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
   addEventListener('resize', () => { if (!active()) return; size(); placeDom(); flat = true; kick(); });
-  (function tick() {                                 // 날짜가 바뀌면 그 줄만 다시 칠한다. 배경 창이 없으면 빛도 해를 따라
+  (function tick() {                                 // 날짜가 바뀌면 다시 칠한다. 배경 창이 없으면 빛도 해를 따라
     setTimeout(() => { tick(); if (active()) { fallbackLight(); relayout(); kick(); } }, 60000 - (Date.now() % 60000) + 80);
   })();
   const refit = () => { if (active()) { laid = false; sync(); } };   // 글꼴이 늦게 읽히면 폭을 다시 잰다
   document.fonts.ready.then(refit);
   document.fonts.addEventListener('loadingdone', refit);
-  window.__cl = { slots, relayout, toggle, light };
+  window.__cl = { fixed, get rows() { return rows; }, get scroll() { return scroll; }, relayout, light };
   sync();
 })();
