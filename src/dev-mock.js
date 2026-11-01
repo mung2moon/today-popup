@@ -38,6 +38,9 @@ if (!window.__TAURI__) {
       thumb: have === key ? null : 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="#3a2418"/><circle cx="160" cy="90" r="60" fill="#e0432e"/></svg>') };
   };
   data.media_control = () => {};
+  // 체크는 이 안에만 남는다. 창 크기는 미리보기 틀(court-preview.html)이 받아 iframe 크기를 맞춘다
+  data.set_check = ({ id, done }) => { const t = data.today.todos.find((x) => x.id === id); if (t) t.done = done; };
+  data.place = ({ width, height }) => { if (parent !== window) parent.postMessage({ type: 'mock-place', width, height }, '*'); };
   window.__MOCK__ = true;
   // 핀 보드: 쪽마다 비율이 제각각인 예시 이미지 24장
   data.pins = () => Array.from({ length: 24 }, (_, i) => {

@@ -1,4 +1,4 @@
-// Court 테마: 코트 위에 선 숫자 조형물과 그 그림자로 시각을 보여 준다. wall.js · court-sun.js 다음에 읽는다.
+// Court 테마: 코트 위에 선 숫자 조형물과 그 그림자로 시각을 보여 준다. wall.js · court-sun.js · court-cam.js 다음에 읽는다.
 // 캔버스 한 장에 1분에 한 번 그린다. 바닥(실사 질감)은 화면 크기가 바뀔 때만 한 번 만들어 둔다.
 // 세상 좌표: x 동쪽, y 북쪽, z 위 (미터). 원점 = 코트 가운데. 카메라는 남쪽 하늘에서 조금(CT.tilt) 기울여 내려다본다 (직교 투영 = 망원 렌즈)
 // 해는 늘 낮다고 가정한다(그림자 = 높이 × 3.1). 밤에는 카메라 뒤쪽(남쪽)의 조명 하나가 그림자를 만들고, 색은 늘 황혼
@@ -12,9 +12,9 @@
   // 조절 값. court-tune.html(미리보기 조절판)에서 같은 이름으로 움직여 보고, 정한 값을 여기 기본값으로 옮긴다 (2026-10-24 사용자 조절값 반영)
   const CT = window.courtTune = Object.assign({
     time: null,          // 'HH:MM' 이면 그 시각으로 고정 (미리보기용)
-    tilt: 5,             // 카메라 피치 (°, 0 = 바로 위에서)
-    persp: 0.17,          // 원근: 화면 아래가 위보다 이만큼 더 크다
-    margin: 0.63,        // 코트 둘레 여백 (코트 짧은 쪽 너비 대비)
+    tilt: COURT_CAM.tilt,       // 카메라 피치 (°, 0 = 바로 위에서). 카메라 셋은 위젯 글씨와 같이 쓰므로 court-cam.js 에 둔다
+    persp: COURT_CAM.persp,     // 원근: 화면 아래가 위보다 이만큼 더 크다
+    margin: COURT_CAM.margin,   // 코트 둘레 여백 (코트 짧은 쪽 너비 대비)
     long: 3.4,           // 그림자 길이 = 숫자 높이 × 이것 (한낮)
     longLow: .6,         // 해가 낮을 때(아침·늦은 오후) 더 길어지는 비율
     sweep: 55,           // 하루 동안 그림자가 좌우로 기우는 최대 각도 (°)
@@ -418,20 +418,16 @@
       const key = `${w}x${h} ${CT.tilt} ${CT.persp} ${CT.margin}`;    // 바닥은 화면 크기·카메라가 바뀔 때만 다시 만든다
       if (!ground || key !== lastKey) {
         if (ground) free(ground);
-        // 코트(초록 면)를 화면 가운데에, 둘레에 코트 짧은 쪽 너비의 2/3 만큼 여백. 원근(keystone)이 가운데 줄을 kc 배 키우므로 그만큼 덜어서 맞춘다
-        const PERSP = Math.max(CT.persp, .001); TILT = CT.tilt * R;
-        const kc = Math.sqrt(1 + PERSP), cyFrac = (kc - 1) / PERSP;       // 원근을 거친 뒤 화면 가운데에 오는 원본 줄 (위에서부터 비율)
-        const gw = CW + 2.4, gh = CH + 2.4, margin = gh * CT.margin;
         DPR = dpr; W = w; H = h;
-        S = Math.min(H / ((gh + 2 * margin) * cos(TILT) * kc), W / ((gw + 2 * margin) * kc));
-        CX = W / 2; CY = H * cyFrac;
+        ({ S, CX, CY, TILT } = courtCamera(W, H, CT));                    // 코트를 화면 가운데에 (court-cam.js)
         await Promise.all([document.fonts.load(FONT), ...['clay', 'hard', 'clay_wide', 'hard_wide', 'stone'].map(loadTex)]);
         ground = buildGround(); lastKey = key;
       }
       let now = new Date();
       const fixedTime = CT.time || urlTime;
       if (fixedTime) { const [hh, mm] = fixedTime.split(':').map(Number); now = new Date(now.setHours(hh, mm)); }
-      show(render(now));
+      const cv = render(now);
+      show(cv); sendLight(cv);
     } finally { busy = false; }
     if (dirty) draw();
     else if (!CT.time && !urlTime) timer = setTimeout(draw, 60000 - (Date.now() % 60000) + 50);
@@ -443,6 +439,28 @@
     requestAnimationFrame(() => requestAnimationFrame(() => cv.classList.add('on')));
     setTimeout(() => old.forEach((c) => { c.remove(); free(c); }), 1000);
   }
+  // 위젯 창의 라인 글씨(court-lines.js)가 이 장면과 같은 빛을 받도록, 화면 위쪽 띠(글씨 자리)의 바닥색을 1/4 로 줄여 보낸다.
+  // 줄이면서 흙 결은 뭉개지고 그림자·조명·노을 같은 큰 빛만 남는다. 위젯은 이것을 한낮 흙색으로 나눠 '그 자리에 닿는 빛'으로 쓴다
+  const LIGHT_FRAC = .34;            // 화면 위에서부터 이 비율까지
+  let lastLight = null;
+  function sendLight(cv) {
+    const w = Math.round(innerWidth / 4), h = Math.round(innerHeight * LIGHT_FRAC / 4);
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
+    g.drawImage(cv, 0, 0, cv.width, Math.round(cv.height * LIGHT_FRAC), 0, 0, w, h);
+    lastLight = { type: 'court-light', url: c.toDataURL('image/png'), frac: LIGHT_FRAC };
+    free(c);
+    tellLight();
+  }
+  // 앱에서는 위젯 창에 이벤트로, 미리보기(court-preview)에서는 바깥 쪽에 메시지로. 위젯이 늦게 뜨면 다시 달라고 한다
+  function tellLight() {
+    if (!lastLight || !active()) return;
+    if (window.__TAURI__) window.__TAURI__.event.emitTo('main', 'court-light', lastLight).catch(() => {});
+    else if (parent !== window) parent.postMessage(lastLight, '*');
+  }
+  window.__TAURI__?.event.listen('court-light-ask', tellLight);
+  addEventListener('message', (e) => { if (e.data?.type === 'court-light-ask') tellLight(); });
+
   // 다른 테마로 바뀌면 장면이 사라진 뒤 그림과 바닥을 모두 놓아준다 (court 가 아닐 때는 메모리를 쓰지 않는다)
   function release() {
     if (active()) return;

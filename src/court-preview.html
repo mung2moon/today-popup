@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>court preview</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
+  iframe { position: absolute; top: 0; border: 0; background: transparent; }
+  #wall { left: 0; width: 100%; height: 100%; }
+  #main { left: 50%; translate: -50% 0; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<!-- Court 미리보기: 바탕(wall.html)과 위젯(index.html)을 실제 앱처럼 겹쳐 본다. 브라우저에서 court-preview.html?t=10:20
+     위젯의 창 크기(place, dev-mock.js 가 보낸다)와 두 창 사이의 빛 주고받기(court-light)를 여기서 대신 전한다.
+     화면 크기는 브라우저 창이 아니라 모니터(screen) 크기로 맞춘다 (위젯이 바탕과 같은 카메라를 쓰므로) -->
+<iframe id="wall"></iframe>
+<iframe id="main"></iframe>
+<script>
+  const t = new URLSearchParams(location.search).get('t'), at = t ? `&t=${t}` : '';
+  const wall = document.getElementById('wall'), main = document.getElementById('main');
+  wall.src = `wall.html?theme=court${at}`;
+  main.src = `index.html?theme=court${at}`;
+  addEventListener('message', (e) => {
+    const d = e.data || {};
+    if (d.type === 'court-light') main.contentWindow.postMessage(d, '*');
+    if (d.type === 'court-light-ask') wall.contentWindow.postMessage(d, '*');
+    if (d.type === 'mock-place') Object.assign(main.style, { width: `${d.width}px`, height: `${d.height}px` });
+  });
+  main.addEventListener('load', () => { main.contentDocument.documentElement.style.background = 'transparent'; });   // 예시 데이터의 하늘 대신 바탕이 비치게
+</script>
+</body>
+</html>

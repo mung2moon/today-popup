@@ -1,12 +1,9 @@
 /*
  * COURT: 코트 위에 선 숫자 조형물의 그림자가 시계인 테마 (배경은 wall 의 court.js).
- * 판은 '코트의 클레이로 빚은 판' — 바닥과 같은 흙빛이라 배경에 녹아들고, 위 가장자리에 네트의 흰 띠 하나.
- * 글자는 배경의 숫자 조형물과 같은 굵은 Archivo(800, 약간 좁게)와 경기 기록지 같은 고정폭 라벨(Plex Mono). 할 일은 기록지처럼 가는 줄로 나뉜다.
- * 판은 바닥보다 한 단계 짙고 거의 불투명해서 배경과 분리된다 (너무 녹아들면 읽기 어렵다).
- * 진행은 점수를 세는 눈금. 모서리는 2px 로 거의 각지게.
- * 시간에 따라 반응한다 (court-tab.js 가 1분마다 --ct-k·--ct-gold·그림자 방향을 정한다):
- *   낮 = 햇빛 받은 클레이 + 코트 초록 강조, 해 지기 전 = 더 주황빛, 밤 = 황혼 속 자줏빛 흙 + 조명의 호박색 강조.
- *   판 그림자는 바탕의 숫자 그림자처럼 해 반대쪽으로 진다
+ * 탭은 판이 아니라 코트 북쪽 클레이 바닥에 흰 라인처럼 칠한 글씨다. court-lines.js 가 바탕과 같은 카메라·빛으로 캔버스에 그린다
+ * (열면 라인 브러시가 쓸어 드러내고, 숨기면 드래그 매트가 흙으로 덮는다).
+ * 여기서는 원래 판을 감추고, 글씨 자리에 마우스를 올리면 뜨는 안내 조각과 인사 화면만 꾸민다.
+ * 설정 창(settings.css)이 쓰는 색은 아래 --ct-* 변수에 둔다. court-tab.js 가 1분마다 --ct-k (1 낮 ~ 0 밤)·--ct-gold·그림자 방향을 정한다
  */
 @font-face { font-family: 'Archivo Wide'; font-weight: 100 900; font-stretch: 62% 125%; font-display: block; src: url(../fonts/ArchivoVar.woff2) format('woff2'); }
 @font-face { font-family: 'Plex Mono'; font-weight: 400; font-display: block; src: url(../fonts/PlexMono.woff2) format('woff2'); }
@@ -14,124 +11,64 @@
 
 [data-theme="court"] {
   --ct-k: 1; --ct-gold: 0; --ct-shx: 0px; --ct-shy: -6px;
-  /* 판 색·투명도·강조색. court-tune.html 조절판의 '탭' 묶음이 이 변수를 바꿔 본다 */
+  /* 설정 창의 바탕: 낮 = 햇빛 받은 클레이, 해 지기 전 = 더 주황빛, 밤 = 황혼 속 자줏빛 흙. court-tune.html 조절판의 '탭' 묶음이 바꿔 본다 */
   --ct-day-c: #702a1e; --ct-gold-c: #7e3a1c; --ct-night-c: #362240; --ct-op: .6;
   --ct-acc-day: #baec65; --ct-acc-night: #ddb56e;
   --ct-day: color-mix(in oklab, var(--ct-day-c), var(--ct-gold-c) calc(var(--ct-gold) * 60%));
   --ct-solid: color-mix(in oklab, var(--ct-day) calc(var(--ct-k) * 100%), var(--ct-night-c));
-  --ct-bg: color-mix(in srgb, var(--ct-solid) calc(var(--ct-op) * 100%), transparent);
   --ct-ink: #f8eee3;
   --ct-sub: rgba(248, 238, 227, .64);
   --ct-hair: rgba(248, 238, 227, .2);
   --ct-well: rgba(40, 14, 10, .16);
   --ct-tape: #f3ece0;
-  --ct-acc: color-mix(in oklab, var(--ct-acc-day) calc(var(--ct-k) * 100%), var(--ct-acc-night));    /* 낮 = 코트 초록, 밤 = 조명 */
+  --ct-acc: color-mix(in oklab, var(--ct-acc-day) calc(var(--ct-k) * 100%), var(--ct-acc-night));
   --ct-shadow: color-mix(in oklab, rgba(50, 14, 10, .42) calc(var(--ct-k) * 100%), rgba(12, 6, 24, .45));
   --bold: 'Archivo Wide', 'Pretendard Variable', sans-serif;
   --mono: 'Plex Mono', 'Pretendard Variable', monospace;
-  --sk-base: rgba(255, 255, 255, .07);
-  --sk-hi: rgba(255, 255, 255, .16);
   --sheet-r: 2px;
   color: var(--ct-ink);
+  background: transparent;
 }
-[data-theme="court"] body { color: var(--ct-ink); }
+[data-theme="court"] body { background: transparent; color: var(--ct-ink); }
 
-/* --- 판: 흙빛 반투명, 위 가장자리에 네트 띠(3px), 그림자는 해 반대쪽으로 ------------------------------ */
-[data-theme="court"] .glass {
-  padding: 26px 26px 22px; border-radius: 2px; border: 0;
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .9 0 0 0 0 .8 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E"),
-    linear-gradient(180deg, rgba(255, 230, 210, .06), rgba(0, 0, 0, .05)),
-    linear-gradient(var(--ct-bg), var(--ct-bg));
-  box-shadow: inset 0 3px 0 var(--ct-tape), inset 0 4px 0 rgba(0, 0, 0, .12),
-    var(--ct-shx) var(--ct-shy) 44px -12px var(--ct-shadow);
-  transition: box-shadow 2s ease;
+/* 글씨가 칠해지는 자리: 판·날개·더 보기는 감춘다. 음악 날개는 보이지 않게만 둔다 (wings.js 가 보일 때만 재생 정보를 묻는다).
+   무대 크기는 court-lines.js 가 글씨 블록에 맞춰 정한다 (--cl-w, --cl-h) */
+[data-theme="court"] .stage { width: var(--cl-w, 880px); z-index: 1; }
+[data-theme="court"] .panel-wrap { height: var(--cl-h, 180px); transform: none !important; opacity: 1 !important; transition: none !important; }
+[data-theme="court"] .panel,
+[data-theme="court"] .wing.left,
+[data-theme="court"] .handle-row,
+[data-theme="court"] .totop,
+[data-theme="court"] .more,
+[data-theme="court"] .hotzone,
+[data-theme="court"] .tuck:not(.gear) { display: none !important; }
+[data-theme="court"] .wing.right { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: hidden; visibility: hidden; pointer-events: none; }
+/* 설정은 화면 오른쪽 위 구석의 손잡이(corner.html)로 연다. 설정 창은 이 보이지 않는 알약 자리에서 펼쳐진다 */
+[data-theme="court"] .tuck.gear { opacity: 0 !important; pointer-events: none; width: 26px; height: 26px; top: -12px; right: 24px; padding: 0; }
+
+.cl-canvas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; transition: opacity .25s; }
+.cl-canvas[hidden] { display: none; }
+.stage.setting ~ .cl-canvas { opacity: 0; }
+.cl-nogl[data-theme="court"] .panel { display: block !important; }   /* WebGL 이 없으면 기본 판으로 */
+
+/* 누를 자리: 숨었으면 글씨 블록 전체, 열렸으면 위 세 줄(덮기)과 할 일 줄마다(끝냄·되살림).
+   마우스를 올리면 블록 오른쪽 여백에 할 일이 뜬다. 코트 옆 수동 점수판 같은 짙은 초록 조각 */
+.cl-spot, .cl-line { position: fixed; z-index: 2; display: none; padding: 0; border: 0; border-radius: 3px; background: none; cursor: pointer; }
+[data-theme="court"] :is(.cl-spot, .cl-line):not([hidden]) { display: block; }
+.stage.setting ~ :is(.cl-spot, .cl-line) { display: none !important; }
+.cl-tip {
+  position: absolute; left: 100%; top: 50%; translate: 0 -50%; opacity: 0; pointer-events: none; white-space: nowrap;
+  height: 22px; padding: 0 10px; border-radius: 2px; display: grid; place-items: center;
+  background: rgba(21, 47, 34, .88); color: #f3efe4; box-shadow: inset 0 1px 0 rgba(243, 239, 228, .14), 0 6px 14px -6px rgba(24, 8, 4, .75);
+  font: 700 9.5px/1 'Archivo Wide', sans-serif; font-stretch: 125%; letter-spacing: .2em; text-transform: uppercase;
+  transition: opacity .2s, translate .35s cubic-bezier(.2, .8, .2, 1);
 }
-[data-theme="court"] .panel { grid-template-columns: 236px 1fr; gap: 28px; }
-[data-theme="court"] .wing { padding: 24px 20px 20px; }
+:is(.cl-spot, .cl-line):is(:hover, :focus-visible) .cl-tip { opacity: 1; translate: 10px -50%; }
+:is(.cl-spot, .cl-line):focus-visible { outline: 1px dashed rgba(243, 239, 228, .5); outline-offset: 2px; }
+:is(.cl-spot, .cl-line).rest .cl-tip { opacity: 0 !important; }   /* 누른 뒤 마우스가 머무는 동안은 다음 안내를 띄우지 않는다 */
 
-/* 왼쪽: 작은 인사, 얇고 큰 시계, 기록지 라벨 같은 날짜 */
-[data-theme="court"] .hello { padding: 0 0 0 4px; }
-[data-theme="court"] .greet { font-family: var(--mono); font-weight: 500; font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--ct-sub); }
-[data-theme="court"] .greet b { display: block; margin-top: 6px; font-family: var(--bold); font-weight: 800; font-stretch: 87.5%; font-size: 22px; letter-spacing: 0; text-transform: none; color: var(--ct-ink); }
-[data-theme="court"] .clock {
-  margin-top: 8px; font-family: var(--bold); font-weight: 800; font-stretch: 87.5%; font-size: 76px; line-height: .92;
-  letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--ct-ink);
-}
-[data-theme="court"] .clock .c { color: var(--ct-acc); }
-[data-theme="court"] .date { font-family: var(--mono); font-weight: 500; font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--ct-sub); margin-top: 6px; }
-[data-theme="court"] .weather { margin-top: 14px; }
-[data-theme="court"] .weather svg { stroke: var(--ct-ink); stroke-width: 1.4; width: 24px; height: 24px; }
-[data-theme="court"] .weather .temp { font-family: var(--bold); font-weight: 800; font-stretch: 87.5%; font-size: 26px; color: var(--ct-ink); }
-[data-theme="court"] .weather .desc { color: var(--ct-sub); }
-[data-theme="court"] .headline { display: none; }
-/* 남은 개수: 얇은 큰 숫자 + 고정폭 라벨 (칸 없이) */
-[data-theme="court"] .count { display: flex; align-items: baseline; gap: 10px; margin-top: auto; font-family: var(--mono); font-weight: 500; font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--ct-sub); }
-[data-theme="court"] .count b { font-family: var(--bold); font-weight: 800; font-stretch: 87.5%; font-size: 36px; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--ct-ink); }
-/* 진행: 점수를 세는 눈금. 끝난 만큼 눈금이 밝아진다 (막대·손잡이가 없어 끌 수 있어 보이지 않는다) */
-[data-theme="court"] .progress { display: block; height: 9px; margin: 10px 0 2px; background: repeating-linear-gradient(90deg, var(--ct-hair) 0 1.5px, transparent 1.5px 7px); }
-[data-theme="court"] .progress i { display: block; height: 100%; background: repeating-linear-gradient(90deg, var(--ct-acc) 0 1.5px, transparent 1.5px 7px); transition: width .6s var(--ease-out); }
-
-/* 카드: 바탕 없이. 머리글은 번호 + 고정폭 대문자, 할 일은 기록지처럼 가는 줄 */
-[data-theme="court"] .card { background: none; border: 0; border-radius: 0; padding: 0; box-shadow: none; }
-[data-theme="court"] .card h2 { font-size: 0; padding: 0 2px 10px; border-bottom: 1px solid var(--ct-hair); margin-bottom: 4px; }
-[data-theme="court"] .card h2::before { font-family: var(--mono); font-size: 10.5px; letter-spacing: .14em; color: var(--ct-acc); margin-right: 12px; }
-[data-theme="court"] .card.projects h2::before { content: '01'; }
-[data-theme="court"] .card.todo h2::before { content: '02'; }
-[data-theme="court"] .card h2::after { content: attr(data-en); font-family: var(--mono); font-weight: 500; font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--ct-ink); }
-
-[data-theme="court"] .todo li { color: var(--ct-ink); font-weight: 600; border-radius: 0; border-bottom: 1px solid var(--ct-hair); }
-[data-theme="court"] .todo li:hover { background: var(--ct-well); }
-[data-theme="court"] .todo li.group { border-bottom: 0; padding-top: 14px; font-family: var(--mono); font-size: 10px; letter-spacing: .14em; text-transform: lowercase; color: var(--ct-acc); }
-[data-theme="court"] .box { width: 15px; height: 15px; border-radius: 1px; border: 1px solid rgba(248, 238, 227, .6); }
-[data-theme="court"] .box svg { stroke: #8f3f2e; }
-[data-theme="court"] .todo li.done .box { background: var(--ct-ink); border-color: var(--ct-ink); }
-[data-theme="court"] .todo li.done .t { color: var(--ct-sub); text-decoration: line-through rgba(248, 238, 227, .45); }
-[data-theme="court"] .todo code { font-family: var(--mono); background: var(--ct-well); color: var(--ct-ink); border-radius: 1px; }
-
-/* 프로젝트: 상태는 칩 대신 점 하나 + 고정폭 글자 */
-[data-theme="court"] .projects li { color: var(--ct-ink); font-weight: 600; border-radius: 0; border-bottom: 1px solid var(--ct-hair); }
-[data-theme="court"] .projects li:hover { background: var(--ct-well); }
-[data-theme="court"] .projects .s { display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 10px; letter-spacing: .04em; padding: 0; border-radius: 0; background: none; border: 0; }
-[data-theme="court"] .projects .s::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
-[data-theme="court"] .s.active { color: var(--ct-acc); }
-[data-theme="court"] .s.wait { color: #ffd2a6; }
-[data-theme="court"] .s.plan { color: var(--ct-ink); }
-[data-theme="court"] .s.paused, [data-theme="court"] .s.done { color: var(--ct-sub); }
-[data-theme="court"] .wing .card.projects h2 { padding: 0 2px 10px; }
-[data-theme="court"] .wing .card.projects li { padding-left: 2px; padding-right: 2px; }
-
-/* --- 음악 탭 ------------------------------------------------------------------- */
-[data-theme="court"] .mu-head { opacity: 1; padding-bottom: 10px; border-bottom: 1px solid var(--ct-hair); }
-[data-theme="court"] .mu-head span { font-family: var(--mono); font-weight: 500; font-size: 10.5px; letter-spacing: .14em; color: var(--ct-ink); }
-[data-theme="court"] .mu-head span::before { content: '03'; margin-right: 12px; color: var(--ct-acc); font-weight: 400; }
-[data-theme="court"] .mu-head em { font-family: var(--mono); font-size: 10px; color: var(--ct-sub); }
-[data-theme="court"] .mu-art { border-radius: 1px; box-shadow: none; }
-[data-theme="court"] .mu-title { font-family: var(--bold); font-weight: 800; font-stretch: 87.5%; font-size: 17px; line-height: 1.3; }
-[data-theme="court"] .music.idle .mu-title { font-size: 13px; font-weight: 700; }
-[data-theme="court"] .mu-artist { font-family: var(--mono); font-size: 10.5px; color: var(--ct-sub); opacity: 1; }
-[data-theme="court"] .mu-bar { border-radius: 0; height: 1px; background: var(--ct-hair); }
-[data-theme="court"] .mu-bar i { background: var(--ct-ink); }
-[data-theme="court"] .mu-ctl button { border-radius: 50%; }
-[data-theme="court"] .mu-ctl .mu-play { background: var(--ct-ink); color: #8f3f2e; }
-[data-theme="court"] .wing-soon { color: var(--ct-ink); border-radius: 2px; border-width: 1px; }
-
-/* --- 손잡이 ---------------------------------------------------------------------- */
-[data-theme="court"] .tuck, [data-theme="court"] .reveal { border-radius: 2px; background: var(--ct-solid); color: var(--ct-ink); border: 0; box-shadow: inset 0 2px 0 var(--ct-tape), 0 8px 20px -10px var(--ct-shadow); font-family: var(--mono); font-size: 11px; letter-spacing: .06em; }
-[data-theme="court"] .tuck path { stroke: var(--ct-ink); }
-[data-theme="court"] .reveal .dot { border-radius: 2px; background: var(--ct-ink); color: #8f3f2e; }
-[data-theme="court"] .grabber::before { border-radius: 1px; background: var(--ct-tape); opacity: .7; }
-[data-theme="court"] .grabber:hover::before, [data-theme="court"] .armed .grabber::before { background: var(--ct-acc); opacity: 1; }
-
-/* --- 펼친 영역 ------------------------------------------------------------------- */
-[data-theme="court"] .tile, [data-theme="court"] .pin { border-radius: 2px; background: var(--ct-well); border: 1px solid var(--ct-hair); color: var(--ct-ink); box-shadow: none; }
-[data-theme="court"] .tile em, [data-theme="court"] .pin em { font-family: var(--mono); font-style: normal; color: var(--ct-acc); }
-[data-theme="court"] .totop { border-radius: 2px; background: var(--ct-ink); color: #8f3f2e; }
-[data-theme="court"] .pull-hint { font-family: var(--mono); color: var(--ct-ink); }
-[data-theme="court"] .more.glass { overflow-x: hidden; overflow-y: auto; }
-
-/* --- 인사: 얇고 큰 글자, 이름만 조금 굵게, 아래에 네트 띠 같은 줄 ------------------------------------- */
+/* --- 인사: 바탕 없이 코트 위에 글자만, 아래에 라인 한 줄 ------------------------------------- */
 [data-theme="court"] .intro h1 { font-family: var(--bold); font-weight: 800; font-stretch: 87.5%; font-size: 92px; line-height: 1; letter-spacing: -0.02em; color: #f8eee3; text-shadow: 0 6px 30px rgba(40, 10, 10, .4); }
-[data-theme="court"] .intro .n { color: var(--ct-acc); }
+[data-theme="court"] .intro .n { color: #f8eee3; }
 [data-theme="court"] .intro .line { height: 3px; width: 150px; margin: 20px auto 0; border-radius: 0; filter: none; -webkit-mask-image: none; mask-image: none; background: #f3ece0; }
-[data-theme="court"] .intro p { font-family: var(--mono); font-size: 13px; letter-spacing: .2em; text-transform: uppercase; color: #f8eee3; text-shadow: 0 2px 12px rgba(40, 10, 10, .6); }
+[data-theme="court"] .intro p { font-family: var(--bold); font-weight: 600; font-stretch: 125%; font-size: 12px; letter-spacing: .3em; text-transform: uppercase; color: #f8eee3; text-shadow: 0 2px 12px rgba(40, 10, 10, .6); }

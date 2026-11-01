@@ -63,6 +63,7 @@ function render(t) {
     }
     const li = document.createElement('li');
     li.className = item.done ? 'done' : '';
+    li.dataset.id = item.id;
     li.innerHTML = `${CHECK}<span class="t">${md(item.text)}</span>`;
     li.addEventListener('pointerdown', () => {
       item.done = !item.done;
@@ -87,6 +88,9 @@ function render(t) {
     `<div class="bar ${k}" style="--h:${n[k] / max}"><b>${n[k]}</b><i></i><span>${label}</span></div>`).join('');
 
   summary(t);
+  // 판 없이 그리는 테마(court-lines.js)가 같은 할 일 객체를 받아 간다. 늦게 읽히는 스크립트는 todayData 를 본다
+  window.todayData = t;
+  document.dispatchEvent(new CustomEvent('today', { detail: t }));
 }
 
 // 목록이 넘치면 끝을 흐리게 해서 스크롤된다는 걸 알린다
@@ -323,11 +327,12 @@ const tellWall = () => window.__TAURI__.event?.emit('wall-state', {
 });
 window.__TAURI__.event?.listen('wall-ready', tellWall);
 
-// Gallery 는 위젯에 설정 손잡이가 없어 화면 오른쪽 위 구석에 작은 창(corner.html)을 둔다. 다른 테마로 바뀌면 없앤다.
+// Gallery·Court 는 위젯에 설정 손잡이가 없어 화면 오른쪽 위 구석에 작은 창(corner.html)을 둔다. 다른 테마로 바뀌면 없앤다.
 // 처음에는 배경 창을 만든 뒤에 만든다 (창 둘을 한꺼번에 만들면 가끔 시작하지 못했다)
+const BARE = ['gallery', 'court'];             // 판 없이 배경 위에 직접 그리는 테마
 let cornerOn = null;
 function tellCorner() {
-  const on = document.documentElement.dataset.theme === 'gallery';
+  const on = BARE.includes(document.documentElement.dataset.theme);
   if (on !== cornerOn) { cornerOn = on; invoke('corner', { show: on }).catch(() => {}); }
 }
 new MutationObserver(() => { if (cornerOn !== null) tellCorner(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
@@ -361,8 +366,8 @@ async function hide() {
   await wait(450);
   if (!stage.classList.contains('hidden')) return;
   emptySheet();
-  // Gallery 는 숨어도 벽의 글씨 자리에 마우스를 올려 다시 칠하므로 창 크기를 그대로 둔다
-  await place(...(document.documentElement.dataset.theme === 'gallery' ? [openW(), openHeight()] : HIDDEN));
+  // Gallery·Court 는 숨어도 배경의 글씨 자리를 눌러 다시 여므로 창 크기를 그대로 둔다
+  await place(...(BARE.includes(document.documentElement.dataset.theme) ? [openW(), openHeight()] : HIDDEN));
 }
 
 // 버튼으로 펼치기: 창을 먼저 늘리고 끝까지 펼친다
