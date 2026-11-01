@@ -1,5 +1,6 @@
 /*
- * 설정 창. 패널 오른쪽 위의 '설정' 알약이 그 자리에서 커지며 창이 된다 (clip-path 를 알약 모양에서 판 모양으로).
+ * 설정 창. 패널 오른쪽 위의 '설정' 알약(또는 화면 구석 손잡이)에서 커지며 판이 된다 (clip-path 를 알약 모양에서 판 모양으로).
+ * 판은 테마와 상관없이 560px 폭으로 무대 가운데에 뜨는 한 쪽짜리다 (테마를 바꿔도 크기가 그대로).
  * 색·모서리는 테마마다 아래 토큰으로 정한다. 알약 모양은 숨기기 알약(.tuck)과 같은 규칙을 그대로 받는다.
  */
 :root {
@@ -9,7 +10,7 @@
   --set-shadow: 0 24px 48px -16px rgba(30, 32, 40, .32);
   --set-border: 0;
   --set-head: inherit;
-  --set-h: 468px;
+  --set-h: 540px;
 }
 [data-theme="livery"] {
   --set-bg: #17181b; --set-ink: #f3f5f8; --set-sub: rgba(243, 245, 248, .62); --set-line: rgba(255, 255, 255, .16);
@@ -46,8 +47,8 @@
 
 /* --- 판 -------------------------------------------------------------------- */
 .settings {
-  position: absolute; left: 0; right: 0; top: -16px; height: var(--set-h); z-index: 5;
-  display: grid; grid-template-columns: 208px 1fr; grid-template-rows: auto 1fr;
+  position: absolute; left: 50%; width: 560px; translate: -50% 0; top: -16px; height: var(--set-h); z-index: 5;
+  display: grid; grid-template-columns: 1fr; grid-template-rows: auto 1fr;
   background: var(--btn-bg, var(--set-bg)); color: var(--set-ink);
   border: var(--set-border); border-radius: var(--set-r);
   clip-path: var(--from, inset(0 round var(--set-r)));
@@ -78,17 +79,38 @@
 .settings .x svg { width: 12px; height: 12px; stroke: currentColor; stroke-width: 1.8; fill: none; }
 .settings .x:active { transform: scale(.94); }
 
-/* 왼쪽 목록 */
-.settings nav { display: flex; flex-direction: column; gap: 4px; padding: 16px 12px 16px 16px; border-right: 1px solid var(--set-line); }
-.settings nav button {
-  height: 40px; padding: 0 14px; border: 0; border-radius: var(--set-r-in); background: none; color: var(--set-sub);
-  text-align: left; font-size: 14px; font-weight: 500; transition: background .2s, color .2s;
-}
-.settings nav button:hover { color: var(--set-ink); }
-.settings nav button[aria-selected="true"] { background: var(--set-acc); color: var(--set-acc-ink); }
+/* 한 쪽: 묶음마다 작은 제목, 켜기/끄기와 짧은 값은 '이름 — 조절' 한 줄씩 */
+.settings .page { padding: 18px 28px 28px; overflow-y: auto; display: grid; align-content: start; gap: 22px; overscroll-behavior: contain; }
+.sec { display: grid; gap: 10px; }
+.sec h3 { font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--set-sub); }
+.group { border: 1px solid var(--set-line); border-radius: var(--set-r-in); }
+.srow { display: flex; align-items: center; gap: 16px; min-height: 52px; padding: 8px 14px; }
+.srow + .srow { border-top: 1px solid var(--set-line); }
+.srow .lab { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.srow .lab b { font-size: 14px; font-weight: 600; }
+.srow .lab small { font-size: 12px; color: var(--set-sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.settings .srow input.short { width: 200px; }
 
-/* 오른쪽 내용 */
-.settings .page { padding: 20px 28px 28px; overflow-y: auto; display: grid; align-content: start; gap: 18px; }
+/* 날씨 지역 찾기: 입력 칸 바로 아래에 찾은 곳 목록 */
+.place { position: relative; }
+.found { display: grid; margin-top: 6px; border: 1px solid var(--set-line); border-radius: var(--set-r-in); overflow: hidden; }
+.found[hidden] { display: none; }
+.found button { display: flex; align-items: baseline; gap: 10px; padding: 10px 12px; border: 0; background: none; color: var(--set-ink); text-align: left; font-size: 14px; }
+.found button + button { border-top: 1px solid var(--set-line); }
+.found button:hover, .found button:first-child { background: color-mix(in srgb, var(--set-ink) 7%, transparent); }
+.found button:hover ~ button:first-child { background: none; }
+.found small { font-size: 12px; color: var(--set-sub); }
+.found p { padding: 10px 12px; font-size: 12.5px; color: var(--set-sub); }
+
+/* 더 보기: 거의 안 바꾸는 것 */
+.more-set { padding-top: 4px; border-top: 1px solid var(--set-line); }
+.more-set summary { cursor: pointer; list-style: none; padding: 10px 0 4px; font-size: 13px; font-weight: 600; color: var(--set-sub); }
+.more-set summary::-webkit-details-marker { display: none; }
+.more-set summary::before { content: '›'; display: inline-block; width: 14px; transition: rotate .2s; }
+.more-set[open] summary::before { rotate: 90deg; }
+.more-set summary small { margin-left: 6px; font-weight: 400; }
+.more-set[open] { gap: 16px; }
+.with-btn { grid-template-columns: 1fr auto; }
 .settings .page[hidden] { display: none; }
 .field { display: grid; gap: 7px; }
 .field > span { font-size: 12px; font-weight: 600; color: var(--set-sub); }
@@ -107,9 +129,6 @@
 .settings .mini.del { width: 32px; padding: 0; color: var(--set-sub); }
 
 /* 켜기/끄기 */
-.switch-row { display: flex; align-items: center; gap: 14px; }
-.switch-row div { display: grid; gap: 3px; }
-.switch-row b { font-size: 14px; font-weight: 600; }
 .switch {
   flex: none; position: relative; width: 44px; height: 26px; border: 0; border-radius: 99px;
   background: var(--set-line); transition: background .25s var(--ease-out);
@@ -119,10 +138,10 @@
   box-shadow: 0 1px 3px rgba(0, 0, 0, .25); transition: translate .3s var(--ease-out);
 }
 .switch[aria-checked="true"] { background: var(--set-acc); }
-.switch[aria-checked="true"]::after { translate: 18px 0; }
+.switch[aria-checked="true"]::after { translate: 18px 0; background: var(--set-acc-ink); }   /* 켠 바탕(강조색) 위에서도 손잡이가 보이게 */
 
 /* 테마 고르기: 작은 미리보기 카드 */
-.themes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.themes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 4px; }
 .tcard {
   display: grid; gap: 8px; padding: 0; border: 0; background: none; color: var(--set-ink); text-align: left; font-size: 13px; font-weight: 500;
 }
@@ -146,9 +165,8 @@
 
 /* 피드 줄 */
 .feeds { display: grid; gap: 10px; }
-.feeds .row { grid-template-columns: 160px 1fr 32px; }
-.news-rows .row { grid-template-columns: 120px 1fr; }
-.latlon { grid-template-columns: 1fr 1fr; }
+.feeds .row { grid-template-columns: 120px 1fr 32px; }
+.news-rows .row { grid-template-columns: 96px 1fr; }
 
 @media (prefers-reduced-motion: reduce) {
   .settings, .settings.on { transition: opacity .2s ease !important; clip-path: none !important; }

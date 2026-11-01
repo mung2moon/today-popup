@@ -20,6 +20,8 @@ pub struct Config {
     pub theme: Option<String>,
     /// 바탕화면 아이콘 뒤에 테마 배경을 깐다. false 면 Windows 배경 그대로
     pub wall: bool,
+    /// 켤 때·잠금 풀 때 화면 가운데 인사를 보여 준다. false 면 위젯만 바로 내려온다
+    pub greet: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -53,6 +55,7 @@ impl Default for Config {
             ],
             theme: None,
             wall: true,
+            greet: true,
         }
     }
 }

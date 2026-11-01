@@ -26,12 +26,14 @@ if (!window.__TAURI__) {
   };
   // 설정 창: 저장하면 이 안에만 남는다
   data.get_config = {
-    name: 'Jimin', worklog: 'C:\dev\WORKLOG.md', projects_dir: 'C:\dev', theme: null, wall: true,
+    name: 'Jimin', worklog: 'C:\dev\WORKLOG.md', projects_dir: 'C:\dev', theme: null, wall: true, greet: true,
     news: data.news.map((n) => ({ label: n.label, query: n.label === 'World' ? '@world' : `${n.label} when:7d` })),
     weather: { name: '천안', lat: 36.815, lon: 127.114 },
     picks: [{ source: 'Dezeen', url: 'https://www.dezeen.com/design/furniture/feed/' }, { source: 'Yanko Design', url: 'https://www.yankodesign.com/feed/' }],
   };
   data.save_config = ({ cfg }) => { data.get_config = cfg; };
+  data.find_place = ({ query }) => (query === '없음' ? [] : [{ name: `${query}시`, detail: '충청남도, 대한민국', lat: 36.8151, lon: 127.1139 }, { name: query, detail: '강원도, 조선민주주의인민공화국', lat: 38.499, lon: 126.901 }]);
+  data.open_path = () => {};
   data.now_playing = ({ have }) => {
     const key = 'Interstellar Overdrive|Pink Floyd - Topic|Chrome';
     return { key, title: 'Rainy Day Jazz Piano Vinyl Set // Smooth & Cozy [4K / 50 minutes of mellow music]', artist: 'Pink Floyd - Topic', app: 'Chrome', playing: true, position: 142, duration: 581,

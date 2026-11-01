@@ -26,6 +26,44 @@ pub struct Weather {
     pub is_day: bool,
 }
 
+// 설정 창에서 날씨 지역을 이름으로 찾는다 (Open-Meteo 지오코딩). 한국 지명은 '천안' 처럼 '시' 를 빼고 쓰기 쉬운데
+// 그러면 엉뚱한 곳만 나와서 '천안시' 로도 찾아 합치고, 사람이 많은 곳부터 보여 준다
+#[derive(Serialize)]
+pub struct Found {
+    pub name: String,
+    /// 도·나라 (같은 이름을 구별한다)
+    pub detail: String,
+    pub lat: f64,
+    pub lon: f64,
+}
+
+pub fn find_place(q: &str) -> Vec<Found> {
+    let q = q.trim();
+    if q.is_empty() {
+        return vec![];
+    }
+    let mut names = vec![q.to_string()];
+    if q.chars().any(|c| ('가'..='힣').contains(&c)) && !q.ends_with(['시', '군', '구', '도']) {
+        names.push(format!("{q}시"));
+    }
+    let mut all: Vec<(i64, Found)> = vec![];
+    for n in names {
+        let url = format!("https://geocoding-api.open-meteo.com/v1/search?name={}&count=6&language=ko&format=json", crate::news::encode(&n));
+        let Some(body) = get(&url) else { continue };
+        let v: serde_json::Value = serde_json::from_str(&body).unwrap_or_default();
+        for r in v["results"].as_array().into_iter().flatten() {
+            let (Some(name), Some(lat), Some(lon)) = (r["name"].as_str(), r["latitude"].as_f64(), r["longitude"].as_f64()) else { continue };
+            if all.iter().any(|(_, f)| (f.lat - lat).abs() < 0.01 && (f.lon - lon).abs() < 0.01) {
+                continue;
+            }
+            let detail = [r["admin1"].as_str(), r["country"].as_str()].into_iter().flatten().collect::<Vec<_>>().join(", ");
+            all.push((r["population"].as_i64().unwrap_or(0), Found { name: name.into(), detail, lat, lon }));
+        }
+    }
+    all.sort_by(|a, b| b.0.cmp(&a.0));
+    all.into_iter().take(6).map(|(_, f)| f).collect()
+}
+
 pub fn weather(p: &Place) -> Option<Weather> {
     let url = format!(
         "https://api.open-meteo.com/v1/forecast?latitude={}&longitude={}&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1",

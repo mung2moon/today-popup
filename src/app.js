@@ -309,7 +309,7 @@ const place = (width, height) => invoke('place', { width, height });
 function fitWindow() {
   if (stage.classList.contains('hidden')) return;
   const h = expanded || stage.classList.contains('peeking') || stage.classList.contains('dragging') ? fullHeight() : openHeight();
-  place(openW(), Math.max(h, window.settingsHeight?.() || 0));   // 설정 창이 열려 있으면 그 높이까지
+  place(Math.max(openW(), window.settingsWidth?.() || 0), Math.max(h, window.settingsHeight?.() || 0));   // 설정 창이 열려 있으면 그 크기까지
 }
 
 // --- 열기·숨기기·펼치기 ---------------------------------------------------------
@@ -327,15 +327,15 @@ const tellWall = () => window.__TAURI__.event?.emit('wall-state', {
 });
 window.__TAURI__.event?.listen('wall-ready', tellWall);
 
-// Gallery·Court 는 위젯에 설정 손잡이가 없어 화면 오른쪽 위 구석에 작은 창(corner.html)을 둔다. 다른 테마로 바뀌면 없앤다.
+// 설정 손잡이: 화면 오른쪽 위 구석의 작은 창(corner.html). 어느 테마든, 위젯이 숨어 있어도 여기서 설정을 연다.
 // 처음에는 배경 창을 만든 뒤에 만든다 (창 둘을 한꺼번에 만들면 가끔 시작하지 못했다)
 const BARE = ['gallery', 'court'];             // 판 없이 배경 위에 직접 그리는 테마
-let cornerOn = null;
+let cornerOn = false;
 function tellCorner() {
-  const on = BARE.includes(document.documentElement.dataset.theme);
-  if (on !== cornerOn) { cornerOn = on; invoke('corner', { show: on }).catch(() => {}); }
+  if (cornerOn) return;
+  cornerOn = true;
+  invoke('corner', { show: true }).catch(() => { cornerOn = false; });
 }
-new MutationObserver(() => { if (cornerOn !== null) tellCorner(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 window.__TAURI__.event?.listen('open-settings', async () => {
   if (stage.classList.contains('setting')) return window.closeSettings?.();   // 열려 있으면 다시 눌러 닫는다
   if (stage.classList.contains('hidden')) { await open(); await wait(450); }
@@ -615,7 +615,8 @@ async function welcome(delay = 300) {
   document.documentElement.dataset.theme = nextTheme();   // 패널이 숨어 있을 때 바꾼다
   tellWall();                                   // 배경도 같은 테마로. 인사 중에는 시계를 띄우지 않는다
   refresh();                                    // 자리를 비운 사이 바뀐 WORKLOG 반영
-  await intro($('name').textContent, delay);
+  const cfg = await invoke('get_config').catch(() => null);
+  if (cfg?.greet !== false) await intro($('name').textContent, delay);   // 설정에서 인사를 끄면 위젯만 내려온다
   await open();
   welcoming = false;
   invoke('start_wall').catch(() => {}).finally(tellCorner);   // 아이콘 뒤 배경은 위젯이 자리 잡은 뒤에 (이미 있으면 그대로), 구석 손잡이는 그 뒤에

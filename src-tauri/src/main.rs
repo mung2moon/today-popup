@@ -81,6 +81,26 @@ async fn weather(state: State<'_, AppState>) -> Result<Option<extra::Weather>, (
     Ok(tauri::async_runtime::spawn_blocking(move || extra::weather(&place)).await.ok().flatten())
 }
 
+/// 설정 창: 날씨 지역을 이름으로 찾는다
+#[tauri::command]
+async fn find_place(query: String) -> Result<Vec<extra::Found>, ()> {
+    Ok(tauri::async_runtime::spawn_blocking(move || extra::find_place(&query)).await.unwrap_or_default())
+}
+
+/// 설정 창: WORKLOG 파일이나 프로젝트 폴더를 기본 앱으로 연다. 설정에 적힌 두 곳만 연다
+#[tauri::command]
+fn open_path(state: State<AppState>, which: String) {
+    let cfg = state.cfg.lock().unwrap();
+    let p = match which.as_str() {
+        "worklog" => cfg.worklog.clone(),
+        "projects" => cfg.projects_dir.clone(),
+        _ => return,
+    };
+    if p.exists() {
+        let _ = std::process::Command::new("explorer").arg(&p).spawn();
+    }
+}
+
 /// 핀 보드: 디자인 피드의 page 쪽 기사 전부 (이미지 있는 것)
 #[tauri::command]
 async fn pins(state: State<'_, AppState>, page: u32) -> Result<Vec<extra::Pick>, ()> {
@@ -265,7 +285,7 @@ fn main() {
             });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![today, set_check, place, news, weather, pins, open_link, start_wall, stop_wall, corner, get_config, save_config, now_playing, cover_art, media_control])
+        .invoke_handler(tauri::generate_handler![today, set_check, place, news, weather, pins, open_link, start_wall, stop_wall, corner, get_config, save_config, find_place, open_path, now_playing, cover_art, media_control])
         .build(tauri::generate_context!())
         .expect("tauri 실행 실패")
         .run(|_, event| match event {
