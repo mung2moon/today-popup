@@ -51,6 +51,7 @@
 .gw-sketch { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; display: none; pointer-events: none; opacity: 0; transition: opacity .35s; }
 [data-theme="gallery"] .gw-sketch { display: block; }
 .gw-spot.empty:hover ~ .gw-sketch { opacity: 1; }
+.gw-spot.rest .gw-tip, .gw-spot.rest ~ .gw-sketch { opacity: 0 !important; }   /* 누른 뒤 마우스가 머무는 동안은 다음 안내를 띄우지 않는다 */
 
 /* 설정: 물감 위에 얹힌 작은 먹색 조각 */
 [data-theme="gallery"] .tuck {

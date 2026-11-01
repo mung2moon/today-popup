@@ -492,7 +492,9 @@ void main() {
     spot.setAttribute('aria-label', open ? 'Wipe the lettering off the wall' : 'Paint the time on the wall');
     if (on && !open && !tHide) prepGhost();
   }
-  spot.addEventListener('click', () => document.getElementById(isOpen ? 'tuck' : 'reveal').click());
+  // 누른 뒤에는 마우스가 그 자리를 떠났다 돌아올 때까지 다음 안내(밑그림·Paint/Wipe)를 띄우지 않는다
+  spot.addEventListener('click', () => { spot.classList.add('rest'); document.getElementById(isOpen ? 'tuck' : 'reveal').click(); });
+  spot.addEventListener('pointerleave', () => spot.classList.remove('rest'));
   new MutationObserver(sync).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
   new MutationObserver(sync).observe(stage, { attributes: true, attributeFilter: ['class'] });
   new MutationObserver(soon).observe(weatherEl, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
