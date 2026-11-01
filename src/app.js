@@ -347,7 +347,8 @@ async function hide() {
   await wait(450);
   if (!stage.classList.contains('hidden')) return;
   emptySheet();
-  await place(...HIDDEN);
+  // Gallery 는 숨어도 벽의 글씨 자리에 마우스를 올려 다시 칠하므로 창 크기를 그대로 둔다
+  await place(...(document.documentElement.dataset.theme === 'gallery' ? [openW(), openHeight()] : HIDDEN));
 }
 
 // 버튼으로 펼치기: 창을 먼저 늘리고 끝까지 펼친다
