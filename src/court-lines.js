@@ -3,7 +3,7 @@
 // 빛은 배경 창(court.js)이 1분마다 보내는 '화면 위쪽 띠의 바닥색'을 한낮 흙색으로 나눠 얻는다. 숫자 조각의 그림자가 지나가면
 // 글씨도 어두워지고, 밤에는 조명 색을 띤다. 창은 투명해서 흙이 덮인 만큼 바탕(진짜 흙)이 비친다.
 // 도구는 여닫을 때만 지나간다: 열면 라인 브러시가 줄마다 쓸어 흙을 걷어 내고, 숨기면 드래그 매트가 띠마다 지나가며 흙으로 덮는다
-// (덮인 글씨는 아주 옅게 남는다). 할 일 줄을 누르면 그 줄 글자만 흙에 반쯤 덮이고(끝냄) 다시 누르면 걷힌다. 목록은 휠로 굴려 더 본다.
+// (다 덮이면 글씨는 남지 않는다). 할 일 줄을 누르면 그 줄 글자만 흙에 반쯤 덮이고(끝냄) 다시 누르면 걷힌다. 목록은 휠로 굴려 더 본다.
 // 미리보기: court-preview.html?t=10:20 (배경과 겹쳐 보여 준다)
 (() => {
   const root = document.documentElement;
@@ -28,7 +28,7 @@
   const PITCH = .9, ROWS = 5;                         // 할 일 줄 간격 · 한 번에 보이는 줄 (더 있으면 다음 줄이 흙 속으로 흐려지며 비치고, 휠로 굴린다)
   const VIEW = [Y.list - ROWS * PITCH + .2, Y.list + .63];   // 목록이 보이는 띠 [아래, 위]. 아래 0.45m · 위 0.15m 는 흐려지는 자리
   const FIXED = ['head', 'rule', 'label', 'track'];   // 붙박인 칸. track = 목록 오른쪽의 굴림 막대 (할 일이 다 안 보일 때만)
-  const DUST = { done: .72, hidden: .93 };          // 흙에 덮인 정도 (1 = 다 덮임). 끝낸 일의 글자 · 숨긴 탭 (덮여도 아주 옅게 비친다)
+  const DUST = { done: .72, hidden: 1 };            // 흙에 덮인 정도 (1 = 다 덮임). 끝낸 일의 글자 · 숨긴 탭 (완전히 사라진다)
   const INK = [238, 233, 222];                        // 흰 칠 (한낮 햇빛 아래 보이는 색)
   const CLAY = [183, 95, 73];                         // 한낮 햇빛 아래 흙색. 빛 = 바닥색 ÷ 이것 (court.js 기본값으로 그린 10:20 장면의 글씨 자리에서 그늘 아닌 곳의 중앙값)
   const NIGHT = [.86, .87, 1.55];                     // 배경 창이 없을 때 쓰는 밤빛 (21:40 장면의 같은 자리 ÷ CLAY)
@@ -443,6 +443,14 @@ void main() {
     g.globalCompositeOperation = 'source-in';
     g.fillStyle = pattern(g, PAT.heavy);
     g.fillRect(XL - 5, -16, XR - XL + 10, 10.5);
+    g.globalCompositeOperation = 'source-over';      // 흙 무늬는 덜 덮인 곳의 결이다. 다 덮인 칸은 무늬 없이 남김없이 지운다
+    g.fillStyle = '#000';
+    for (const s of slots()) {
+      const a = s.q[0];
+      if (!inView(s) || !s.view.rect || (a && now >= a.t0 && a.tool !== 'fade') || dustAt(s, now) < 1) continue;
+      const [x0, x1, yB, yT] = band(s, s.view.rect, rowY(s));
+      if (yT > yB) g.fillRect(x0 - .4, -yT, x1 - x0 + .8, yT - yB);
+    }
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.drawImage(fs, 0, 0);
     c.globalCompositeOperation = 'source-over';
