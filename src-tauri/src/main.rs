@@ -115,6 +115,31 @@ fn stop_wall(app: tauri::AppHandle) {
     }
 }
 
+/// 화면 오른쪽 위 구석의 설정 손잡이 창 (corner.html). Gallery 는 위젯에 손잡이가 없어서 이 테마일 때만 만들고, 아니면 없앤다.
+/// 창을 만드는 명령은 async 여야 한다 (동기 명령에서 만들면 Windows 에서 멈춘다)
+#[tauri::command]
+async fn corner(app: tauri::AppHandle, show: bool) -> Result<(), String> {
+    let have = app.get_webview_window("corner");
+    if !show {
+        if let Some(w) = have {
+            let _ = w.destroy();
+        }
+        return Ok(());
+    }
+    if have.is_some() {
+        return Ok(());
+    }
+    let cfg = app.config().app.windows.iter().find(|w| w.label == "corner").ok_or("corner 설정 없음")?.clone();
+    let win = tauri::WebviewWindowBuilder::from_config(&app, &cfg).map_err(|e| e.to_string())?.build().map_err(|e| e.to_string())?;
+    let mon = win.primary_monitor().map_err(|e| e.to_string())?.ok_or("모니터 없음")?;
+    win.show().map_err(|e| e.to_string())?;
+    let hwnd = HWND(win.hwnd().map_err(|e| e.to_string())?.0 as _);
+    desktop::attach(hwnd);
+    let s = (44.0 * mon.scale_factor()).round() as i32;
+    desktop::place(hwnd, mon.position().x + mon.size().width as i32 - s, mon.position().y, s, s);
+    Ok(())
+}
+
 /// 설정 창이 지금 설정을 받아 간다
 #[tauri::command]
 fn get_config(state: State<AppState>) -> data::Config {
@@ -240,7 +265,7 @@ fn main() {
             });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![today, set_check, place, news, weather, pins, open_link, start_wall, stop_wall, get_config, save_config, now_playing, cover_art, media_control])
+        .invoke_handler(tauri::generate_handler![today, set_check, place, news, weather, pins, open_link, start_wall, stop_wall, corner, get_config, save_config, now_playing, cover_art, media_control])
         .build(tauri::generate_context!())
         .expect("tauri 실행 실패")
         .run(|_, event| match event {

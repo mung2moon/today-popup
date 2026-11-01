@@ -37,6 +37,7 @@
 
 /* 글씨 자리: 마우스를 올리면 아래에 할 일(Paint·Wipe)이 뜨고, 빈 벽이면 연필 밑그림이 비친다. 숨기기·다시 열기 버튼 대신 이것을 누른다 */
 [data-theme="gallery"] .hotzone, [data-theme="gallery"] .tuck:not(.gear) { display: none !important; }
+[data-theme="gallery"] .tuck.gear { opacity: 0 !important; pointer-events: none; }   /* 설정은 화면 오른쪽 위 구석의 손잡이(corner.html)로 연다. 설정 창은 여기서 펼쳐진다 */
 .gw-spot { position: fixed; z-index: 2; display: none; padding: 0; border: 0; border-radius: 6px; background: none; cursor: pointer; }
 [data-theme="gallery"] .gw-spot:not([hidden]) { display: block; }
 .stage.setting ~ .gw-spot { display: none !important; }

@@ -37,6 +37,22 @@
         "visible": false,
         "additionalBrowserArgs": "--disable-gpu-rasterization --force-gpu-mem-available-mb=96 --disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion",
         "create": false
+      },
+      {
+        "label": "corner",
+        "title": "corner",
+        "url": "corner.html",
+        "width": 44,
+        "height": 44,
+        "transparent": true,
+        "decorations": false,
+        "shadow": false,
+        "resizable": false,
+        "skipTaskbar": true,
+        "focus": false,
+        "visible": false,
+        "additionalBrowserArgs": "--disable-gpu-rasterization --force-gpu-mem-available-mb=96 --disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion",
+        "create": false
       }
     ],
     "security": {

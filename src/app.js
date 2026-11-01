@@ -323,6 +323,20 @@ const tellWall = () => window.__TAURI__.event?.emit('wall-state', {
 });
 window.__TAURI__.event?.listen('wall-ready', tellWall);
 
+// Gallery 는 위젯에 설정 손잡이가 없어 화면 오른쪽 위 구석에 작은 창(corner.html)을 둔다. 다른 테마로 바뀌면 없앤다.
+// 처음에는 배경 창을 만든 뒤에 만든다 (창 둘을 한꺼번에 만들면 가끔 시작하지 못했다)
+let cornerOn = null;
+function tellCorner() {
+  const on = document.documentElement.dataset.theme === 'gallery';
+  if (on !== cornerOn) { cornerOn = on; invoke('corner', { show: on }).catch(() => {}); }
+}
+new MutationObserver(() => { if (cornerOn !== null) tellCorner(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+window.__TAURI__.event?.listen('open-settings', async () => {
+  if (stage.classList.contains('setting')) return window.closeSettings?.();   // 열려 있으면 다시 눌러 닫는다
+  if (stage.classList.contains('hidden')) { await open(); await wait(450); }
+  window.openSettings?.();
+});
+
 // 확장 영역을 접힌 상태로 되돌린다 (숨기기·접기·잠금 해제 인사가 같이 쓴다)
 function resetSheet() {
   expanded = false; peeking = false; drag = 0;
@@ -599,7 +613,7 @@ async function welcome(delay = 300) {
   await intro($('name').textContent, delay);
   await open();
   welcoming = false;
-  invoke('start_wall').catch(() => {});         // 아이콘 뒤 배경은 위젯이 자리 잡은 뒤에 (이미 있으면 그대로)
+  invoke('start_wall').catch(() => {}).finally(tellCorner);   // 아이콘 뒤 배경은 위젯이 자리 잡은 뒤에 (이미 있으면 그대로), 구석 손잡이는 그 뒤에
 }
 
 window.__TAURI__.event?.listen('unlock', () => welcome(900));

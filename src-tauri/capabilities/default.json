@@ -1,5 +1,5 @@
 {
   "identifier": "default",
-  "windows": ["main", "wall"],
+  "windows": ["main", "wall", "corner"],
   "permissions": ["core:default"]
 }
