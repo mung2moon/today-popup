@@ -70,7 +70,7 @@ FRAMES = [
     dict(id=460300, finish='gilt', outer='mask'),
     dict(id=460759, finish='gilt', outer='rect', widen=[(1.0, [.5])]),
     dict(id=3826, finish='gilt', outer='rect', tone=.9, crop=(0, 0, 1820, 1940), widen=[(16 / 9, [.5])]),
-    dict(id=461304, finish='ebony', outer='rect', inset=(2, 7, 2, 2), open_fix=(0, -124, 0, 0)),   # 위는 고리 자국까지 깎고, 안쪽 위 모서리는 뒤판 그늘 경계가 아니라 실제 턱(y≈668)으로
+    dict(id=461304, finish='ebony', outer='rect', inset=(2, 7, 2, 2), open_fix=(0, -124, 0, 0), widen=[(1.0, [.5])]),   # 위는 고리 자국까지 깎고, 안쪽 위 모서리는 뒤판 그늘 경계가 아니라 실제 턱(y≈668)으로. 1:1 은 흰 커버가 돋보이는 검은 액자로도
     dict(id=3808, finish='gilt', outer='rect', open_fix=(-41, -79, 35, 38), widen=[(1.0, [.5]), (1.5, [.5])]),   # 사진 속 액자에 흰 판지가 비뚤게 끼워져 있어, 판지 가장자리가 아니라 액자 안쪽 턱으로
 ]
 

@@ -39,11 +39,12 @@
   }, window.GALLERY_TUNE || {});
 
   // 붓질 세 가지. 곡마다 하나를 고른다 (같은 곡은 늘 같은 그림)
-  //  radius: 쿠와하라 반경, wobble: 가장자리 일렁임, len·cell: 붓 자국 길이·굵기 (px, 긴 변 600px 기준), stroke: 붓 자국 결, impasto: 물감 두께 그늘, varnish: 누런 바니시
+  //  radius: 쿠와하라 반경, wobble: 가장자리 일렁임, len·cell: 붓 자국 길이·굵기 (px, 긴 변 600px 기준), stroke: 붓 자국 결, impasto: 물감 두께 그늘, varnish: 누런 바니시,
+  //  line: 쿠와하라가 지운 가는 선(흰 바탕의 줄눈·글씨 획)을 가는 붓으로 다시 긋는 세기
   const STYLES = [
-    { name: 'oil', radius: 6, hard: 2, sharp: 4, wobble: 2.2, stroke: 1, len: 9, cell: 2, impasto: 1, varnish: .5, sat: .72, contrast: .97, lift: .05 },
-    { name: 'master', radius: 7, hard: 2.5, sharp: 4, wobble: 1.6, stroke: .6, len: 7, cell: 1.7, impasto: .7, varnish: .85, sat: .62, contrast: 1.08, lift: .07 },
-    { name: 'impression', radius: 4.5, hard: 1.5, sharp: 3, wobble: 2.8, stroke: 1.3, len: 6, cell: 2.6, impasto: 1.2, varnish: .25, sat: .85, contrast: .95, lift: .04 },
+    { name: 'oil', radius: 6, hard: 2, sharp: 4, wobble: 2.2, stroke: 1, len: 9, cell: 2, impasto: 1, varnish: .5, sat: .72, contrast: .97, lift: .05, line: .8 },
+    { name: 'master', radius: 7, hard: 2.5, sharp: 4, wobble: 1.6, stroke: .6, len: 7, cell: 1.7, impasto: .7, varnish: .85, sat: .62, contrast: 1.08, lift: .07, line: .85 },
+    { name: 'impression', radius: 4.5, hard: 1.5, sharp: 3, wobble: 2.8, stroke: 1.3, len: 6, cell: 2.6, impasto: 1.2, varnish: .25, sat: .85, contrast: .95, lift: .04, line: .6 },
   ];
 
   const hash = (s) => { let h = 2166136261; for (const ch of String(s)) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
@@ -167,16 +168,18 @@ void main() {
   float k = 0.2 / sqrt(max(1.0, 2.0 * uLen / uCell));
   o = vec4(0.5 + 0.18 * (acc / ws - 0.5) / k, 0.0, 0.0, 1.0);        // 0.5 ± 0.18 (표준편차)
 }`;
-  // 5. 마무리: 붓 자국의 높낮이를 위쪽 조명으로 비추고(물감 두께), 바니시·채도·대비로 옛 그림 색을 낸다
-  const FS_FINISH = `uniform sampler2D uImg, uStroke; uniform float uStrokeAmt, uImpasto, uVarnish, uSat, uContrast, uLift;
+  // 5. 마무리: 쿠와하라가 지운 가는 선을 다시 긋고, 붓 자국의 높낮이를 위쪽 조명으로 비추고(물감 두께), 바니시·채도·대비로 옛 그림 색을 낸다
+  const FS_FINISH = `uniform sampler2D uImg, uSrc, uStroke; uniform float uStrokeAmt, uImpasto, uVarnish, uSat, uContrast, uLift, uLine;
 float st(ivec2 p) { return (texelFetch(uStroke, clamp(p, ivec2(0), textureSize(uStroke, 0) - 1), 0).r - 0.5) / 0.18; }
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
-  vec3 c = texelFetch(uImg, p, 0).rgb;
+  vec3 c = texelFetch(uImg, p, 0).rgb, src = texelFetch(uSrc, p, 0).rgb;
+  c = mix(c, src, uLine * smoothstep(0.05, 0.18, length(src - c)));     // 원본과 크게 다른 곳 = 면 칠에서 사라진 가는 선 (사진의 잔결은 차이가 작아 그대로 지워진다)
   float s0 = st(p), slope = st(p + ivec2(0, 1)) - st(p - ivec2(0, 1));   // + 면 위로 갈수록 두꺼워진다 = 면이 아래를 본다
   float thick = mix(0.6, 1.25, luma(c));                                  // 밝은 곳일수록 물감을 두껍게 얹었다
-  c *= 1.0 + uStrokeAmt * 0.05 * s0;
-  c = c * (1.0 - uImpasto * 0.07 * slope * thick) + uImpasto * 0.035 * max(0.0, -slope * thick - 0.6);
+  float hi = 1.0 - 0.6 * smoothstep(0.7, 0.95, luma(c));                 // 흰 바탕은 결을 줄인다 (흰 면의 결 그늘이 줄눈·글씨 같은 가는 그림보다 진해져 그림을 덮는다)
+  c *= 1.0 + uStrokeAmt * 0.05 * s0 * hi;
+  c = c * (1.0 - uImpasto * 0.07 * slope * thick * hi) + uImpasto * 0.035 * max(0.0, -slope * thick * hi - 0.6);
   float l = luma(c);
   c = mix(vec3(l), c, uSat);
   c = (c - 0.5) * uContrast + 0.5;
@@ -372,7 +375,9 @@ void main() {
 
   // --- 커버 → 액자 고르기 → 유화 -----------------------------------------------------------------------
 
-  // 유튜브 썸네일처럼 위아래(또는 좌우)에 검은 띠가 붙은 커버는 띠를 뺀 부분을 쓴다 (원본 좌표 0~1)
+  // 유튜브 썸네일처럼 위아래(또는 좌우)에 띠가 붙은 커버는 띠를 뺀 부분을 쓴다 (원본 좌표 0~1).
+  // 검은 띠는 어디 붙어 있든 뺀다. 음반 커버 영상은 회색(#404040) 띠를 붙이기도 해서, 가로로 긴 그림의 양옆에
+  // 같은 색·같은 폭으로 붙은 고른 띠도 뺀다 (흰 여백이 디자인인 정사각 커버는 건드리지 않게 이 경우로만)
   function trim(img) {
     const s = Math.min(1, 160 / Math.max(img.naturalWidth, img.naturalHeight));
     const w = Math.max(1, Math.round(img.naturalWidth * s)), h = Math.max(1, Math.round(img.naturalHeight * s));
@@ -380,17 +385,28 @@ void main() {
     const g = c.getContext('2d', { willReadFrequently: true });
     g.drawImage(img, 0, 0, w, h);
     const d = g.getImageData(0, 0, w, h).data;
-    const bar = (n, at) => {           // 한 줄이 거의 같은 어두운 색이면 띠다
+    const line = (n, at) => {          // 한 줄의 평균 밝기, 고른가
       let sum = 0, sq = 0;
       for (let i = 0; i < n; i++) { const p = at(i) * 4, l = (d[p] + d[p + 1] + d[p + 2]) / 3; sum += l; sq += l * l; }
       const m = sum / n;
-      return m < 28 && sq / n - m * m < 40;
+      return { m, flat: sq / n - m * m < 40 };
     };
+    const dark = (x) => x.flat && x.m < 28;
+    const row = (y) => line(w, (i) => y * w + i), col = (x) => line(h, (i) => i * w + x);
     let t = 0, b = h - 1, l = 0, r = w - 1;
-    while (t < h / 3 && bar(w, (i) => t * w + i)) t++;
-    while (b > h * 2 / 3 && bar(w, (i) => b * w + i)) b--;
-    while (l < w / 3 && bar(h, (i) => i * w + l)) l++;
-    while (r > w * 2 / 3 && bar(h, (i) => i * w + r)) r--;
+    while (t < h / 3 && dark(row(t))) t++;
+    while (b > h * 2 / 3 && dark(row(b))) b--;
+    while (l < w / 3 && dark(col(l))) l++;
+    while (r > w * 2 / 3 && dark(col(r))) r--;
+    if (l === 0 && r === w - 1 && w > h * 1.15) {
+      const c0 = col(0), c1 = col(w - 1), same = (x) => x.flat && Math.abs(x.m - c0.m) < 6;
+      if (c0.flat && same(c1)) {
+        let a = 0, z = w - 1;
+        while (a < w / 3 && same(col(a))) a++;
+        while (z > w * 2 / 3 && same(col(z))) z--;
+        if (a > w * .03 && Math.abs(a - (w - 1 - z)) <= Math.max(2, w * .02)) { l = a; r = z; }
+      }
+    }
     c.width = c.height = 0;
     return [l / w, t / h, (r + 1) / w, (b + 1) / h];
   }
@@ -436,7 +452,7 @@ void main() {
     run(P.tblur, t2, { uT: t1.t });
     run(P.kuwa, k, { uImg: a.t, uT: t2.t, uRadius: st.radius * k0, uHard: st.hard, uSharp: st.sharp });
     run(P.stroke, s, { uT: t2.t, uLen: Math.min(14, st.len * k0), uCell: st.cell * k0, uSeed: cover.seed });
-    run(P.finish, out, { uImg: k.t, uStroke: s.t, uStrokeAmt: st.stroke, uImpasto: st.impasto, uVarnish: st.varnish, uSat: st.sat, uContrast: st.contrast, uLift: st.lift });
+    run(P.finish, out, { uImg: k.t, uSrc: a.t, uLine: st.line, uStroke: s.t, uStrokeAmt: st.stroke, uImpasto: st.impasto, uVarnish: st.varnish, uSat: st.sat, uContrast: st.contrast, uLift: st.lift });
     gl.bindTexture(gl.TEXTURE_2D, out.t); gl.generateMipmap(gl.TEXTURE_2D);
     gl.deleteTexture(src); drop(a, t1, t2, k, s);
     gl.deleteFramebuffer(out.fb);
