@@ -559,7 +559,7 @@ void main() {
   // 재료는 붓질에서, 크기는 방 안에 걸린 그림의 실제 크기(cm, 세로 × 가로)에서, 액자 연대는 메트로폴리탄 미술관 소장 기록에서.
   // 등록번호는 '날짜.그날 건 순서' (같은 날 같은 곡은 같은 번호). 위젯에서 재료·액자 줄을 누르면 다른 붓질·액자로 다시 건다 (곡마다 기억)
   const MEDIUM = { oil: 'Oil on canvas', master: 'Oil on panel, varnished', impression: 'Oil on canvas, alla prima' };
-  const FRAME_DATE = { 459507: 'ca. 1680–1700', 189531: '17th–18th century', 460759: 'ca. 1710', 3826: '1700–1800', 3808: '1830–70' };
+  const FRAME_DATE = { 459507: 'ca. 1680–1700', 189531: '17th–18th century', 3826: '1700–1800', 3808: '1830–70' };
   const events = window.__TAURI__?.event;
   function store(k, v) {
     try {
