@@ -5,6 +5,8 @@
 @font-face { font-family: 'Outfit'; font-weight: 100 900; font-display: block; src: url(fonts/Outfit.woff2) format('woff2'); }
 @font-face { font-family: 'Archivo Wide'; font-weight: 100 900; font-stretch: 62% 125%; font-display: block; src: url(fonts/ArchivoVar.woff2) format('woff2'); }
 @font-face { font-family: 'Anton'; font-display: block; src: url(fonts/Anton.woff2) format('woff2'); }
+@font-face { font-family: 'Instrument Serif'; font-style: italic; font-display: block; src: url(fonts/InstrumentSerif-Italic.woff2) format('woff2'); }
+@font-face { font-family: 'Plex Mono'; font-weight: 500; font-display: block; src: url(fonts/PlexMono-Medium.woff2) format('woff2'); }
 
 :root { --ease-out: cubic-bezier(.32, .72, 0, 1); --ease-in: cubic-bezier(1, 0, .68, .28); }
 * { box-sizing: border-box; margin: 0; }
@@ -14,7 +16,8 @@ body { font-family: 'Outfit', sans-serif; -webkit-font-smoothing: antialiased; u
 .paused *, .paused *::before, .paused *::after { animation-play-state: paused !important; }
 
 .scene { position: fixed; inset: 0; opacity: 0; visibility: hidden; transition: opacity .8s var(--ease-out), visibility 0s .8s; }
-[data-theme="livery"] .scene.livery, [data-theme="court"] .scene.court, [data-theme="gallery"] .scene.gallery { opacity: 1; visibility: visible; transition: opacity .8s var(--ease-out); }
+[data-theme="livery"] .scene.livery, [data-theme="court"] .scene.court, [data-theme="gallery"] .scene.gallery,
+[data-theme="viola"] .scene.viola { opacity: 1; visibility: visible; transition: opacity .8s var(--ease-out); }
 
 /* =========================================================================
  * Livery: 사진(2:1)을 화면 너비에 맞춰 아래에 붙이고, 위쪽 빈 곳은 사진 맨 윗줄 색으로 이어 칠한다.
@@ -32,6 +35,36 @@ body { font-family: 'Outfit', sans-serif; -webkit-font-smoothing: antialiased; u
 .livery .lv-time {
   font-family: 'Anton', sans-serif; font-weight: 400; font-size: 24.2vw; line-height: .86; letter-spacing: 0;
   color: rgba(246, 247, 249, .96); transform: scaleY(1.4); transform-origin: 50% 100%; text-shadow: 0 1vw 4vw rgba(0, 0, 0, .35);
+}
+
+/* =========================================================================
+ * Viola: 흰 스튜디오(사이클로라마)의 디아블로. 화면 비율로 넓힌 사진을 화면 폭에 맞춰 아래에 붙인다
+ * (tools/make_viola_assets.py — 차 길이가 화면 폭의 70%(15~85vw), 바퀴 밑은 화면 아래에서 7.5vw, 지붕은 24.9vw).
+ * 층: 사진 → 벽에 인쇄한 듯한 큰 시계(곱하기 섞기라 벽의 조명 감쇠를 그대로 받는다) → 차만 오린 그림.
+ * 시계 상자는 차 몸통이 가장 넓은 높이(바닥에서 14.7vw, 16.4~83.6vw 를 끊김 없이 가린다)에서 잘려서, 시계는 차 뒤에서만
+ * 나타나고 사라진다. 다 솟으면 숫자 밑이 그보다 7.8vw 위(22.5vw)에 앉아 지붕에 1할쯤만 가린다.
+ * 숫자 크기 30vw: 가장 넓은 시각의 잉크가 가운데에서 -1.05em~+1.11em (기울인 글자라 오른쪽이 길다)이라
+ * 1vw 왼쪽으로 옮기면 17.4~82.3vw 로 잘리는 선 안쪽에 들어간다
+ * ========================================================================= */
+[data-theme="viola"] body { background: #d9d8d6; }            /* 화면이 16:10 보다 길면 사진 위로 보이는 벽 */
+.viola .vi-photo, .viola .vi-car { position: absolute; left: 0; bottom: 0; width: 100vw; height: 62.5vw; background: url(wallpapers/viola.webp) 0 0 / 100% 100% no-repeat; }
+.viola .vi-car { z-index: 2; background-image: url(wallpapers/viola-car.webp); }
+.viola .vi-clock {
+  position: absolute; left: 0; right: 0; top: 0; bottom: 14.7vw; padding-bottom: 7.8vw; z-index: 1; overflow: hidden;
+  display: flex; justify-content: center; align-items: flex-end; mix-blend-mode: multiply;
+}
+.viola .vi-rise { display: flex; flex-direction: column; align-items: center; translate: -1vw 0; transform: translateY(calc(102% + 7.8vw)); transition: transform .7s var(--ease-in); }
+.closed .viola .vi-rise { transform: none; transition: transform 1.5s var(--ease-out) .25s; }
+/* 날짜: 가는 줄 사이의 고정폭 대문자 (잡지 표지의 호수 줄처럼) */
+.viola .vi-date {
+  display: flex; align-items: center; gap: 1.4vw; margin-bottom: 2.2vw;
+  font: 500 .95vw/1 'Plex Mono', monospace; letter-spacing: .42em; text-transform: uppercase; color: #2b1a27;
+}
+.viola .vi-date::before, .viola .vi-date::after { content: ''; width: 7vw; height: 1px; background: currentColor; opacity: .55; }
+/* 시각: 기울인 세리프. 숫자 높이(0.73em)가 줄 높이와 같아서 숫자 밑이 상자 안쪽 아래(padding 위, 22.5vw)에 앉는다 */
+.viola .vi-time {
+  font: italic 400 30vw/.74 'Instrument Serif', serif; letter-spacing: -.012em; white-space: nowrap;
+  color: #2b1a27;
 }
 
 /* --- Court: 캔버스 그림 (court.js). 1분마다 새 그림이 위에 겹쳐 서서히 나타난다. --- */
