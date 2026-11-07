@@ -26,7 +26,7 @@ if (!window.__TAURI__) {
   };
   // 설정 창: 저장하면 이 안에만 남는다
   data.get_config = {
-    name: 'Jimin', worklog: 'C:\dev\WORKLOG.md', projects_dir: 'C:\dev', theme: null, wall: true, greet: true,
+    name: 'Jimin', worklog: 'C:\dev\WORKLOG.md', projects_dir: 'C:\dev', theme: null, wall: true, greet: true, gallery: { wall: 'plaster', floor: 'granite', light: 'spot', paint: 'charcoal', brush: 'auto' },
     news: data.news.map((n) => ({ label: n.label, query: n.label === 'World' ? '@world' : `${n.label} when:7d` })),
     weather: { name: '천안', lat: 36.815, lon: 127.114 },
     picks: [{ source: 'Dezeen', url: 'https://www.dezeen.com/design/furniture/feed/' }, { source: 'Yanko Design', url: 'https://www.yankodesign.com/feed/' }],

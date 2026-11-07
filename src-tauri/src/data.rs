@@ -22,6 +22,30 @@ pub struct Config {
     pub wall: bool,
     /// 켤 때·잠금 풀 때 화면 가운데 인사를 보여 준다. false 면 위젯만 바로 내려온다
     pub greet: bool,
+    /// Gallery 방에서 고른 것. 이름은 src/gallery-room.js 의 표를 따른다
+    pub gallery: GalleryRoom,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(default)]
+pub struct GalleryRoom {
+    pub wall: String,
+    pub floor: String,
+    pub light: String,
+    pub paint: String,
+    pub brush: String,
+}
+
+impl Default for GalleryRoom {
+    fn default() -> Self {
+        Self {
+            wall: "plaster".into(),
+            floor: "granite".into(),
+            light: "spot".into(),
+            paint: "charcoal".into(),
+            brush: "auto".into(),
+        }
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -56,6 +80,7 @@ impl Default for Config {
             theme: None,
             wall: true,
             greet: true,
+            gallery: GalleryRoom::default(),
         }
     }
 }

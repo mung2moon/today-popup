@@ -1,6 +1,7 @@
 # Gallery 테마의 벽·바닥 질감과 액자 그림을 만든다. 결과는 src/textures/gallery/ 에 저장한다 (작아서 git 에 둔다)
 #   python tools/make_gallery_assets.py
-# - 질감: Poly Haven(CC0) 사진. 바닥은 광택 화강암 슬래브(5×5 격자), 벽은 미장 벽의 고운 결 + 결의 기울기(노멀맵)
+# - 질감: Poly Haven(CC0) 사진. 바닥은 광택 화강암 슬래브(5×5 격자), 벽은 미장 벽의 고운 결 + 결의 기울기(노멀맵).
+#   설정에서 고르는 다른 벽(나무 패널·직물)과 바닥(헤링본 마루·체크 대리석)은 materials() 가 만든다. 벽은 색을 뺀 결만 남긴다 (색은 gallery.js 가 칠한다)
 # - 액자: 메트로폴리탄 미술관 Open Access(CC0)의 실제 옛 액자 사진. 배경과 안쪽을 오려 내고,
 #   흑백 사진은 밝기를 금박(또는 흑단) 색으로 옮긴다. 사진의 조명 기울기는 걷어 낸다 (배경이 위에서 다시 비춘다).
 #   흔한 커버 비율(1:1, 3:2, 16:9)은 같은 액자의 장식 띠를 한 주기씩 이어 붙여 넓힌 판을 따로 만든다
@@ -56,6 +57,68 @@ def textures():
     Image.fromarray(np.clip(d, 0, 255).astype(np.uint8)).resize((1024, 1024), Image.LANCZOS).save(os.path.join(ROOT, 'wall.jpg'), quality=88)
     polyhaven('plastered_wall_04', 'nor_gl').convert('RGB').resize((1024, 1024), Image.LANCZOS).save(os.path.join(ROOT, 'wall_n.jpg'), quality=90)
     print('textures ok')
+
+# --- 설정에서 고르는 벽·바닥 --------------------------------------------------------------------------
+# 벽 그림은 shader 의 p / 크기 좌표에 바로 쓴다: 그림의 아래쪽 행이 벽의 위쪽이 아니라, 행이 늘수록 벽 위로 간다 (그래서 뒤집어 저장한다)
+
+def normals(im):
+    return np.asarray(im.convert('RGB'), np.float32) / 127.5 - 1
+
+def height(n):
+    """노멀맵을 적분해 높이로 (Frankot-Chellappa). 천은 색이 고르고 무늬가 굴곡에만 있어서 높이로 무늬를 되살린다"""
+    h, w = n.shape[:2]
+    fx, fy = np.meshgrid(np.fft.fftfreq(w), np.fft.fftfreq(h))
+    gx, gy = -n[..., 0] / np.maximum(n[..., 2], .2), n[..., 1] / np.maximum(n[..., 2], .2)     # 그림 아래쪽이 +행이라 y 는 부호를 바꾼다
+    d = 2j * np.pi * (fx ** 2 + fy ** 2); d[0, 0] = 1
+    H = (fx * np.fft.fft2(gx) + fy * np.fft.fft2(gy)) / d
+    H[0, 0] = 0
+    return np.real(np.fft.ifft2(H)).astype(np.float32)
+
+def detail(a, sigma, std=16):
+    """큰 얼룩을 지우고 평균 128, 표준편차 std 로 맞춘다"""
+    d = a - ndi.gaussian_filter(a, sigma, mode='wrap')
+    return np.clip(d / (d.std() + 1e-6) * std + 128, 0, 255)
+
+def save_wall(name, det, nor, px):
+    """det: 결(0~255), nor: 법선(-1~1). 둘 다 그림 방향 그대로 받아 벽 방향으로 뒤집어 저장한다"""
+    det, nor = det[::-1], nor[::-1]
+    Image.fromarray(det.astype(np.uint8)).resize((px, px), Image.LANCZOS).save(os.path.join(ROOT, f'wall-{name}.jpg'), quality=88)
+    rgb = np.clip((nor + 1) * 127.5, 0, 255).astype(np.uint8)
+    Image.fromarray(rgb).resize((px, px), Image.LANCZOS).save(os.path.join(ROOT, f'wall-{name}_n.jpg'), quality=90)
+
+def save_floor(name, diffuse, rough, shift=(0, 0)):
+    """밝기만 고르게 한다 (화강암과 같이). shift 는 줄눈을 벽선·가운데에 맞추려고 그림을 미는 양 (px)"""
+    a = np.asarray(diffuse.convert('RGB'), np.float32)
+    big = ndi.gaussian_filter(a.mean(2), 300, mode='wrap')[..., None]
+    a = np.roll(a / (big / big.mean()), shift, (0, 1))
+    Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).save(os.path.join(ROOT, f'floor-{name}.jpg'), quality=86)
+    r = Image.fromarray(np.roll(np.asarray(rough.convert('L')), shift, (0, 1))).resize((512, 512), Image.LANCZOS)
+    r.save(os.path.join(ROOT, f'floor-{name}_rough.jpg'), quality=88)
+
+def grid_shift(g, n):
+    """g 를 n 칸으로 나누는 줄눈이 0 에 오게 미는 양. 밝기가 가장 크게 뛰는 자리들을 주기로 접어 찾는다"""
+    p = g.shape[0] // n
+    e = np.abs(np.diff(ndi.gaussian_filter1d(g, 2), append=g[:1])).reshape(n, p).sum(0)
+    return -int(np.argmax(ndi.gaussian_filter1d(e, 2, mode='wrap')))
+
+def materials():
+    # 나무 패널: 가로로 긴 판을 세워 벽 판넬(boiserie)로 쓴다. 나뭇결은 칠에 묻히게 약하게, 판 둘레 홈은 남긴다
+    d = np.asarray(polyhaven('wooden_panels', 'Diffuse').convert('L'), np.float32)
+    n = normals(polyhaven('wooden_panels', 'nor_gl'))
+    d = np.rot90(d)
+    n = np.rot90(n); n = np.stack([-n[..., 1], n[..., 0], n[..., 2]], -1)    # 그림을 돌렸으니 기울기 방향도 같이 돌린다
+    save_wall('panel', detail(d, 24), n, 1536)
+    # 직물: 무늬가 천 굴곡에만 있다. 굴곡을 적분해 같은 색 안의 짙고 옅은 무늬로
+    n = normals(polyhaven('quatrefoil_jacquard_fabric', 'nor_gl').resize((2048, 2048), Image.LANCZOS))
+    h = height(n)
+    save_wall('silk', detail(ndi.gaussian_filter(h, 2, mode='wrap'), 60), n, 1024)
+    # 헤링본 마루
+    save_floor('parquet', polyhaven('herringbone_parquet', 'Diffuse'), polyhaven('herringbone_parquet', 'Rough'))
+    # 체크 대리석: 한 판에 4×4 칸. 줄눈이 벽선과 화면 가운데에 오게 민다
+    im = polyhaven('floor_tiles_06', 'Diffuse')
+    g = np.asarray(im.convert('L'), np.float32)
+    save_floor('marble', im, polyhaven('floor_tiles_06', 'Rough'), (grid_shift(g.mean(1), 4), grid_shift(g.mean(0), 4)))
+    print('materials ok')
 
 # --- 액자 -----------------------------------------------------------------------------------------
 
@@ -310,11 +373,16 @@ def frames():
     with open(os.path.join(ROOT, 'SOURCES.txt'), 'w', encoding='utf-8') as fp:
         fp.write('Gallery 테마 질감과 액자 — 모두 CC0 (출처 표시 의무 없음). tools/make_gallery_assets.py 로 다시 만든다.\n\n')
         fp.write('floor.jpg, floor_rough.jpg  Poly Haven granite_tile (Charlotte Baglioni)\n')
-        fp.write('wall.jpg, wall_n.jpg        Poly Haven plastered_wall_04 (Rob Tuytel)\n\n')
+        fp.write('wall.jpg, wall_n.jpg        Poly Haven plastered_wall_04 (Rob Tuytel)\n')
+        fp.write('wall-panel.jpg, _n.jpg      Poly Haven wooden_panels (Dimitrios Savva)\n')
+        fp.write('wall-silk.jpg, _n.jpg       Poly Haven quatrefoil_jacquard_fabric (colormass, Rico Cilliers)\n')
+        fp.write('floor-parquet.jpg, _rough   Poly Haven herringbone_parquet (Jenelle van Heerden, Sergej Majboroda)\n')
+        fp.write('floor-marble.jpg, _rough    Poly Haven floor_tiles_06 (Rob Tuytel)\n\n')
         fp.write('frames/ — The Metropolitan Museum of Art, Open Access (CC0). 흑백 사진은 금박/흑단 색으로 옮겼고, -w 판은 장식 띠를 이어 붙여 넓힌 것\n')
         fp.write('\n'.join(sources) + '\n')
 
 if __name__ == '__main__':
     os.makedirs(ROOT, exist_ok=True)
     textures()
+    materials()
     frames()

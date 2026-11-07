@@ -15,6 +15,9 @@ function settingsHeight() {
 }
 
 const THEME_NAMES = [['livery', 'Livery 121'], ['court', 'Court'], ['gallery', 'Gallery'], ['viola', 'Viola'], ['', '돌아가며']];
+const ROOM = window.GALLERY_ROOM;
+const ROOM_ROWS = [['wall', '벽'], ['floor', '바닥'], ['light', '조명'], ['paint', '벽 색'], ['brush', '붓질']];
+const showRoom = () => !cfg.theme || cfg.theme === 'gallery';   // 돌아가며 쓸 때도 Gallery 가 나온다
 
 // --- 그리기 -------------------------------------------------------------------
 
@@ -22,6 +25,16 @@ const text = (k, v, attrs = '') => `<input type="text" data-k="${k}" value="${es
 const row = (label, note, control) => `<div class="srow"><div class="lab"><b>${label}</b>${note ? `<small>${note}</small>` : ''}</div>${control}</div>`;
 const toggle = (k, label, note) => row(label, note, `<button class="switch" role="switch" data-toggle="${k}" aria-checked="${!!cfg[k]}" aria-label="${label}"></button>`);
 const field = (label, input, hint = '') => `<div class="field"><span>${label}</span>${input}${hint ? `<small>${hint}</small>` : ''}</div>`;
+
+// 고르는 칸 앞의 작은 견본: 벽·바닥은 실제 재질 그림, 벽 색은 조명 받은 색, 조명은 벽에 떨어진 모양
+function swatch(part, x) {
+  if (part === 'wall' || part === 'floor') return `<i style="background-image:url(textures/gallery/${x.tex}.jpg)"></i>`;
+  if (part === 'paint') return `<i style="background:rgb(${x.rgb.map((v) => Math.round(255 * (v * 1.6) ** (1 / 2.2))).join(',')})"></i>`;
+  if (part === 'light') return `<i class="lt-${x.id}"></i>`;
+  return '';
+}
+const roomRow = ([part, label]) => `<div class="rrow"><b>${label}</b><div class="chips c-${part}" role="radiogroup" aria-label="${label}">${ROOM[part].map((x) =>
+  `<button class="chip" role="radio" data-room="${part}" data-id="${x.id}" aria-checked="${cfg.gallery[part] === x.id}">${swatch(part, x)}${x.name}</button>`).join('')}</div></div>`;
 
 function renderSettings() {
   $('setPage').innerHTML = `
@@ -33,6 +46,11 @@ function renderSettings() {
         ${toggle('wall', '아이콘 뒤 테마 배경', '끄면 Windows 배경 화면이 그대로 보입니다.')}
         ${toggle('greet', '잠금 풀 때 인사', '켜면 화면 가운데에 인사가 잠깐 나온 뒤 위젯이 내려옵니다.')}
       </div>
+    </section>
+    <section class="sec" id="roomSec"${showRoom() ? '' : ' hidden'}>
+      <h3>Gallery 전시실</h3>
+      <div class="group">${ROOM_ROWS.map(roomRow).join('')}</div>
+      <small class="note">붓질의 '곡마다'는 곡 이름으로 하나를 골라 걸고, 그 밖의 것은 모든 곡을 그 붓질로 그립니다.</small>
     </section>
     <section class="sec">
       <h3>날씨 지역</h3>
@@ -94,7 +112,12 @@ $('setPage').addEventListener('click', (e) => {
   } else if ('themePick' in t.dataset) {
     cfg.theme = t.dataset.themePick || null;
     $('setPage').querySelectorAll('.tcard').forEach((c) => c.setAttribute('aria-checked', c === t));
+    $('roomSec').hidden = !showRoom();
     save();                                               // 테마는 기다리지 않고 바로 바꾼다
+  } else if (t.dataset.room) {
+    cfg.gallery[t.dataset.room] = t.dataset.id;
+    t.parentElement.querySelectorAll('.chip').forEach((c) => c.setAttribute('aria-checked', c === t));
+    save();                                               // 뒤에 보이는 방이 바로 바뀌게
   } else if (t.dataset.open) {
     invoke('open_path', { which: t.dataset.open }).catch(() => {});
   } else if ('add' in t.dataset) {
@@ -198,6 +221,7 @@ function applyConfig(prev, next) {
   if (!same(prev.news, next.news)) refreshNews();
   if (!same(prev.weather, next.weather)) refreshWeather();
   if (!same(prev.picks, next.picks)) setupPins();          // 다음에 펼칠 때 새 피드로
+  if (!same(prev.gallery, next.gallery)) window.__TAURI__.event?.emit('gallery-room', next.gallery);   // 배경과 글씨가 같이 받는다
 }
 
 // --- 열기·닫기: 알약이 그 자리에서 판이 된다 --------------------------------------------
@@ -205,6 +229,7 @@ function applyConfig(prev, next) {
 async function openSettings() {
   if (setOpen || welcoming || stage.classList.contains('hidden')) return;
   cfg = await invoke('get_config');
+  cfg.gallery = ROOM.pick(cfg.gallery);
   saved = structuredClone(cfg);
   if (expanded || stage.classList.contains('peeking') || stage.classList.contains('dragging')) { resetSheet(); emptySheet(); }
   setOpen = true;

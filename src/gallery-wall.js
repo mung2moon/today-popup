@@ -10,9 +10,10 @@
   const weatherEl = document.getElementById('weather');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 
-  // 벽과 같은 값 (gallery.js 의 GT 중 이 창에 필요한 것). 두 창은 서로의 값을 모르므로 여기에 같은 값을 둔다
-  const GT = { scale: .14, centre: .52, eye: 1.6, dist: 7.5, hang: 1.47, lampH: 6.5, aim: 30, beam: 8.5, flag: 37, power: 105,
-    warm: [1, .86, .7], ambient: .22, exposure: 1, grain: .15, vignette: .38 };
+  // 벽과 같은 값 (gallery.js 의 GT 중 이 창에 필요한 것). 두 창은 서로의 값을 모르므로 여기에 같은 값을 둔다. 조명은 gallery-room.js 를 같이 읽는다
+  const ROOM = window.GALLERY_ROOM;
+  const GT = { scale: .14, centre: .52, eye: 1.6, dist: 7.5, hang: 1.47, grain: .15 };
+  let sel = ROOM.pick(null);                        // 지금 고른 방. 아래에서 설정을 읽어 바꾼다
   const FILL = .8;                                  // 글씨 바로 위에서 벽을 스치듯 비추는 빛 (윗벽은 주변광만 받아 어둡다. 스치는 빛이라 물감 굴곡이 산다)
   const DEEP = [.32, .34, .35], LITE = [.47, .5, .52];   // 밝은 회색 (선형). 조명이 따뜻해서 살짝 차게 섞어야 벽 위에서 회색으로 보인다. 덜 섞인 물감이라 털 자국마다 진하기가 조금 다르다
   // 벽 위 실제 크기 (m). 액자 속 그림이 1m 남짓이니 시각 글자는 그 0.4배쯤, 붓은 6.5cm·2.2cm 납작붓.
@@ -157,20 +158,16 @@ uniform vec2 uRes, uWin, uScreen;
 uniform float uDpr, uGlob, uSeed, uHs, uWipe;
 uniform vec2 uWipeX;
 uniform vec3 uDeep, uLite;
-uniform float uS, uYh, uEye, uDist, uBeam, uFlag, uVig, uExpo, uGrain;
-uniform vec3 uLamp, uAxis, uLight, uAmb, uFill;
+uniform float uS, uYh, uEye, uDist, uVig, uExpo, uGrain;
+uniform vec3 uAmb, uFill;
 out vec4 o;
+${ROOM.glsl}
 
 float hash(vec2 p) { vec3 q = fract(p.xyx * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float vn(float x) { float i = floor(x), f = fract(x); return mix(hash(vec2(i, 7.)), hash(vec2(i + 1., 7.)), f * f * (3. - 2. * f)); }
 ivec2 sz;
 vec4 A(ivec2 c) { return texelFetch(uAcc, clamp(c, ivec2(0), sz - 1), 0); }
 float H(ivec2 c) { return A(c).r * uHs; }
-float spot(vec3 dir) {
-  float x = acos(clamp(dot(dir, uAxis), -1., 1.)) / uBeam;
-  float flag = 1. - .85 * smoothstep(uFlag - .03, uFlag + .05, atan(-dir.z, -dir.y));
-  return (exp(-.693 * x * x) + .05 * exp(-.077 * x * x)) * flag;
-}
 vec3 aces(vec3 x) { return clamp(x * (2.51 * x + .03) / (x * (2.43 * x + .59) + .14), 0., 1.); }
 
 void main() {
@@ -194,12 +191,11 @@ void main() {
   float cav = clamp(((hl + hr + hu + hd) * .25 - h0) * 1.5, 0., 1.);       // 털 자국 골에는 빛이 덜 든다
   vec3 alb = mix(uDeep, uLite, clamp(a.b / max(a.g, 1e-3), 0., 1.));
   vec3 P = vec3(p, 0.);
-  vec3 Lv = uLamp - P; float r2 = dot(Lv, Lv); vec3 L = Lv * inversesqrt(r2);
+  vec3 L, direct = lightAt(P, L);
   vec3 V = normalize(vec3(0., uEye, uDist) - P);
-  vec3 direct = uLight * spot(-L) / r2;
   float lit = 1. - .85 * sh;
   vec3 E = (direct * max(dot(n, L), 0.) + uFill * max(dot(n, Lf), 0.)) * lit
-         + uAmb * (1.2 - .45 * smoothstep(0., 4.5, p.y)) * (.72 + .28 * dot(n, vec3(0., .48, .88)));
+         + (uAmb * (1.2 - .45 * smoothstep(0., 4.5, p.y)) + bounce(P)) * (.72 + .28 * dot(n, vec3(0., .48, .88)));
   E *= 1. - .5 * cav;
   // 광택: 아크릴은 말라도 번들거린다. 빛 쪽으로 기운 둑·턱에 작고 밝은 반사가 맺히고, 위를 향한 면에는 방이 비친다
   float F = .04 + .96 * pow(1. - max(dot(n, V), 0.), 5.);
@@ -503,6 +499,11 @@ void main() {
     setTimeout(() => { tick(); refresh(); }, 60000 - (Date.now() % 60000) + 40);
   })();
 
+  // 설정에서 고른 방 (조명이 바뀌면 글씨도 그 빛으로 다시 그린다)
+  const tauri = window.__TAURI__;
+  tauri?.core?.invoke('get_config').then((c) => { sel = ROOM.pick(c?.gallery); kick(); }).catch(() => {});
+  tauri?.event?.listen('gallery-room', (e) => { sel = ROOM.pick(e.payload); kick(); });
+
   // 음악: 틀면 벽 조명이 밝아진다 (wings.js 가 받아 둔 재생 정보를 읽는다)
   setInterval(() => {
     if (!isOpen || !active()) return;
@@ -557,8 +558,7 @@ void main() {
 
   function shade(now, gone) {
     const { W, SW, SH, S } = view(), d = devicePixelRatio || 1;
-    const Yh = GT.centre * SH - (GT.eye - GT.hang) * S, lampZ = (GT.lampH - GT.hang) * Math.tan((GT.aim * Math.PI) / 180);
-    const ax = [0, GT.hang - GT.lampH, -lampZ], al = Math.hypot(...ax), lv = val(lit, now), amb = .4 + .6 * lv;
+    const Yh = GT.centre * SH - (GT.eye - GT.hang) * S, lv = val(lit, now), amb = .4 + .6 * lv, li = ROOM.find('light', sel.light);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, cv.width, cv.height);
     gl.useProgram(PS.p); gl.bindVertexArray(null);
@@ -571,12 +571,14 @@ void main() {
     gl.uniform2f(u.uWipeX, box ? box[0] : 0, box ? box[2] : innerWidth); gl.uniform1f(u.uSeed, Math.random() * 100); gl.uniform1f(u.uHs, HS);
     gl.uniform3fv(u.uDeep, DEEP); gl.uniform3fv(u.uLite, LITE);
     gl.uniform1f(u.uS, S); gl.uniform1f(u.uYh, Yh); gl.uniform1f(u.uEye, GT.eye); gl.uniform1f(u.uDist, GT.dist);
-    gl.uniform1f(u.uBeam, (GT.beam * Math.PI) / 180); gl.uniform1f(u.uFlag, (GT.flag * Math.PI) / 180);
-    gl.uniform1f(u.uVig, GT.vignette); gl.uniform1f(u.uExpo, GT.exposure); gl.uniform1f(u.uGrain, GT.grain);
-    gl.uniform3f(u.uLamp, 0, GT.lampH, lampZ); gl.uniform3f(u.uAxis, ax[0] / al, ax[1] / al, ax[2] / al);
-    gl.uniform3fv(u.uLight, GT.warm.map((v) => v * GT.power * lv));
-    gl.uniform3fv(u.uAmb, [1, .93, .86].map((v) => v * GT.ambient * amb));
-    gl.uniform3fv(u.uFill, GT.warm.map((v) => v * FILL * amb));
+    gl.uniform1f(u.uVig, li.vignette); gl.uniform1f(u.uExpo, li.exposure); gl.uniform1f(u.uGrain, GT.grain);
+    for (const [k, v] of Object.entries(ROOM.lightU(li, lv, GT.hang))) {
+      if (u[k] == null) continue;
+      if (typeof v === 'number') gl.uniform1f(u[k], v);
+      else if ('int' in v) gl.uniform1i(u[k], v.int);
+      else gl[`uniform${v.length}fv`](u[k], v);
+    }
+    gl.uniform3fv(u.uFill, li.color.map((v) => v * FILL * amb));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 

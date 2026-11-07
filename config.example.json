@@ -35,5 +35,12 @@
       "url": "https://www.designboom.com/design/feed/"
     }
   ],
-  "theme": null
+  "theme": null,
+  "gallery": {
+    "wall": "plaster",
+    "floor": "granite",
+    "light": "spot",
+    "paint": "charcoal",
+    "brush": "auto"
+  }
 }
