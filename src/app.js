@@ -501,7 +501,9 @@ async function settleClosed() {
   if (expanded || peeking || stage.classList.contains('dragging') || stage.classList.contains('hidden')) return;
   stage.classList.remove('peeking');
   emptySheet();
-  await place(openW(), openHeight());
+  // 그사이 설정 창이 열렸으면 창 크기는 설정 창이 정한다 (여기서 줄이면 설정 창 아래가 잘린다:
+  // 손잡이 줄에 올렸다가 0.65초 안에 설정을 누를 때)
+  if (!stage.classList.contains('setting')) await place(openW(), openHeight());
 }
 
 // 손잡이 줄이나 드러난 부분 위에 있는 동안 살짝 보여준다

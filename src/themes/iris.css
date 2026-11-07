@@ -236,4 +236,7 @@
 [data-theme="iris"] .intro .line {
   height: 2px; width: 180px; margin: 20px auto 0; border-radius: 0; filter: none; -webkit-mask-image: none; mask-image: none; background: var(--ir-spec);
 }
-[data-theme="iris"] .intro p { margin-top: 18px; font: 500 12px/1 var(--mono); letter-spacing: .42em; text-transform: uppercase; }
+[data-theme="iris"] .intro p {
+  width: fit-content; margin: 18px auto 0; padding: 8px 14px 8px 19px; border-radius: 99px; background: rgba(5, 5, 6, .62); text-shadow: none;
+  font: 500 12px/1 var(--mono); letter-spacing: .42em; text-transform: uppercase;
+}   /* 밝은 장면 위에서도 읽히게, 바탕화면 시계의 날짜와 같은 알약 */
