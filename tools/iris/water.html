@@ -141,7 +141,10 @@ float drops(vec2 p, float t) {
 float swell(vec2 p, float t) { return 0.05 * lnoise(p * 1.6, vec2(0.05, 0.03), 0.06, t); }
 float fine(vec2 p, float t) { return 0.0015 * lnoise(p * 22.0, vec2(0.0, 0.6), 0.4, t); }
 float height(vec2 p, float t) {
-  float mask = smoothstep(-0.25, 0.25, dot(p, normalize(uFlowM.xy)) - uFlowM.z);
+  // 장면 5→2 는 흐름 방향 (0,-1)→(0,1) 이라 섞는 한가운데(85초)에서 (0,0) 이 된다. normalize(0) 은 NaN 이라
+  // 그 한 프레임만 물이 통째로 빠져 번쩍였다. 그때는 아무 방향이나 쓴다 (z 가 커서 어느 쪽이든 mask 는 1)
+  vec2 fd = dot(uFlowM.xy, uFlowM.xy) > 1e-8 ? normalize(uFlowM.xy) : vec2(0.0, 1.0);
+  float mask = smoothstep(-0.25, 0.25, dot(p, fd) - uFlowM.z);
   return uFlow * mask * flow(p, t) + uRing * ring(p, t) + uDrop * drops(p, t) + uSwell * swell(p, t) + uFine * fine(p, t);
 }
 

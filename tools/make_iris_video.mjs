@@ -1,8 +1,8 @@
 // Iris 테마 배경 영상 굽기: tools/iris/water.html 을 헤드리스 Edge 로 열어 한 프레임씩 그리고, ffmpeg 로 반복 영상을 만든다.
-//   node tools/make_iris_video.mjs                    → src/wallpapers/iris.mp4 (1920×1200, 24fps, AV1, 한 바퀴 약 26 MB)
+//   node tools/make_iris_video.mjs                    → src/wallpapers/iris.mp4 (1920×1200, 24fps, AV1, 한 바퀴 약 23 MB)
 //   node tools/make_iris_video.mjs --still 5,40,70    → tools/.cache/iris/still-5.png … (그 순간 한 장씩)
 //   node tools/make_iris_video.mjs --from 18 --to 32  → 그 구간만 짧게 (넘어가는 모양 확인용, tools/.cache/iris/part.mp4)
-//   --w 1440 --h 900 --fps 30 --crf 20 --codec h264|av1|ffv1 --out 파일 로 바꿀 수 있다 (ffv1 은 손실 없는 중간본)
+//   --w 1440 --h 900 --fps 30 --crf 20 --gop 48 --codec h264|av1|ffv1 --out 파일 로 바꿀 수 있다 (ffv1 은 손실 없는 중간본)
 // 영상은 산출물이라 커밋하지 않는다 (src/wallpapers/ 는 .gitignore). 앱을 빌드하면 exe 에 같이 들어간다.
 import { createServer } from 'node:http';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
@@ -18,10 +18,14 @@ const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ?
 // 24fps: 물은 천천히 움직여 24 프레임이면 충분하고, 실제 앱에서 30fps 보다 재생 부담이 적었다 (2026-11-07 잰 값은 README)
 const W = +arg('w', 1920), H = +arg('h', 1200), FPS = +arg('fps', 24), CODEC = arg('codec', 'av1');
 const CRF = arg('crf', CODEC === 'av1' ? '38' : '24');
+// 키프레임은 맨 처음 한 장만: 2초마다 두면 키프레임이 앞 프레임보다 또렷해서 잔잔한 장면이 2초마다 살짝 튀었다
+// (2026-11-07, 30~46초를 손실 없이 구워 비교: 원본 튐 0, 2초 간격 5, 한 장만 0 이고 파일도 23% 작다).
+// 앱은 처음부터 끝까지 틀고 처음으로 돌아갈 뿐이라 중간에 키프레임이 필요 없다
+const GOP = arg('gop', '9999');
 // 코덱: AV1 이 같은 화질에 H.264 의 절반쯤 크기다. WebView2(Chromium)는 AV1 을 재생하고, 요즘 GPU 는 하드웨어로 푼다
 const ENC = {
-  h264: ['-c:v', 'libx264', '-preset', 'slow', '-crf', CRF, '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-tune', 'film', '-g', String(FPS * 2)],
-  av1: ['-c:v', 'libsvtav1', '-preset', '5', '-crf', CRF, '-pix_fmt', 'yuv420p10le', '-g', String(FPS * 2), '-svtav1-params', 'tune=0'],
+  h264: ['-c:v', 'libx264', '-preset', 'slow', '-crf', CRF, '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-tune', 'film', '-g', GOP],
+  av1: ['-c:v', 'libsvtav1', '-preset', '5', '-crf', CRF, '-pix_fmt', 'yuv420p10le', '-g', GOP, '-svtav1-params', 'tune=0'],
   ffv1: ['-c:v', 'ffv1', '-level', '3', '-pix_fmt', 'yuv444p'],
 }[CODEC];
 const still = arg('still', null);
