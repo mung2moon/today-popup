@@ -18,15 +18,16 @@ window.GALLERY_ROOM = (() => {
     { id: 'parquet', name: '헤링본 마루', tex: 'floor-parquet', tile: 3.4, cells: 0, tint: [.72, .64, .56], gloss: .6, blur: .02 },
     { id: 'marble', name: '체크 대리석', tex: 'floor-marble', tile: 3, cells: 4, tint: [.9, .88, .86], gloss: .8, blur: .009 },
   ];
-  // 조명. kind 0 핀 조명, 1 천창, 2 창으로 드는 해.
+  // 조명. kind 0 핀 조명, 1 트랙 조명, 2 창으로 드는 해.
   //  color·power: 빛의 색과 세기, ambient·fill: 방 안을 도는 빛의 세기와 색 (선형), shadow·soft: 액자 그림자의 진하기와 흐림 (mip 단계)
   const light = [
     // 치수 근거: 조명은 수직에서 30° 로 그림 가운데를 겨눈다(CCI Notes 2/3), 그림과 주변의 밝기 비 1:10 남짓(ERCO 의 강한 대비). 3000K 쯤
     { id: 'spot', name: '핀 조명', kind: 0, color: [1, .86, .7], power: 105, ambient: .22, fill: [1, .93, .86], shadow: .9, soft: 2.5, exposure: 1, vignette: .38,
       lampH: 6.5, aim: 30, beam: 8.5, flag: 37 },   // lampH: 높이 (m), aim: 기운 각, beam: 빛이 반으로 줄어드는 각, flag: 갓 가리개 (수직에서 이보다 눕는 빛을 줄인다)
-    // 흐린 날 낮의 천창: 5500K 쯤. 그림이 벽보다 크게 밝지 않아서 방 전체가 보인다
-    { id: 'sky', name: '천창', kind: 1, color: [1, .985, .96], power: 200, ambient: .3, fill: [1, .985, .96], shadow: .55, soft: 5, exposure: 1, vignette: .3,
-      centre: [0, 9, 5], half: [9, 2.6] },          // 천창 가운데 (m), 절반 크기 (x, z)
+    // 전시실의 트랙 조명: 벽 가까이 줄지은 조명이 벽을 씻어 내리고, 먼 트랙의 조명 하나가 그림을 겨눈다. 그림이 벽보다 서너 배 밝아 벽의 재질도 같이 보인다
+    { id: 'track', name: '트랙 조명', kind: 1, color: [1, .9, .78], power: 100, ambient: .16, fill: [1, .93, .86], shadow: .85, soft: 3, exposure: 1, vignette: .4,
+      lampH: 6.5, aim: 30, beam: 7.5, flag: 45,
+      row: { gap: 2.5, high: 5.6, off: .9, edge: [27, 35], power: 2.6 } },   // 줄지은 조명: 간격, 높이, 벽에서 떨어진 거리 (m), 빛 원뿔의 가장자리가 시작·끝나는 각 (수직에서), 세기. 하나는 그림 바로 위에 온다
     // 왼쪽 벽의 창으로 낮게 드는 저녁 해: 2500K 쯤. 그림자는 푸른 하늘빛
     { id: 'dusk', name: '저녁 창빛', kind: 2, color: [1, .55, .24], power: 1.8, ambient: .16, fill: [.6, .68, 1], shadow: .94, soft: 1.5, exposure: 1, vignette: .42,
       sun: [-.7, .3, .65], winX: 11, patch: [-.1, 2.66, 6.6, 4.6], panes: [3, 2], bar: .05 },   // patch: 벽에 떨어지는 창 그림 (가운데 x·y, 폭, 높이). 그림이 한 칸에 들게 잡았다. panes: 창살 칸 수, bar: 창살 절반 두께 (m)
@@ -61,11 +62,12 @@ window.GALLERY_ROOM = (() => {
   // 조명 값을 셰이더에 넣을 모양으로. lit: 재생 상태에 따른 밝기 (1 재생, 낮을수록 멈춤), hang: 그림 가운데 높이 (m)
   function lightU(l, lit, hang) {
     const u = { uKind: { int: l.kind }, uLight: l.color.map((v) => v * l.power * lit), uAmb: l.fill.map((v) => v * l.ambient * (.4 + .6 * lit)) };
-    if (l.kind === 0) {
+    if (l.kind < 2) {
       const z = (l.lampH - hang) * Math.tan(rad(l.aim)), ax = unit([0, hang - l.lampH, -z]);
-      return Object.assign(u, { uLamp: [0, l.lampH, z], uAxis: ax, uBeam: rad(l.beam), uFlag: rad(l.flag) });
+      Object.assign(u, { uLamp: [0, l.lampH, z], uAxis: ax, uBeam: rad(l.beam), uFlag: rad(l.flag) });
+      if (l.row) Object.assign(u, { uRow: [l.row.gap, l.row.high, l.row.off], uRowCut: l.row.edge.map((d) => Math.cos(rad(d))).reverse(), uRowK: l.row.power / l.power });
+      return u;
     }
-    if (l.kind === 1) return Object.assign(u, { uLamp: l.centre, uPane: [...l.half, 0, 0] });
     const s = unit(l.sun), a = s[2] / -s[0], b = s[1] / -s[0], [cx, cy, w, h] = l.patch, y = cy + (l.winX + cx) * b;
     return Object.assign(u, { uLamp: s, uWinX: l.winX, uBar: l.bar, uPaneN: l.panes, uPatch: [cx, cy], uPane: [(l.winX + cx - w / 2) * a, (l.winX + cx + w / 2) * a, y - h / 2, y + h / 2] });
   }
@@ -73,9 +75,9 @@ window.GALLERY_ROOM = (() => {
   // 벽 어느 자리에 오는 빛. L 에 빛이 오는 방향을 돌려준다. 받는 빛의 세기 = 돌려준 값 × max(n·L, 0)
   const glsl = `
 uniform int uKind;
-uniform vec3 uLamp, uAxis, uLight;
-uniform float uBeam, uFlag, uWinX, uBar;
-uniform vec2 uPaneN, uPatch;
+uniform vec3 uLamp, uAxis, uLight, uRow;
+uniform float uBeam, uFlag, uWinX, uBar, uRowK;
+uniform vec2 uPaneN, uPatch, uRowCut;
 uniform vec4 uPane;
 float paneHash(vec2 p) { vec3 q = fract(p.xyx * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float paneNoise(vec2 p) {
@@ -102,20 +104,19 @@ vec3 bounce(vec3 P) {        // 창빛이 벽과 바닥에서 튀어 둘레를 �
   return uLight * 0.07 * exp(-dot(d, d) / 22.0);
 }
 vec3 lightAt(vec3 P, out vec3 L) {
-  if (uKind == 1) {          // 천창: 넓은 면을 열다섯 점으로 나눠 더한다 (각 점의 빛 = 아래를 보는 각 / 거리²)
-    vec3 acc = vec3(0.0); float sum = 0.0;
-    for (int i = -2; i <= 2; i++) for (int j = -1; j <= 1; j++) {
-      vec3 v = uLamp + vec3(0.5 * float(i) * uPane.x, 0.0, float(j) * uPane.y) - P;
-      float r = inversesqrt(dot(v, v)), w = v.y * r * r * r * (0.35 + max(v.z * r, 0.0));   // 미술관 천창의 루버처럼 빛을 바닥보다 벽 쪽으로 돌린다
-      acc += w * v * r; sum += w;
-    }
-    L = normalize(acc);
-    return uLight * sum / 15.0;
-  }
   if (uKind == 2) { L = uLamp; return uLight * pane(P); }
   vec3 v = uLamp - P; float r2 = dot(v, v);
   L = v * inversesqrt(r2);
-  return uLight * spotK(-L) / r2;
+  float k = spotK(-L) / r2;
+  if (uKind == 0) return uLight * k;
+  vec3 acc = k * L;          // 트랙: 아래를 보는 빛 원뿔이 벽을 잘라 위가 둥근 부채꼴이 되고, 조명에서 멀어지는 만큼 아래로 옅어진다
+  for (int i = -4; i <= 4; i++) {
+    vec3 w = vec3(float(i) * uRow.x, uRow.y, uRow.z) - P;
+    float s = inversesqrt(dot(w, w));
+    acc += w * s * (uRowK * s * s * smoothstep(uRowCut.x, uRowCut.y, w.y * s));
+  }
+  L = normalize(acc);
+  return uLight * length(acc);
 }
 `;
 
