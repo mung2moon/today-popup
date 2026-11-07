@@ -1,5 +1,5 @@
 // Iris 테마 배경 영상 굽기: tools/iris/water.html 을 헤드리스 Edge 로 열어 한 프레임씩 그리고, ffmpeg 로 반복 영상을 만든다.
-//   node tools/make_iris_video.mjs                    → src/wallpapers/iris.mp4 (1920×1200, 24fps, AV1, 한 바퀴 약 23 MB)
+//   node tools/make_iris_video.mjs                    → tools/.cache/iris/iris.mp4 (1920×1200, 24fps, AV1, 한 바퀴 약 23 MB)
 //   node tools/make_iris_video.mjs --still 5,40,70    → tools/.cache/iris/still-5.png … (그 순간 한 장씩)
 //   node tools/make_iris_video.mjs --from 18 --to 32  → 그 구간만 짧게 (넘어가는 모양 확인용, tools/.cache/iris/part.mp4)
 //   --w 1440 --h 900 --fps 30 --crf 20 --gop 48 --codec h264|av1|ffv1 --out 파일 로 바꿀 수 있다 (ffv1 은 손실 없는 중간본)
@@ -75,7 +75,7 @@ if (still) {
   }
 } else {
   const from = +arg('from', 0), to = +arg('to', LOOP), part = process.argv.includes('--from');
-  const out = arg('out', null) || (part ? join(cache, CODEC === 'ffv1' ? 'part.mkv' : 'part.mp4') : join(root, 'src/wallpapers/iris.mp4'));
+  const out = arg('out', null) || (part ? join(cache, CODEC === 'ffv1' ? 'part.mkv' : 'part.mp4') : join(cache, 'iris.mp4'));
   // 한 바퀴의 프레임 수를 딱 맞춘다: 마지막 프레임 다음이 첫 프레임이어야 이음매가 없다
   const n = Math.round((to - from) * FPS);
   const { p, done } = ffmpeg([...raw, ...ENC, ...(CODEC === 'ffv1' ? [] : ['-movflags', '+faststart']), out]);

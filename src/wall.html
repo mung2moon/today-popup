@@ -24,13 +24,6 @@
 <!-- Court: 코트 위에 선 숫자 조형물과 그 그림자가 시계다. court.js 가 1분마다 캔버스에 그린다 (패널을 열어도 아래쪽 숫자는 보인다) -->
 <div class="scene court"></div>
 
-<!-- Iris: 물이 흘러내리는 CD 를 아주 가까이 찍은 반복 영상 (tools/make_iris_video.mjs 가 셰이더로 굽는다).
-     흘러내리는 물 → 잔잔한 무지개와 물방울 → 동심원 물결이 한 바퀴(90초)에 이어진다. 패널을 숨기면 시계가 떠오른다 -->
-<div class="scene iris">
-  <video id="irVideo" muted loop playsinline disablepictureinpicture disableremoteplayback></video>
-  <div class="ir-clock"><div class="ir-rise"><div class="ir-time" id="irTime"></div><div class="ir-date" id="irDate"></div></div></div>
-</div>
-
 <!-- Gallery: 미술관 벽에 지금 듣는 곡의 커버를 유화로 그려 옛 액자에 건다. gallery.js 가 곡·재생 상태가 바뀔 때 캔버스에 그린다 -->
 <div class="scene gallery"></div>
 

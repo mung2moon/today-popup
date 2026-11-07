@@ -17,7 +17,7 @@ body { font-family: 'Outfit', sans-serif; -webkit-font-smoothing: antialiased; u
 
 .scene { position: fixed; inset: 0; opacity: 0; visibility: hidden; transition: opacity .8s var(--ease-out), visibility 0s .8s; }
 [data-theme="livery"] .scene.livery, [data-theme="court"] .scene.court, [data-theme="gallery"] .scene.gallery,
-[data-theme="viola"] .scene.viola, [data-theme="iris"] .scene.iris { opacity: 1; visibility: visible; transition: opacity .8s var(--ease-out); }
+[data-theme="viola"] .scene.viola { opacity: 1; visibility: visible; transition: opacity .8s var(--ease-out); }
 
 /* =========================================================================
  * Livery: 사진(2:1)을 화면 너비에 맞춰 아래에 붙이고, 위쪽 빈 곳은 사진 맨 윗줄 색으로 이어 칠한다.
@@ -65,28 +65,6 @@ body { font-family: 'Outfit', sans-serif; -webkit-font-smoothing: antialiased; u
 .viola .vi-time {
   font: italic 400 30vw/.74 'Instrument Serif', serif; letter-spacing: -.012em; white-space: nowrap;
   color: #2b1a27;
-}
-
-/* =========================================================================
- * Iris: 물이 흘러내리는 CD 를 가까이 찍은 반복 영상(16:10)을 화면에 꽉 채운다. 영상이 아직 없거나 멈춰 있어도 검은 바탕.
- * 패널을 숨기면 위쪽 가운데에 시계가 물 밑에서 떠오르듯 흐릿함이 걷히며 나타난다
- * ========================================================================= */
-[data-theme="iris"] body { background: #050506; }
-.iris video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.iris .ir-clock { position: absolute; left: 0; right: 0; top: 9vh; display: flex; justify-content: center; pointer-events: none; }
-.iris .ir-rise {
-  display: flex; flex-direction: column; align-items: center; gap: 1.1vw;
-  opacity: 0; filter: blur(18px); transform: translateY(2.2vw) scale(.98); transition: opacity .5s var(--ease-in), filter .5s var(--ease-in), transform .5s var(--ease-in);
-}
-.closed .iris .ir-rise { opacity: 1; filter: none; transform: none; transition: opacity 1.4s var(--ease-out) .2s, filter 1.4s var(--ease-out) .2s, transform 1.6s var(--ease-out) .2s; }
-/* 어떤 색 위에서도 읽히게: 흰 글자에 넓고 옅은 어둠을 깔고, 글자 둘레만 얇게 어둡게 */
-.iris .ir-time {
-  font: 200 13vw/.82 'Outfit', sans-serif; letter-spacing: -.02em; color: #fff; font-variant-numeric: tabular-nums;
-  text-shadow: 0 0 .06em rgba(0, 0, 0, .55), 0 .02em .3em rgba(0, 0, 0, .45);
-}
-.iris .ir-date {
-  font: 500 .9vw/1 'Plex Mono', monospace; letter-spacing: .5em; text-transform: uppercase; color: #fff;
-  padding: .55vw 1vw .55vw 1.5vw; background: rgba(5, 5, 6, .62); border-radius: 99px;
 }
 
 /* --- Court: 캔버스 그림 (court.js). 1분마다 새 그림이 위에 겹쳐 서서히 나타난다. --- */

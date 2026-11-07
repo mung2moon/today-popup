@@ -38,14 +38,6 @@
   --set-r: 2px; --set-r-in: 0px; --set-border: 0; --set-shadow: 0 0 0 .5px rgba(36, 22, 33, .12), 0 26px 44px -24px rgba(36, 22, 33, .5);
   --set-head: 'Instrument Serif', serif;
 }
-[data-theme="iris"] {
-  --set-bg: var(--ir-card); --set-ink: var(--ir-ink); --set-sub: var(--ir-sub); --set-line: var(--ir-rule);
-  --set-field: var(--ir-well); --set-acc: var(--ir-ink); --set-acc-ink: var(--ir-card);
-  --set-r: 3px; --set-r-in: 2px; --set-border: 0; --set-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), 0 0 0 .5px rgba(255, 255, 255, .08), 0 30px 60px -24px rgba(0, 0, 0, .8);
-  --set-head: 'IR Archivo', 'Pretendard Variable', sans-serif;
-}
-[data-theme="iris"] .settings { color-scheme: dark; }   /* 검은 판에 흰 기본 스크롤 막대가 튀지 않게 */
-[data-theme="iris"] .settings h2 { font-weight: 300; font-size: 24px; letter-spacing: -.01em; }
 [data-theme="viola"] .settings h2 { font-weight: 400; font-style: italic; font-size: 30px; letter-spacing: -.01em; }
 
 /* --- 설정 알약: 숨기기 알약과 같은 모양, 오른쪽 위 가장자리 ---------------------- */
@@ -177,10 +169,6 @@
 .t-gallery i { background: radial-gradient(ellipse 46% 80% at 50% 10%, rgba(255, 238, 205, .5), transparent 70%),
   linear-gradient(#3c6f8f, #c98a52) 50% 46% / 22% 46% no-repeat, linear-gradient(#c9a254, #6e5020) 50% 46% / calc(22% + 8px) calc(46% + 8px) no-repeat,
   linear-gradient(#26241f 74%, #161513 74%); }
-
-/* 물이 흐르는 CD: 무지개 띠 사이가 검다 */
-.t-iris i { background: repeating-radial-gradient(circle at 12% 110%, transparent 0 5px, rgba(0, 0, 0, .78) 6px 9px),
-  linear-gradient(115deg, #2b3bff, #00c2ff 30%, #1ee08a 48%, #f4e21c 64%, #ff8b1c 80%, #ff2f3c), #050506; }
 
 /* 흰 스튜디오의 보라색 차 */
 .t-viola i { background: url(wallpapers/viola.webp) 50% 62% / 150% auto no-repeat, #e2e1df; }
