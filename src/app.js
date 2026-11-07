@@ -330,6 +330,15 @@ window.__TAURI__.event?.listen('wall-ready', tellWall);
 // 설정 손잡이: 화면 오른쪽 위 구석의 작은 창(corner.html). 어느 테마든, 위젯이 숨어 있어도 여기서 설정을 연다.
 // 처음에는 배경 창을 만든 뒤에 만든다 (창 둘을 한꺼번에 만들면 가끔 시작하지 못했다)
 const BARE = ['gallery', 'court'];             // 판 없이 배경 위에 직접 그리는 테마
+// 위젯 없이 배경과 시계만 쓰는 테마 (README '앞으로 테마 만드는 원칙'). 평소엔 창을 거의 없애고, 설정을 열 때만 키운다
+const WALL_ONLY = ['frost'];
+const wallOnly = () => WALL_ONLY.includes(document.documentElement.dataset.theme);
+// 설정을 닫은 뒤 settings.js 가 부른다: 배경만 쓰는 테마면 다시 숨고 true (창 크기는 hide 가 정한다)
+window.afterSettings = () => {
+  if (!wallOnly() || stage.classList.contains('hidden')) return false;
+  hide();
+  return true;
+};
 let cornerOn = false;
 function tellCorner() {
   if (cornerOn) return;
@@ -366,8 +375,9 @@ async function hide() {
   await wait(450);
   if (!stage.classList.contains('hidden')) return;
   emptySheet();
-  // Gallery·Court 는 숨어도 배경의 글씨 자리를 눌러 다시 여므로 창 크기를 그대로 둔다
-  await place(...(BARE.includes(document.documentElement.dataset.theme) ? [openW(), openHeight()] : HIDDEN));
+  // Gallery·Court 는 숨어도 배경의 글씨 자리를 눌러 다시 여므로 창 크기를 그대로 둔다.
+  // 배경만 쓰는 테마는 다시 열 손잡이도 없으니 창을 거의 없앤다 (투명한 창이 바탕화면 아이콘을 가리지 않게)
+  await place(...(BARE.includes(document.documentElement.dataset.theme) ? [openW(), openHeight()] : wallOnly() ? [1, 1] : HIDDEN));
 }
 
 // 버튼으로 펼치기: 창을 먼저 늘리고 끝까지 펼친다
@@ -544,7 +554,7 @@ more.addEventListener('click', (e) => {
 // --- 테마 -------------------------------------------------------------------
 
 // 잠금을 풀 때마다 다음 테마로. 주소에 ?theme=이름 을 붙이면 그 테마로 고정 (미리보기용)
-const THEMES = ['livery', 'court', 'gallery', 'viola'];
+const THEMES = ['livery', 'court', 'gallery', 'viola', 'frost'];
 function nextTheme() {
   const fixed = new URLSearchParams(location.search).get('theme') || pinnedTheme;
   if (fixed && THEMES.includes(fixed)) return fixed;      // 지운 테마 이름이 설정에 남아 있으면 무시하고 순환
@@ -619,8 +629,10 @@ async function welcome(delay = 300) {
   refresh();                                    // 자리를 비운 사이 바뀐 WORKLOG 반영
   const cfg = await invoke('get_config').catch(() => null);
   if (cfg?.greet !== false) await intro($('name').textContent, delay);   // 설정에서 인사를 끄면 위젯만 내려온다
-  await open();
+  if (wallOnly()) await place(1, 1);            // 배경만 쓰는 테마: 인사 뒤에 위젯을 내리지 않는다
+  else await open();
   welcoming = false;
+  if (wallOnly()) tellWall();
   invoke('start_wall').catch(() => {}).finally(tellCorner);   // 아이콘 뒤 배경은 위젯이 자리 잡은 뒤에 (이미 있으면 그대로), 구석 손잡이는 그 뒤에
 }
 

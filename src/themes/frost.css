@@ -1,0 +1,30 @@
+/*
+ * FROST: 북극 연구기지 창문의 성에 (배경은 wall 의 frost.js). 위젯 판 없이 배경과 시계만 쓰는 테마 (README '앞으로 테마 만드는 원칙').
+ * 시계도 배경이 그린다 (성에 위에 손가락으로 쓴 시각). 여기서는 판·날개·더 보기·숨기기 손잡이를 모두 감춘다.
+ * 설정은 화면 오른쪽 위 구석 손잡이(corner.html)로 열고, 닫으면 창이 다시 사라진다 (app.js WALL_ONLY)
+ */
+[data-theme="frost"] {
+  --fr-ink: #e6edf5;
+  --fr-sub: rgba(230, 237, 245, .6);
+  --fr-hair: rgba(230, 237, 245, .14);
+  --fr-solid: #0c121b;
+  --fr-well: rgba(214, 230, 255, .05);   /* 설정 창(settings.css)이 쓰는 값들 */
+  background: transparent;
+}
+[data-theme="frost"] body { background: transparent; }
+
+[data-theme="frost"] .stage { width: 800px; }
+[data-theme="frost"] .panel-wrap { height: 150px; transform: none !important; opacity: 1 !important; transition: none !important; }
+[data-theme="frost"] .panel,
+[data-theme="frost"] .wing,
+[data-theme="frost"] .handle-row,
+[data-theme="frost"] .totop,
+[data-theme="frost"] .more,
+[data-theme="frost"] .hotzone,
+[data-theme="frost"] .tuck:not(.gear) { display: none !important; }
+[data-theme="frost"] .tuck.gear { opacity: 0 !important; pointer-events: none; }   /* 설정 창이 펼쳐져 나오는 자리로만 쓴다 */
+[data-theme="frost"] .settings { color-scheme: dark; }   /* 스크롤 막대도 어둡게 */
+
+/* 인사: 성에 낀 창 위에 차갑고 가는 글씨 */
+[data-theme="frost"] .intro h1 { font-weight: 200; color: #eef3f8; text-shadow: 0 2px 18px rgba(4, 10, 20, .55); }
+[data-theme="frost"] .intro p { color: rgba(238, 243, 248, .8); letter-spacing: .02em; text-shadow: 0 2px 12px rgba(4, 10, 20, .6); }

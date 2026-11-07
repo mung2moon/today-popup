@@ -14,7 +14,7 @@ function settingsHeight() {
   return setOpen ? 24 - 16 + parseFloat(getComputedStyle(sheet).getPropertyValue('--set-h')) + 48 : 0;
 }
 
-const THEME_NAMES = [['livery', 'Livery 121'], ['court', 'Court'], ['gallery', 'Gallery'], ['viola', 'Viola'], ['', '돌아가며']];
+const THEME_NAMES = [['livery', 'Livery 121'], ['court', 'Court'], ['gallery', 'Gallery'], ['viola', 'Viola'], ['frost', 'Frost'], ['', '돌아가며']];
 const ROOM = window.GALLERY_ROOM;
 const ROOM_ROWS = [['wall', '벽'], ['floor', '바닥'], ['light', '조명'], ['paint', '벽 색'], ['brush', '붓질']];
 const showRoom = () => !cfg.theme || cfg.theme === 'gallery';   // 돌아가며 쓸 때도 Gallery 가 나온다
@@ -265,7 +265,7 @@ function closeSettings(now = false) {
   sheet.classList.remove('on');
   stage.classList.remove('setting');
   if (now) { sheet.hidden = true; return fitWindow(); }
-  setTimeout(() => { if (!setOpen) { sheet.hidden = true; fitWindow(); } }, 450);
+  setTimeout(() => { if (!setOpen) { sheet.hidden = true; if (!window.afterSettings?.()) fitWindow(); } }, 450);   // 배경만 쓰는 테마는 다시 숨는다
 }
 
 gear.addEventListener('click', openSettings);
