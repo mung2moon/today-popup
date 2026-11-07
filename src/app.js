@@ -542,7 +542,7 @@ more.addEventListener('click', (e) => {
 // --- 테마 -------------------------------------------------------------------
 
 // 잠금을 풀 때마다 다음 테마로. 주소에 ?theme=이름 을 붙이면 그 테마로 고정 (미리보기용)
-const THEMES = ['livery', 'court', 'gallery', 'viola'];
+const THEMES = ['livery', 'court', 'gallery', 'viola', 'iris'];
 function nextTheme() {
   const fixed = new URLSearchParams(location.search).get('theme') || pinnedTheme;
   if (fixed && THEMES.includes(fixed)) return fixed;      // 지운 테마 이름이 설정에 남아 있으면 무시하고 순환

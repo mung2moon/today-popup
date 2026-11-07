@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>iris water</title>
+<style>
+  html, body { margin: 0; background: #000; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: auto; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+/*
+ * Iris 테마 배경: 물이 흐르는 CD 를 아주 가까이서 찍은 장면을 그린다. make_iris_video.mjs 가 한 프레임씩 찍어 반복 영상으로 굽는다.
+ *
+ * CD 의 홈(1.6 µm 간격)은 회절 격자라서, 빛과 눈의 방향이 정하는 파장 하나만 눈으로 돌려보낸다.
+ *   s = 그 자리에서 눈에 오는 파장(nm). 400 아래·700 위는 보이지 않아 검게 된다
+ *   물 표면이 기울면 빛이 꺾여 s 가 기울기만큼 밀린다 → 물결 모양대로 무지개 띠가 휘고, 띠가 보이는 범위를 넘으면 검은 틈이 된다
+ *   b = 빛이 홈의 방향과 얼마나 어긋났는지. 어긋날수록 어둡다
+ *
+ * 장면 셋(사진 2·4·5번)을 값 묶음으로 두고 한 바퀴(LOOP 초) 동안 차례로 옮겨 간다. 시간에 따라 움직이는 것은 모두
+ * 주기가 LOOP 를 나누어떨어지게 해서, 마지막 프레임 다음이 첫 프레임과 그대로 이어진다.
+ *
+ * 주소: ?w=1920&h=1200 그림 크기, &scene=0|1|2 한 장면에 멈춤, &t=초 그 순간, &play=1 실시간 재생
+ */
+const LOOP = 90;
+const q = new URLSearchParams(location.search);
+const W = +q.get('w') || 1440, H = +q.get('h') || 900;
+
+// --- 장면 ------------------------------------------------------------------
+// s0 가운데 파장, gs 화면을 가로지르는 파장 기울기 (nm / 화면 높이), ks 물 기울기 → 파장, sdir 그 방향
+// m0·gm·km·mdir·sig: 어긋남(밝기). flow 흘러내리는 물, ring 한 점에서 계속 퍼지는 동심원, drop 이따금 떨어지는 물방울, swell 큰 너울, fine 잔물결
+const SCENES = [
+  // 2번: 흘러내리는 물. 빨강·주황이 대부분이고 기울어진 자리만 노랑·초록·파랑, 너무 붉은 쪽은 검게 빠진다
+  { s0: 635, gs: [70, 30], ks: 150, sdir: [1, .25], m0: 0, gm: [.4, .6], km: .8, mdir: [.3, 1], sig: 1.0, dark: .9, speck: 0,
+    flow: 1, flowM: [0, 1, -9], ring: 0, drop: 0, swell: .4, fine: .5, ringC: [-.55, -.35], ringK: 48, glint: .9, bub: .15, o2: .2, expo: 1 },
+  // 4번: 거의 잔잔한 물. 화면을 대각선으로 가로지르는 무지개(오른쪽 위 빨강 → 왼쪽 아래 파랑), 오른쪽 위만 일렁이고, 가는 동심원과 기포
+  { s0: 560, gs: [125, 115], ks: 110, sdir: [.7, .7], m0: 0, gm: [-.2, .1], km: .5, mdir: [1, 0], sig: 1.5, dark: .25, speck: 10,
+    flow: .7, flowM: [.6, .8, .32], ring: 0, drop: 1, swell: .5, fine: .4, ringC: [-.55, -.35], ringK: 48, glint: .45, bub: .85, o2: .1, expo: 1.05 },
+  // 5번: 왼쪽 아래에서 퍼지는 동심원 물결. 가운데는 잔잔한 청록, 바깥은 파랑·초록 띠 사이가 검고, 오른쪽은 주황
+  { s0: 555, gs: [95, 55], ks: 240, sdir: [.85, .5], m0: .9, gm: [.1, .45], km: 3.0, mdir: [.85, .5], sig: .75, dark: .3, speck: 0,
+    flow: .25, flowM: [0, -1, .35], ring: 1, drop: .15, swell: .3, fine: .3, ringC: [-.6, -.4], ringK: 72, glint: .8, bub: .1, o2: .25, expo: 1.45 },
+];
+// 한 바퀴: [장면, 머무는 끝 시각]. 머문 뒤 다음 장면까지 MORPH 초 동안 옮겨 간다
+const HOLD = [[0, 20], [1, 50], [2, 80]], MORPH = 10;
+
+const smoother = (x) => x * x * x * (x * (x * 6 - 15) + 10);
+function paramsAt(t) {
+  if (q.has('scene')) return SCENES[+q.get('scene')];
+  t = ((t % LOOP) + LOOP) % LOOP;
+  // 머무는 구간: 0~20 장면0, 30~50 장면1, 60~80 장면2. 사이 10초씩 옮겨 감 (80~90 은 장면2 → 장면0)
+  let a = 0, b = 0, k = 0;
+  if (t < 20) { a = b = 0; } else if (t < 30) { a = 0; b = 1; k = (t - 20) / MORPH; }
+  else if (t < 50) { a = b = 1; } else if (t < 60) { a = 1; b = 2; k = (t - 50) / MORPH; }
+  else if (t < 80) { a = b = 2; } else { a = 2; b = 0; k = (t - 80) / MORPH; }
+  return mix(SCENES[a], SCENES[b], smoother(k));
+}
+function mix(A, B, k) {
+  const o = {};
+  for (const key in A) o[key] = Array.isArray(A[key]) ? A[key].map((v, i) => v + (B[key][i] - v) * k) : A[key] + (B[key] - A[key]) * k;
+  return o;
+}
+
+// --- 셰이더 ----------------------------------------------------------------
+const FS = `#version 300 es
+precision highp float;
+uniform vec2 uRes;
+uniform float uT, uLoop;
+uniform float uS0, uKs, uM0, uKm, uSig, uFlow, uRing, uDrop, uSwell, uFine, uRingK, uGlint, uBub, uO2, uExpo;
+uniform vec2 uGs, uSdir, uGm, uMdir, uRingC;
+uniform vec3 uFlowM;
+uniform float uDark, uSpeck;
+out vec4 o;
+const float TAU = 6.2831853;
+
+// 주기가 한 바퀴를 나누어떨어지는 각속도 (한 바퀴에 n 번)
+float w(float n) { return TAU * n / uLoop; }
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+
+// 3D simplex noise (Stefan Gustavson / Ashima Arts, MIT)
+vec3 m289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+vec4 m289(vec4 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+vec4 perm(vec4 x) { return m289(((x * 34.0) + 10.0) * x); }
+float snoise(vec3 v) {
+  const vec2 C = vec2(1.0 / 6.0, 1.0 / 3.0);
+  vec3 i = floor(v + dot(v, C.yyy)), x0 = v - i + dot(i, C.xxx);
+  vec3 g = step(x0.yzx, x0.xyz), l = 1.0 - g, i1 = min(g.xyz, l.zxy), i2 = max(g.xyz, l.zxy);
+  vec3 x1 = x0 - i1 + C.xxx, x2 = x0 - i2 + C.yyy, x3 = x0 - 0.5;
+  i = m289(i);
+  vec4 p = perm(perm(perm(i.z + vec4(0.0, i1.z, i2.z, 1.0)) + i.y + vec4(0.0, i1.y, i2.y, 1.0)) + i.x + vec4(0.0, i1.x, i2.x, 1.0));
+  vec4 j = p - 49.0 * floor(p * (1.0 / 49.0)), x_ = floor(j * (1.0 / 7.0)), y_ = floor(j - 7.0 * x_);
+  vec4 x = (x_ * 2.0 + 0.5) / 7.0 - 1.0, y = (y_ * 2.0 + 0.5) / 7.0 - 1.0, h = 1.0 - abs(x) - abs(y);
+  vec4 b0 = vec4(x.xy, y.xy), b1 = vec4(x.zw, y.zw), s0 = floor(b0) * 2.0 + 1.0, s1 = floor(b1) * 2.0 + 1.0, sh = -step(h, vec4(0.0));
+  vec4 a0 = b0.xzyw + s0.xzyw * sh.xxyy, a1 = b1.xzyw + s1.xzyw * sh.zzww;
+  vec3 p0 = vec3(a0.xy, h.x), p1 = vec3(a0.zw, h.y), p2 = vec3(a1.xy, h.z), p3 = vec3(a1.zw, h.w);
+  vec4 nr = inversesqrt(vec4(dot(p0, p0), dot(p1, p1), dot(p2, p2), dot(p3, p3)));
+  p0 *= nr.x; p1 *= nr.y; p2 *= nr.z; p3 *= nr.w;
+  vec4 m = max(0.5 - vec4(dot(x0, x0), dot(x1, x1), dot(x2, x2), dot(x3, x3)), 0.0); m = m * m;
+  return 105.0 * dot(m * m, vec4(dot(p0, x0), dot(p1, x1), dot(p2, x2), dot(p3, x3)));
+}
+// 한 바퀴가 이어지는 noise: 지금 것과 한 바퀴 전 것을 시간에 따라 섞는다. 흐름 v 로 흘러가고, ev 로 모양이 바뀐다
+float lnoise(vec2 p, vec2 v, float ev, float t) {
+  float a = t / uLoop;
+  float n0 = snoise(vec3(p + v * t, ev * t)), n1 = snoise(vec3(p + v * (t - uLoop), ev * (t - uLoop)));
+  return (n0 * (1.0 - a) + n1 * a) * inversesqrt((1.0 - a) * (1.0 - a) + a * a);
+}
+
+// 흘러내리는 물: 세로로 늘어진 물줄기 덩어리(가장자리가 가파르다)가 내려가고, 아래쪽엔 가로로 줄지은 잔물결
+float flow(vec2 p, float t) {
+  vec2 q = p * vec2(6.0, 2.6);
+  float n = lnoise(q, vec2(0.0, 0.26), 0.08, t) + 0.3 * lnoise(q * 1.8 + 7.0, vec2(0.0, 0.5), 0.12, t);
+  float h = smoothstep(-0.7, 0.7, n);                         // 물줄기: 위가 둥글고 가장자리로 갈수록 가파르다
+  vec2 r = p * vec2(9.0, 20.0);
+  h += 0.18 * lnoise(r, vec2(0.0, 1.6), 0.25, t) * smoothstep(0.3, -0.5, p.y + 0.15 * sin(3.0 * p.x));
+  return h * 0.045;
+}
+// 한 점에서 계속 퍼지는 동심원 (물줄기가 떨어지는 자리). 가운데는 잔잔하고, 둥근 모양이 조금씩 흔들린다
+float ring(vec2 p, float t) {
+  vec2 d = p - uRingC; float r = length(d);
+  r += 0.012 * lnoise(p * 2.0, vec2(0.0), 0.12, t);
+  float ph = uRingK * r * (1.0 - 0.12 * r) - w(24.0) * t;
+  float env = smoothstep(0.16, 0.36, r) * exp(-0.6 * max(r - 0.4, 0.0));
+  float c = sin(ph);
+  return env * (sign(c) * pow(abs(c), 0.6) + 0.3 * sin(2.0 * ph + 1.3)) * 0.008;   // 마루가 조금 뾰족한 물결
+}
+// 이따금 떨어지는 물방울: 고리 묶음이 퍼지며 사라진다. 한 바퀴 안에 다 사라져야 이음매가 없다
+float drops(vec2 p, float t) {
+  float h = 0.0;
+  for (int i = 0; i < 9; i++) {
+    float fi = float(i);
+    float t0 = uLoop * (fi + 0.6 * hash(vec2(fi, 3.7))) / 9.0;
+    vec2 c = vec2(hash(vec2(fi, 1.3)) * 1.7 - 0.85, hash(vec2(fi, 8.1)) * 1.0 - 0.5);
+    float tau = mod(t - t0, uLoop);
+    float r = length(p - c), R = 0.07 * tau + 0.02;
+    float env = exp(-tau / 5.0) * smoothstep(R + 0.02, R - 0.04, r) * exp(-max(R - r, 0.0) * 9.0);
+    h += env * sin(110.0 * (r - R)) * 0.02;
+  }
+  return h;
+}
+float swell(vec2 p, float t) { return 0.05 * lnoise(p * 1.6, vec2(0.05, 0.03), 0.06, t); }
+float fine(vec2 p, float t) { return 0.0015 * lnoise(p * 22.0, vec2(0.0, 0.6), 0.4, t); }
+float height(vec2 p, float t) {
+  float mask = smoothstep(-0.25, 0.25, dot(p, normalize(uFlowM.xy)) - uFlowM.z);
+  return uFlow * mask * flow(p, t) + uRing * ring(p, t) + uDrop * drops(p, t) + uSwell * swell(p, t) + uFine * fine(p, t);
+}
+
+// 파장 → 눈에 보이는 색 (사진에 찍힌 채도로). 400 아래·700 위는 검다
+vec3 spec(float l) {
+  const int N = 13;
+  float L[N] = float[N](380., 410., 440., 465., 490., 515., 545., 570., 595., 625., 660., 700., 735.);
+  vec3 C[N] = vec3[N](vec3(0), vec3(.06, 0., .28), vec3(.05, .1, .95), vec3(0., .38, 1.), vec3(0., .82, .95), vec3(.08, .95, .4),
+                      vec3(.5, 1., .06), vec3(1., .93, 0.), vec3(1., .55, 0.), vec3(1., .17, 0.), vec3(.85, .02, 0.), vec3(.3, 0., 0.), vec3(0));
+  if (l <= L[0] || l >= L[N - 1]) return vec3(0);
+  for (int i = 0; i < N - 1; i++) if (l < L[i + 1]) return mix(C[i], C[i + 1], (l - L[i]) / (L[i + 1] - L[i]));
+  return vec3(0);
+}
+
+// 물 위의 기포: 칸마다 하나씩 있을 수도 있고, 제자리에서 조금씩 흔들린다. 은빛 몸통, 어두운 테, 빛이 맺힌 점
+vec4 bubbles(vec2 p, float t) {
+  vec4 acc = vec4(0);
+  for (int layer = 0; layer < 2; layer++) {
+    float cs = layer == 0 ? 0.09 : 0.2;
+    vec2 g = floor(p / cs), f = p / cs - g;
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+      vec2 cell = g + vec2(i, j);
+      float hsh = hash(cell + float(layer) * 17.0);
+      if (hsh > uBub * (layer == 0 ? 0.35 : 0.3)) continue;
+      vec2 c = (cell + 0.2 + 0.6 * vec2(hash(cell + 3.1), hash(cell + 5.7))) * cs;
+      c += 0.004 * vec2(sin(w(1.0 + floor(hsh * 3.0)) * t + hsh * 6.0), cos(w(2.0) * t + hsh * 9.0));
+      float rad = layer == 0 ? 0.003 + 0.006 * hash(cell + 9.9) : 0.008 + 0.012 * hash(cell + 9.9);
+      vec2 d = (p - c) / rad; float r = length(d);
+      if (r > 1.3) continue;
+      float body = smoothstep(1.0, 0.9, r);
+      float rim = smoothstep(0.5, 0.97, r) * body;
+      float spot = smoothstep(0.3, 0.05, length(d - vec2(-0.32, 0.38)));
+      float lower = smoothstep(0.2, 0.9, -d.y) * body * 0.35;           // 아래쪽에 맺히는 반사
+      float shade = smoothstep(1.3, 1.0, r) * (1.0 - body);
+      acc = max(acc, vec4(vec3(0.16 + 0.5 * rim * rim + 1.6 * spot + lower), body * 0.9 + shade * 0.55));
+    }
+  }
+  return acc;
+}
+
+void main() {
+  vec2 frag = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y);
+  vec2 p = (frag - 0.5 * uRes) / uRes.y; p.y = -p.y;
+  float t = uT;
+  float e = 0.75 / uRes.y;
+  float hx1 = height(p + vec2(e, 0), t), hx0 = height(p - vec2(e, 0), t), hy1 = height(p + vec2(0, e), t), hy0 = height(p - vec2(0, e), t);
+  vec2 g = vec2(hx1 - hx0, hy1 - hy0) / (2.0 * e);
+
+  // 파장: 화면을 가로지르는 기울기 + 물이 기운 만큼 + 아주 잔 반짝임(물에 뜬 먼지·작은 물방울)
+  float sp = (hash(floor(frag / 1.5) + floor(t * 30.0) * 0.0) - 0.5);
+  float s = uS0 + dot(uGs, p) + uKs * dot(g, normalize(uSdir)) + uSpeck * sp;
+  // 어긋남: 화면 위치 + 물 기울기 + 천천히 떠도는 어두운 얼룩
+  float m = uM0 + dot(uGm, p) + uKm * dot(g, normalize(uMdir)) + uDark * lnoise(p * 1.4 + 3.0, vec2(0.0, 0.18), 0.05, t);
+  float b = exp(-m * m / (uSig * uSig));
+  vec3 col = (spec(s) + uO2 * spec(0.5 * s)) * b;
+
+  // 물결의 은빛 반사: 표면이 한쪽으로 크게 기운 가장자리만 빛을 바로 돌려보내 가는 선으로 빛난다
+  // (빛을 향해 가파르게 기운 쪽만: 물줄기·물결 마루의 한쪽 가장자리가 은빛으로 젖어 보인다)
+  float ds = dot(g, normalize(vec2(-0.55, 0.8)));
+  float gl = smoothstep(0.75, 1.7, ds);
+  col = mix(col, vec3(0.86, 0.9, 0.97), uGlint * gl * 0.8);
+
+  vec4 bu = bubbles(p, t);
+  col = mix(col, bu.rgb + col * 0.3, bu.a * min(uBub * 2.0, 1.0));
+
+  col *= uExpo;
+  col *= 1.0 - 0.25 * dot(p * vec2(0.75, 1.1), p * vec2(0.75, 1.1));
+  col = col / (1.0 + 0.18 * max(col - 0.8, 0.0));
+  o = vec4(clamp(col, 0.0, 1.0), 1.0);
+}`;
+const VS = `#version 300 es
+in vec2 a; void main() { gl_Position = vec4(a, 0, 1); }`;
+
+const cv = document.getElementById('c');
+cv.width = W; cv.height = H;
+const gl = cv.getContext('webgl2', { preserveDrawingBuffer: true, antialias: false });
+function sh(type, src) {
+  const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  return s;
+}
+const pr = gl.createProgram();
+gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr);
+if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
+gl.useProgram(pr);
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+const loc = gl.getAttribLocation(pr, 'a'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+const U = (n) => gl.getUniformLocation(pr, n);
+const NAMES = { s0: 'uS0', gs: 'uGs', ks: 'uKs', sdir: 'uSdir', m0: 'uM0', gm: 'uGm', km: 'uKm', mdir: 'uMdir', sig: 'uSig', flow: 'uFlow', ring: 'uRing',
+  drop: 'uDrop', swell: 'uSwell', fine: 'uFine', ringC: 'uRingC', flowM: 'uFlowM', dark: 'uDark', speck: 'uSpeck', ringK: 'uRingK', glint: 'uGlint', bub: 'uBub', o2: 'uO2', expo: 'uExpo' };
+
+window.renderAt = (t, over) => {
+  const P = Object.assign({}, paramsAt(t), over || {});
+  gl.viewport(0, 0, W, H);
+  gl.uniform2f(U('uRes'), W, H); gl.uniform1f(U('uT'), t); gl.uniform1f(U('uLoop'), LOOP);
+  for (const k in NAMES) { const v = P[k], u = U(NAMES[k]); !Array.isArray(v) ? gl.uniform1f(u, v) : v.length === 3 ? gl.uniform3f(u, ...v) : gl.uniform2f(u, ...v); }
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+};
+// 지금 그림을 위에서 아래 순서의 RGB 로 읽어 base64 로 (굽는 스크립트가 ffmpeg 에 그대로 넣는다)
+const buf = new Uint8Array(W * H * 4);
+window.readFrame = () => {
+  gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+  const rgb = new Uint8Array(W * H * 3);
+  for (let y = 0; y < H; y++) {
+    const src = (H - 1 - y) * W * 4, dst = y * W * 3;
+    for (let x = 0; x < W; x++) { rgb[dst + x * 3] = buf[src + x * 4]; rgb[dst + x * 3 + 1] = buf[src + x * 4 + 1]; rgb[dst + x * 3 + 2] = buf[src + x * 4 + 2]; }
+  }
+  let s = ''; const CH = 0x8000;
+  for (let i = 0; i < rgb.length; i += CH) s += String.fromCharCode.apply(null, rgb.subarray(i, i + CH));
+  return btoa(s);
+};
+window.LOOP = LOOP;
+window.SCENES = SCENES;
+
+if (q.get('play') === '1') {
+  const t0 = performance.now() - (+q.get('t') || 0) * 1000;
+  const loop = () => { window.renderAt(((performance.now() - t0) / 1000) % LOOP); requestAnimationFrame(loop); };
+  loop();
+} else window.renderAt(+q.get('t') || 0);
+</script>
+</body>
+</html>

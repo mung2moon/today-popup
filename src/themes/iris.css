@@ -1,0 +1,239 @@
+/*
+ * IRIS: 물이 흘러내리는 CD 를 아주 가까이 찍은 무지개 영상을 아이콘 뒤 배경으로 쓰는 테마 (배경은 wall.css 의 Iris).
+ * 위젯은 그 CD 의 케이스 뒷면 속지(트레이 카드)다. 무지개 위에 검은 무광 종이 세 장:
+ * 왼쪽 프로젝트 | 가운데 (세로 등줄 · 시각 · 트랙 목록) | 오른쪽 지금 재생 중.
+ * 할 일은 트랙 목록처럼 번호 · 제목 · 작은 디스크(체크 칸). 끝내면 디스크가 무지개로 빛난다.
+ * 색은 검정·흰색·회색만 쓰고, 무지개는 CD 의 데이터 면처럼 아주 가는 줄과 작은 디스크에만 쓴다 (배경이 이미 무지개라서)
+ */
+@font-face { font-family: 'IR Archivo'; font-weight: 100 900; font-stretch: 62% 125%; font-display: block; src: url(../fonts/ArchivoVar.woff2) format('woff2'); }
+@font-face { font-family: 'Plex Mono'; font-weight: 400; font-display: block; src: url(../fonts/PlexMono.woff2) format('woff2'); }
+@font-face { font-family: 'Plex Mono'; font-weight: 500; font-display: block; src: url(../fonts/PlexMono-Medium.woff2) format('woff2'); }
+
+[data-theme="iris"] {
+  --ir-card: #0b0b0d;
+  --ir-ink: #f3f3f5;
+  --ir-sub: #a2a2ac;                 /* 카드 위 7.6:1 */
+  --ir-dim: #73737d;                 /* 4.2:1. 꾸밈 글자(번호·줄 머리)에만 */
+  --ir-rule: rgba(255, 255, 255, .1);
+  --ir-well: rgba(255, 255, 255, .06);
+  /* CD 데이터 면의 무지개. 배경 영상과 같은 순서(파랑 → 빨강) */
+  --ir-spec: linear-gradient(90deg, #3d4dff, #00c2ff 20%, #1ee08a 40%, #f4e21c 60%, #ff8b1c 80%, #ff2f3c);
+  --ir-disc: conic-gradient(from 210deg, #3d4dff, #00c2ff, #1ee08a, #f4e21c, #ff8b1c, #ff2f3c, #b14cff, #3d4dff);
+  --ir-pad: 18px;
+  --ir-head: 36px;
+  --ir-sans: 'IR Archivo', 'Pretendard Variable', sans-serif;
+  --mono: 'Plex Mono', 'Pretendard Variable', monospace;
+  --sk-base: rgba(255, 255, 255, .06);
+  --sk-hi: rgba(255, 255, 255, .16);
+  color: var(--ir-ink);
+}
+[data-theme="iris"] body { color: var(--ir-ink); }
+
+/* --- 종이 세 장: 각지고, 위쪽 가장자리에 CD 처럼 가는 무지개 줄 하나 ------------------------------------------ */
+[data-theme="iris"] .stage { width: 1180px; }
+[data-theme="iris"] .panel-wrap { display: grid; grid-template-columns: 236px 1fr 236px; gap: 10px; align-items: stretch; }
+[data-theme="iris"] .wing { display: flex; flex-direction: column; contain: size; }
+[data-theme="iris"] .tuck.gear { right: calc(236px + 10px + 22px); }
+[data-theme="iris"] .glass {
+  padding: 0 var(--ir-pad) var(--ir-pad); border: 0; border-radius: 3px;
+  background: var(--ir-spec) 0 0 / 100% 1px no-repeat, var(--ir-card);
+  box-shadow: 0 0 0 .5px rgba(255, 255, 255, .08), 0 2px 3px rgba(0, 0, 0, .35), 0 30px 60px -24px rgba(0, 0, 0, .75);
+}
+
+/* 칸 머리: 고정폭 대문자 + 아래 가는 줄 (세 장이 같은 높이라 한 줄로 이어 보인다) */
+[data-theme="iris"] .card h2,
+[data-theme="iris"] .greet,
+[data-theme="iris"] .mu-head {
+  height: var(--ir-head); margin: 0 calc(-1 * var(--ir-pad)) 14px; padding: 0 var(--ir-pad);
+  display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--ir-rule);
+  font: 500 10px/1 var(--mono); letter-spacing: .24em; text-transform: uppercase; color: var(--ir-sub); opacity: 1;
+}
+[data-theme="iris"] .card h2 { font-size: 0; }
+[data-theme="iris"] .card h2::after { content: attr(data-en); font-size: 10px; letter-spacing: .24em; }
+/* 머리 앞의 작은 디스크 표시 */
+[data-theme="iris"] .card h2::before, [data-theme="iris"] .mu-head::before {
+  content: ''; flex: none; width: 9px; height: 9px; border-radius: 50%;
+  background: radial-gradient(circle, var(--ir-card) 0 22%, transparent 24%), var(--ir-disc);
+}
+
+/* --- 가운데 판: 세로 등줄 | 인사·시각·남은 개수 | 트랙 목록 ---------------------------------------------- */
+[data-theme="iris"] .panel { grid-template-columns: 30px 220px 1fr; gap: 0; padding: 0; }
+/* 등줄: 케이스 옆면에 끼우는 띠처럼 세로 글씨 */
+[data-theme="iris"] .panel::before {
+  content: 'TODAY  ·  SIDE A  ·  TRACKLIST'; writing-mode: vertical-rl; rotate: 180deg;
+  display: flex; align-items: center; justify-content: center; white-space: nowrap; overflow: hidden;
+  font: 500 9.5px/1 var(--mono); letter-spacing: .32em; color: var(--ir-dim);
+  border-left: 1px solid var(--ir-rule);      /* 돌려 놓아서 왼쪽 줄이 판 안쪽(오른쪽)에 온다 */
+}
+[data-theme="iris"] .hello { padding: 0 var(--ir-pad) var(--ir-pad); box-shadow: inset -1px 0 var(--ir-rule); }
+[data-theme="iris"] .greet { display: block; line-height: calc(var(--ir-head) - 1px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+[data-theme="iris"] .greet b { font-weight: 500; color: var(--ir-ink); }
+[data-theme="iris"] .clock {
+  margin-top: 2px; font: 200 80px/.9 'Outfit', sans-serif; letter-spacing: -.035em; color: var(--ir-ink); font-variant-numeric: tabular-nums;
+}
+/* 쌍점만 무지개: 빛을 받은 홈처럼 */
+[data-theme="iris"] .clock .c { background: var(--ir-spec); -webkit-background-clip: text; background-clip: text; color: transparent; }
+[data-theme="iris"] .date { margin-top: 10px; font: 500 10.5px/1.4 var(--mono); letter-spacing: .2em; text-transform: uppercase; color: var(--ir-ink); }
+[data-theme="iris"] .weather { margin-top: 14px; gap: 10px; min-height: 0; }
+[data-theme="iris"] .weather svg { width: 24px; height: 24px; stroke: var(--ir-ink); stroke-width: 1.3; }
+[data-theme="iris"] .weather .temp { font: 300 30px/1 'Outfit', sans-serif; letter-spacing: -.02em; color: var(--ir-ink); }
+[data-theme="iris"] .weather .desc { font: 400 10.5px/1.45 var(--mono); letter-spacing: .04em; color: var(--ir-sub); }
+[data-theme="iris"] .headline { display: none; }
+/* 남은 개수: 큰 가는 숫자 + 고정폭 말, 그 아래 무지개 진행 줄 (끝낸 만큼 무지개가 차오른다) */
+[data-theme="iris"] .count {
+  display: flex; align-items: baseline; gap: 8px; margin-top: auto; padding-top: 18px;
+  font: 500 10px/1 var(--mono); letter-spacing: .2em; text-transform: uppercase; color: var(--ir-sub);
+}
+[data-theme="iris"] .count b { font: 200 46px/.8 'Outfit', sans-serif; letter-spacing: -.02em; color: var(--ir-ink); }
+[data-theme="iris"] .count .done { display: flex; align-items: baseline; gap: 6px; margin-left: auto; }
+[data-theme="iris"] .count .done b { font-size: 22px; font-weight: 300; }
+[data-theme="iris"] .progress { display: block; height: 2px; margin-top: 12px; background: var(--ir-well); overflow: hidden; }
+[data-theme="iris"] .progress i { display: block; height: 100%; background: var(--ir-spec) 0 0 / 196px 100%; transition: width .6s var(--ease-out); }
+
+[data-theme="iris"] .card { background: none; border-radius: 0; box-shadow: none; padding: 0 var(--ir-pad); min-width: 0; }
+/* 목록이 길면 판 안에서 굴린다. 아래 여백을 두어 흐려지는 끝줄이 판 가장자리에 잘려 보이지 않게 */
+[data-theme="iris"] .panel .card.todo { padding-bottom: 14px; }
+
+/* 트랙 목록: 번호 · 제목 · 디스크 */
+[data-theme="iris"] .todo ul { counter-reset: ir-track; max-height: 236px; margin: -4px calc(-1 * var(--ir-pad)) 0; padding: 0 var(--ir-pad); }
+[data-theme="iris"] .todo li {
+  gap: 12px; align-items: baseline; min-height: 0; padding: 7px 0; border-radius: 0;
+  font: 400 13.5px/1.45 var(--ir-sans); color: var(--ir-ink); border-bottom: 1px solid rgba(255, 255, 255, .05);
+}
+[data-theme="iris"] .todo li:not(.group) { counter-increment: ir-track; }
+[data-theme="iris"] .todo li:not(.group)::before {
+  content: counter(ir-track, decimal-leading-zero); flex: none; width: 18px;
+  font: 500 10px/1 var(--mono); letter-spacing: .04em; color: var(--ir-dim);
+}
+[data-theme="iris"] .todo li .t { flex: 1; min-width: 0; }
+[data-theme="iris"] .todo li:hover { background: none; }
+[data-theme="iris"] .todo li:hover .t { color: #fff; }
+[data-theme="iris"] .todo li:hover::before { color: var(--ir-ink); }
+[data-theme="iris"] .todo li.group {
+  padding: 14px 0 4px; border-bottom: 0; font: 500 10px/1 var(--mono); letter-spacing: .2em; text-transform: uppercase; color: var(--ir-sub);
+}
+[data-theme="iris"] .todo li.group:first-child { padding-top: 2px; }
+/* 체크 칸 = 작은 디스크. 비어 있으면 회색 테의 디스크, 끝내면 무지개 디스크가 한 바퀴 돌며 나타난다 */
+[data-theme="iris"] .box {
+  order: 2; position: relative; width: 16px; height: 16px; border-radius: 50%; align-self: center; border: 0;
+  background: radial-gradient(circle, var(--ir-card) 0 18%, rgba(255, 255, 255, .28) 20% 26%, transparent 28%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .35);
+}
+[data-theme="iris"] .box::after {
+  content: ''; position: absolute; inset: 0; border-radius: 50%;
+  background: radial-gradient(circle, var(--ir-card) 0 18%, transparent 20%), var(--ir-disc);
+  opacity: 0; transform: rotate(-120deg) scale(.6); transition: opacity .3s var(--ease-out), transform .6s var(--ease-out);
+}
+[data-theme="iris"] .box svg { display: none; }
+[data-theme="iris"] .todo li.done .box { background: none; border: 0; box-shadow: none; }
+[data-theme="iris"] .todo li.done .box::after { opacity: 1; transform: none; }
+[data-theme="iris"] .todo li.done::before { color: var(--ir-sub); }
+[data-theme="iris"] .todo li.done .t { color: var(--ir-dim); text-decoration: line-through 1px rgba(255, 255, 255, .4); }
+[data-theme="iris"] .todo b { font-weight: 600; }
+[data-theme="iris"] .todo code { font-family: var(--mono); font-size: 11.5px; background: var(--ir-well); border-radius: 2px; }
+[data-theme="iris"] .empty { padding: 4px 0 12px; font: 300 18px/1.35 'Outfit', sans-serif; color: var(--ir-sub); }
+
+/* --- 왼쪽 장: 프로젝트. 상태는 작은 점 + 고정폭 말 ------------------------------------------------------ */
+[data-theme="iris"] .wing .card.projects { padding: 0; }
+[data-theme="iris"] .wing .card.projects h2 { padding: 0 var(--ir-pad); margin-bottom: 10px; }
+[data-theme="iris"] .projects ul { margin: 0 calc(-1 * var(--ir-pad)); padding: 0 var(--ir-pad); }
+[data-theme="iris"] .projects li {
+  min-height: 0; padding: 6px 0; border-radius: 0; gap: 10px; font: 400 12.5px/1.4 var(--ir-sans); color: var(--ir-ink);
+  border-bottom: 1px solid rgba(255, 255, 255, .05);
+}
+[data-theme="iris"] .projects li:hover { background: none; color: #fff; }
+[data-theme="iris"] .projects .s {
+  display: inline-flex; align-items: center; gap: 6px; padding: 0; border-radius: 0; background: none;
+  font: 500 9.5px/1 var(--mono); letter-spacing: .06em; color: var(--ir-sub);
+}
+[data-theme="iris"] .projects .s::before { content: ''; width: 6px; height: 6px; flex: none; border-radius: 50%; box-shadow: inset 0 0 0 1px currentColor; }
+[data-theme="iris"] .s.active { color: var(--ir-ink); }
+[data-theme="iris"] .s.active::before { background: var(--ir-disc); box-shadow: none; }
+[data-theme="iris"] .s.wait { color: #ffc27a; }
+[data-theme="iris"] .s.wait::before { background: currentColor; }
+[data-theme="iris"] .s.plan { color: var(--ir-sub); }
+[data-theme="iris"] .s.paused, [data-theme="iris"] .s.done { color: var(--ir-dim); }
+[data-theme="iris"] .s.done::before { background: currentColor; }
+[data-theme="iris"] .wing-soon { color: var(--ir-sub); border: 1px dashed var(--ir-rule); border-radius: 2px; opacity: 1; }
+
+/* --- 오른쪽 장: 지금 재생 중. 곡이 나오면 커버 뒤에서 CD 가 돌며 반쯤 빠져나오고, 멈추면 다시 들어간다 ------------
+ * 계속 돌게 하면 이 디스크 하나가 CPU 한 코어의 8% 를 썼다 (2026-11-07 실제 앱). 그래서 나오고 들어갈 때만 움직인다 */
+[data-theme="iris"] .music { gap: 10px; }
+[data-theme="iris"] .mu-head { justify-content: flex-start; margin-bottom: 6px; }
+[data-theme="iris"] .mu-head span { font-size: 10px; }
+[data-theme="iris"] .mu-head em { margin-left: auto; font: 400 10px/1 var(--mono); letter-spacing: .04em; text-transform: none; color: var(--ir-sub); }
+[data-theme="iris"] .mu-art {
+  position: relative; overflow: visible; aspect-ratio: 16 / 9; width: 78%; border-radius: 1px;
+  background-color: #1a1a1e; box-shadow: 0 0 0 1px var(--ir-rule), 8px 0 14px -6px rgba(0, 0, 0, .8); z-index: 0;
+}
+/* 커버 뒤의 디스크: 커버 높이만 한 원이 오른쪽으로 빠져나와 있다 */
+[data-theme="iris"] .mu-art::before {
+  content: ''; position: absolute; z-index: -1; top: 4%; height: 92%; aspect-ratio: 1; right: -24%; border-radius: 50%;
+  background:
+    radial-gradient(circle, transparent 0 8%, rgba(255, 255, 255, .55) 8.5% 9.5%, rgba(20, 20, 24, .9) 10% 17%, rgba(255, 255, 255, .25) 17.5% 18%, transparent 18.5%),
+    var(--ir-disc);
+  filter: saturate(.85) brightness(.9);
+  translate: -62% 0; rotate: -160deg; transition: translate .7s var(--ease-in), rotate .7s var(--ease-in);
+}
+[data-theme="iris"] .music:not(.idle) .mu-art::before { translate: 0 0; rotate: 0deg; transition: translate 1.1s var(--ease-out) .15s, rotate 1.6s var(--ease-out) .15s; }
+/* 커버는 디스크 위에 한 겹 더 깐다 (커버 그림은 app 이 .mu-art 에 넣는다: inherit 로 받아 온다) */
+[data-theme="iris"] .mu-art::after, [data-theme="iris"] .mu-art.empty::after {
+  content: ''; position: absolute; inset: 0; z-index: 1; width: auto; aspect-ratio: auto; border-radius: inherit; opacity: 1;
+  background: inherit; background-color: #1a1a1e;
+}
+[data-theme="iris"] .mu-art.empty::after { background: linear-gradient(135deg, #1d1d22, #121215); box-shadow: inset 0 0 0 1px var(--ir-rule); }
+[data-theme="iris"] .mu-title { font: 500 15px/1.25 var(--ir-sans); letter-spacing: -.005em; padding: 4px 0 0; }
+[data-theme="iris"] .music.idle .mu-title { font: 300 16px/1.3 'Outfit', sans-serif; opacity: 1; color: var(--ir-sub); }
+[data-theme="iris"] .mu-artist { margin-top: -2px; font: 500 10px/1.3 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ir-sub); opacity: 1; }
+[data-theme="iris"] .mu-bar { height: 2px; border-radius: 0; background: var(--ir-well); }
+[data-theme="iris"] .mu-bar i { background: var(--ir-spec) 0 0 / 200px 100%; }
+[data-theme="iris"] .mu-ctl { justify-content: space-between; padding: 0 6px; }
+[data-theme="iris"] .mu-ctl button { color: var(--ir-ink); }
+[data-theme="iris"] .mu-ctl .mu-play { color: var(--ir-card); background: var(--ir-ink); }
+[data-theme="iris"] .mu-ctl .mu-play:hover { background: #fff; }
+@media (prefers-reduced-motion: reduce) { [data-theme="iris"] .music .mu-art::before { transition: none !important; } }
+
+/* --- 손잡이 ------------------------------------------------------------------------------------------ */
+[data-theme="iris"] .tuck {
+  height: 24px; padding: 0 12px; border-radius: 2px; background: var(--ir-ink); color: var(--ir-card);
+  font: 500 10px/1 var(--mono); letter-spacing: .2em; text-transform: uppercase; box-shadow: 0 8px 18px -8px rgba(0, 0, 0, .8);
+}
+[data-theme="iris"] .tuck path { stroke: var(--ir-card); }
+[data-theme="iris"] .tuck.gear { width: 24px; height: 24px; top: -12px; padding: 0; }
+[data-theme="iris"] .tuck:not(.gear) { font-size: 0; gap: 0; }
+[data-theme="iris"] .tuck:not(.gear)::after { content: 'Eject'; font-size: 10px; margin-left: 8px; }
+/* 숨었을 때: 위에서 내려오는 검은 띠. 남은 개수는 무지개 디스크 위 숫자 */
+[data-theme="iris"] .reveal {
+  height: 30px; padding: 0 14px 0 6px; gap: 10px; border-radius: 0 0 3px 3px; font-size: 0 !important;
+  background: var(--ir-card); color: var(--ir-ink);
+  box-shadow: 0 0 0 .5px rgba(255, 255, 255, .1), 0 14px 24px -12px rgba(0, 0, 0, .8);
+}
+[data-theme="iris"] .reveal .dot {
+  min-width: 20px; height: 20px; border-radius: 50%; padding: 0; color: #0b0b0d; font: 500 10.5px/1 var(--mono);
+  background: radial-gradient(circle, rgba(255, 255, 255, .85) 0 52%, transparent 54%), var(--ir-disc);
+}
+[data-theme="iris"] .reveal::after { content: 'Play today'; font: 500 10.5px/1 var(--mono); letter-spacing: .24em; text-transform: uppercase; }
+[data-theme="iris"] .grabber::before { height: 3px; border-radius: 0; background: rgba(255, 255, 255, .45); }
+[data-theme="iris"] .grabber:hover::before, [data-theme="iris"] .armed .grabber::before { background: var(--ir-spec); }
+[data-theme="iris"] .grabber::after { border-radius: 2px; background: var(--ir-card); color: var(--ir-ink); font: 500 10px/1 var(--mono); letter-spacing: .12em; padding: 5px 9px; }
+
+/* --- 펼친 영역: 뉴스·핀도 같은 검은 종이 ----------------------------------------------------------------- */
+[data-theme="iris"] .more.glass { padding: 0; background: none; box-shadow: none; overflow-x: hidden; overflow-y: auto; }
+[data-theme="iris"] .tile, [data-theme="iris"] .pin {
+  border-radius: 3px; background: var(--ir-card); color: var(--ir-ink);
+  box-shadow: 0 0 0 .5px rgba(255, 255, 255, .08), 0 20px 36px -20px rgba(0, 0, 0, .8);
+}
+[data-theme="iris"] .news .tile { padding: 14px 16px 16px; }
+[data-theme="iris"] .tile em, [data-theme="iris"] .pin em { font: 500 9.5px/1.3 var(--mono); letter-spacing: .18em; text-transform: uppercase; color: var(--ir-sub); }
+[data-theme="iris"] .news .tile span { font: 400 15px/1.3 var(--ir-sans); }
+[data-theme="iris"] .pin .ph { background: var(--ir-well); }
+[data-theme="iris"] .totop { border-radius: 50%; background: var(--ir-ink); color: var(--ir-card); }
+[data-theme="iris"] .pull-hint { border-radius: 2px; font: 500 10px/1 var(--mono); letter-spacing: .2em; text-transform: uppercase; color: var(--ir-ink); }
+[data-theme="iris"] .armed .pull-hint { background: var(--ir-ink); color: var(--ir-card); }
+
+/* --- 인사: 무지개 물 위에 가는 흰 글씨, 아래로 무지개 줄 하나 ------------------------------------------------ */
+[data-theme="iris"] .intro h1 { font-weight: 200; font-size: 100px; letter-spacing: -.035em; }
+[data-theme="iris"] .intro .line {
+  height: 2px; width: 180px; margin: 20px auto 0; border-radius: 0; filter: none; -webkit-mask-image: none; mask-image: none; background: var(--ir-spec);
+}
+[data-theme="iris"] .intro p { margin-top: 18px; font: 500 12px/1 var(--mono); letter-spacing: .42em; text-transform: uppercase; }

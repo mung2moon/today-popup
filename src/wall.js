@@ -10,11 +10,33 @@ const root = document.documentElement;
 function apply({ theme, open }) {
   if (theme) root.dataset.theme = theme;
   root.classList.toggle('closed', open === false);     // Livery 시계: 패널이 닫히면 차 뒤에서 솟는다
+  irisSync();
+}
+
+// --- Iris 영상: 이 테마일 때만 읽어 들이고, 바탕화면이 가려지면 멈춘다 (다른 테마로 가면 풀어서 메모리도 돌려준다) ----
+// 앱에 넣은 파일을 바로 틀면 처음으로 돌아갈 때마다 파일을 다시 읽느라 잠깐 멈춘다. 한 번 통째로 읽어 메모리에 두고 튼다
+const irVideo = $('irVideo');
+let irUrl = null, irLoading = null;
+function irisSync() {
+  const on = root.dataset.theme === 'iris', run = on && !document.body.classList.contains('paused');
+  if (!on) {
+    if (irUrl) { irVideo.pause(); irVideo.removeAttribute('src'); irVideo.load(); URL.revokeObjectURL(irUrl); irUrl = null; }
+    return;
+  }
+  if (!irUrl) {
+    irLoading ||= fetch('wallpapers/iris.mp4').then((r) => r.blob()).then((b) => {
+      irLoading = null;
+      if (root.dataset.theme !== 'iris') return;
+      irUrl = URL.createObjectURL(b); irVideo.src = irUrl; irisSync();
+    }).catch(() => { irLoading = null; });
+    return;
+  }
+  if (run) irVideo.play().catch(() => {}); else irVideo.pause();
 }
 
 if (tauri) {
   tauri.event.listen('wall-state', (e) => apply(e.payload));
-  tauri.event.listen('wall-visible', (e) => document.body.classList.toggle('paused', !e.payload));
+  tauri.event.listen('wall-visible', (e) => { document.body.classList.toggle('paused', !e.payload); irisSync(); });
   tauri.event.listen('wall-battery', (e) => document.body.classList.toggle('battery', e.payload));
   tauri.event.emit('wall-ready');               // 늦게 떴으면 지금 상태를 다시 받는다
 } else {
@@ -34,6 +56,8 @@ function tick() {
   $('lvDate').textContent = d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
   $('viTime').textContent = $('lvTime').textContent;
   $('viDate').textContent = $('lvDate').textContent;
+  $('irTime').textContent = $('lvTime').textContent;
+  $('irDate').textContent = d.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' }).replace(/,/g, '');
   setTimeout(tick, 60000 - (Date.now() % 60000) + 20);
 }
 tick();
