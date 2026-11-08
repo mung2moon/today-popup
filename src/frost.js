@@ -40,16 +40,18 @@
   //   aur: 오로라로 볼 초록 정도 [시작, 끝], 움직임 세기, 기준 밝기. aurH: 오로라가 움직일 수 있는 아래 끝 y = min(a, b + c·x) (그 아래 눈밭·물은 그대로)
   //   aurC: 그 사진 오로라 빛의 색 (넘치는 초록 1당 r,g,b). 오로라 없는 하늘(3차 다항식)을 뺀 나머지를 마스크 × 넘치는 초록으로 회귀해 잼
   //   star: 별로 볼 밝기 [시작, 끝], 반짝임 세기
+  //   gain: 노출. 글씨 자리(사진 가운데 40%×28%) 평균 밝기를 1차의 밤 풍경만큼(선형 0.045)으로 맞춘 값 = 0.045 / 그 평균.
+  //         사진은 장노출이라 밝다. 그대로 두면 성에가 사진보다 밝아지지 못해 창이 맑아 보이고 닦은 글씨가 묻힌다 (3차 추가 요청)
   const PHOTOS = [
-    { src: 'wallpapers/frost-twilight.jpg', focus: [0.5, 0.5], gain: 1, horizon: 0.64, still: [],
+    { src: 'wallpapers/frost-twilight.jpg', focus: [0.5, 0.5], gain: 0.242, horizon: 0.64, still: [],
       aur: [0.08, 0.3, 1, 0.03], aurH: [0.66, 0.66, 0], aurC: [0.13, 1.03, 0], star: [0.01, 0.04, 1] },
-    { src: 'wallpapers/frost-peaks.jpg', focus: [0.5, 0.5], gain: 1, horizon: 0.53, still: [],
+    { src: 'wallpapers/frost-peaks.jpg', focus: [0.5, 0.5], gain: 0.105, horizon: 0.53, still: [],
       aur: [0.02, 0.22, 1, 0.05], aurH: [0.62, 0.62, 0], aurC: [1.24, 1.94, 0.5], star: [0.01, 0.04, 1] },
-    { src: 'wallpapers/frost-coast.jpg', focus: [0.5, 0.5], gain: 1, horizon: 0.73, still: [[0, 0.54, 0.38, 1], [0.72, 0.63, 0.78, 0.67]],
+    { src: 'wallpapers/frost-coast.jpg', focus: [0.5, 0.5], gain: 0.274, horizon: 0.73, still: [[0, 0.54, 0.38, 1], [0.72, 0.63, 0.78, 0.67]],
       aur: [0.08, 0.35, 1, 0.02], aurH: [0.74, 0.74, 0], aurC: [0.28, 1.35, 0], star: [0.008, 0.035, 1] },
-    { src: 'wallpapers/frost-lake.jpg', focus: [0.5, 0.5], gain: 1.05, horizon: 0.55, still: [[0.08, 0.38, 0.42, 1]],
+    { src: 'wallpapers/frost-lake.jpg', focus: [0.5, 0.5], gain: 0.251, horizon: 0.55, still: [[0.08, 0.38, 0.42, 1]],
       aur: [0.08, 0.35, 1, 0.02], aurH: [0.56, 0.56, 0], aurC: [0.61, 1.54, 0.13], star: [0.008, 0.035, 1] },
-    { src: 'wallpapers/frost-valley.jpg', focus: [0.5, 0.5], gain: 1, horizon: 0.6, still: [[0, 0.44, 0.3, 1], [0.42, 0.51, 0.46, 0.56], [0.545, 0.52, 0.575, 0.55]],
+    { src: 'wallpapers/frost-valley.jpg', focus: [0.5, 0.5], gain: 0.214, horizon: 0.6, still: [[0, 0.44, 0.3, 1], [0.42, 0.51, 0.46, 0.56], [0.545, 0.52, 0.575, 0.55]],
       aur: [0.3, 0.75, 1, 0.03], aurH: [0.6, 0.44, 0.47], aurC: [0.44, 1.49, 0.46], star: [0.008, 0.035, 1] },
   ];
   const wrap = (i) => ((i % PHOTOS.length) + PHOTOS.length) % PHOTOS.length;
@@ -559,7 +561,8 @@ void main(){
   vec3 n = normalize(vec3(-rx * 5., -ry * 5., 1.));
   vec3 L = normalize(vec3(toL, .5));
   float ndl = max(dot(n, L), 0.);
-  vec3 lampC = vec3(1., .74, .5), amb = vec3(.012, .017, .027);
+  // amb: 방 안 벽·천장에서 돌아온 빛. 성에가 이것을 받아 1차처럼 회색 우윳빛으로 보인다 (닦은 획은 어두운 창밖)
+  vec3 lampC = vec3(1., .74, .5), amb = vec3(.012, .017, .027) + .05 * vec3(.92, 1., 1.08);
 
   // 창밖 (사진): 그대로 지나는 몫과, 성에·김에 흩어져 번진 몫. 결정은 바깥을 살짝 굴절한다
   vec2 ip = uv * uMap.xy + uMap.zw + (vec2(rx, -ry) * .006 + nrm * wet * .015) * uMap.xy;
@@ -570,13 +573,16 @@ void main(){
     vec3 hp = max(c0 - textureLod(uPyr, ip, 1.).rgb, 0.);                  // 작은 밝은 점 = 별
     float sm = skyM(ip) * smoothstep(uStar.x, uStar.y, dot(hp, vec3(.3, .5, .2)));
     float tw = twinkle(ip * uPhoto0 / 7.);
-    vec3 sharp = Ta > .01 ? mix(c0, bsp(0., ip), smoothstep(0., .25, Ta)) : c0;   // 얇은 성에도 살짝 무르게
-    sharp += hp * sm * (tw - .5) * 2. * uStar.z * (1. - smoothstep(.05, .3, Ta));   // 별이 반짝인다
+    // 그대로 지나는 몫도 성에가 끼면 번진다: 두께 T 에서 반지름 약 4.2·2^(2.5T) px — 1차(바깥을 1/3 해상도로 그려 mip .5+2.5T)와
+    // 같은 흐림. 그래야 닦은 획만 또렷한 창이 되어 글씨가 읽힌다. 위쪽 옅은 막(T<0.1)과 닦은 자리는 또렷하게 둔다 (별이 반짝이게)
+    float rd = 4.24 * exp2(2.5 * Ta) * smoothstep(.1, .3, Ta);
+    vec3 sharp = Ta < .01 ? c0 : rd > 1.8 ? blurAt(ip, log2(rd / 1.8)) : mix(c0, bsp(0., ip), max(smoothstep(0., .25, Ta), rd / 1.8));
+    sharp += hp * sm * (tw - .5) * 2. * uStar.z * (1. - smoothstep(.05, .3, Ta)) * (1. - smoothstep(.6, 2., rd));   // 별이 반짝인다 (번진 곳은 빼고)
     sharp += aurL(sharp, textureLod(uPyr, ip, 2.).rgb, ip) * (aurMod(ip, 1.) * aurHue() - 1.);
     col += sharp * tau;
   }
   if (tau < .99) {
-    vec3 sc = blurAt(ip, log2((2.5 + 120. * Ta) / 1.8));            // 두꺼울수록 넓게 번진다
+    vec3 sc = blurAt(ip, log2(15.8 * exp2(5. * Ta) / 1.8));          // 두꺼울수록 넓게 번진다 (1차와 같은 폭: 15.8·2^(5T) px)
     sc += aurL(sc, sc, ip) * (aurMod(ip, 0.) * aurHue() - 1.);
     col += sc * (1. - tau) * .62;                              // 성에는 흩어진 바깥 빛의 6할쯤만 넘긴다 (나머지는 밖으로 되돌아간다)
   }
