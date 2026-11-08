@@ -1,10 +1,13 @@
 """
 Frost 테마의 창밖 사진을 만든다 (사진은 git 에 올리지 않는다).
 
-원본은 Unsplash 에서 받아 tools/.cache/frost/ 에 둔다 (2026-11-08 사용자가 고른 세 장, 무료 라이선스)
-  southpole  NOAA — Atmospheric Research Observatory, South Pole, Antarctica (퍼블릭 도메인)   unsplash.com/photos/WWVD4wXRX38
-  houses     Jonatan Pie — Iceland (Unsplash 라이선스)                                         unsplash.com/photos/9KZ0dP7CTPE
-  twilight   Ken Cheung — Iceland (Unsplash 라이선스)                                          unsplash.com/photos/MsQDkYw-PTk
+원본은 Unsplash 에서 받아 tools/.cache/frost/ 에 둔다 (2026-11-08 사용자가 고른 다섯 장, Unsplash 라이선스, 모두 카메라 정보가 있는 실제 사진)
+  기지 안에서 내다보는 설정이라 건물·사람·불빛이 보이는 사진은 쓰지 않는다 (남극점 기지·설원의 집 사진은 3차 수정에서 뺌)
+  twilight  Ken Cheung — Iceland, 박명의 오로라 띠와 얼어붙은 강                      unsplash.com/photos/MsQDkYw-PTk
+  peaks     Daphne Fecheyr — 푸른 박명의 설산과 청록 오로라                           unsplash.com/photos/_75FrWi1KL4
+  coast     Lightscape — Tromsø, Norway, 눈 덮인 해안과 얼어 가는 만                  unsplash.com/photos/Eeaf2izntuM
+  lake      Vincent Guth — Mývatn, Iceland, 눈 쌓인 바위와 잔잔한 물                  unsplash.com/photos/Sdc35GnHgvI
+  valley    Jonatan Pie — Thórsmörk, Iceland, 눈 덮인 골짜기와 오로라 빛줄기, 달     unsplash.com/photos/7FfG8zcPcXU
 출력 src/wallpapers/frost-<이름>.jpg   폭 3200px (화면 2880px 보다 조금 크게), JPEG 품질 90.
                                       줄이기만 하고 색·밝기는 그대로 둔다 (밝기·오로라 범위는 frost.js 의 PHOTOS 에서 맞춘다)
 
@@ -21,9 +24,11 @@ WALL = os.path.join(ROOT, 'src', 'wallpapers')
 WIDTH = 3200
 
 PHOTOS = {
-    'southpole': 'photo-1562743338-51caec0b0e65',
-    'houses': 'photo-1483310354109-4c18fe172a1c',
     'twilight': 'photo-1612686635542-2244ed9f8ddc',
+    'peaks': 'photo-1675889335550-97b8f3658388',
+    'coast': 'photo-1531366599837-ce0c0e17657c',
+    'lake': 'photo-1473425021274-58232d06e88b',
+    'valley': 'photo-1488703480497-dfcccd4894d1',
 }
 
 os.makedirs(CACHE, exist_ok=True)

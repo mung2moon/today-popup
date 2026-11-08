@@ -1,4 +1,4 @@
-// Frost: 극지 연구기지 창문 (2026-11-07, 2026-11-08 사진으로 바꿈). 성에 낀 유리 너머 실제 사진(극야의 하늘·오로라·설원),
+// Frost: 극지 연구기지 창문 (2026-11-07, 2026-11-08 사진으로 바꿈). 성에 낀 유리 너머 실제 사진(극야의 하늘·오로라·눈과 얼음 들판),
 // 가운데 입김 서린 자리에 손가락으로 쓴 지금 시각. 분이 바뀌면 입김을 불어 이전 글씨를 덮고, 그 김 위에 새로 쓴다.
 //
 // 그리는 차례 (WebGL2):
@@ -6,9 +6,10 @@
 //   2. 글씨: 시각이 바뀔 때만. 획(선분 + 굵기 + 지나간 시각)으로 거리장을 만든다. 채널 넷 = 지금 글씨와 이전 글씨 셋
 //   3. 합성: 성에 두께 → 사진이 그대로 비치는 몫과 흩어져 번진 몫(피라미드를 B-스플라인으로 읽어 계단 없이).
 //      별은 반짝이고, 사진 속 오로라는 빛줄기가 옆으로 흐르며 밝기가 물결친다. 방 안 등불이 성에·김을 비춘다
-// 성에 무늬는 그날 날짜로 씨앗을 정해 켤 때 한 번 만든다 (아래·모서리에서 자란 고사리 무늬, 가운데는 입김이 얼어붙은 자리).
+// 성에 무늬는 그날 날짜로 씨앗을 정해 켤 때 한 번 만든다 (유리 전체에 옅은 막, 아래로 갈수록 두껍고, 아래·모서리에서 자란 잔 고사리 무늬,
+// 가운데는 입김이 얼어붙은 자리).
 // 테마가 frost 일 때만 돌고, 바탕화면이 덮이면 멈춘다. 다른 테마로 가면 GPU 자원을 돌려준다.
-// 미리보기: wall.html?theme=frost&at=23:43:05 (그 시각으로), &photo=0~2 (사진), &hour=12 (오로라 세기만 그 시간대로), &view=out|frost
+// 미리보기: wall.html?theme=frost&at=23:43:05 (그 시각으로), &photo=0~4 (사진), &hour=12 (오로라 세기만 그 시간대로), &view=out|frost
 (() => {
   const root = document.documentElement;
   const scene = document.querySelector('.scene.frost');
@@ -31,18 +32,25 @@
   const HALF_W = 0.075;           // 손가락 굵기의 반 (글씨 높이 대비)
   const LEAD = 0.9;               // 입김을 불고 나서 쓰기 시작하기까지 (초)
   const BREATH = [3.0, 1.45];     // 입김 자리의 반지름 (글씨 높이 단위, 가로·세로). 글씨를 넉넉히 덮는다
+  const CRYSTAL = 0.55;           // 성에 결정(고사리 무늬) 크기: 2차의 0.55배
 
-  // 창밖 사진 (tools/make_frost_photos.py 가 src/wallpapers 에 만든다). 좌표는 사진 안의 비율 (y 아래로)
-  //   horizon: 이보다 아래는 별이 아니다. still: 별이 아닌 밝은 점이 있는 곳(건물·탑)
-  //   aur: 오로라로 볼 초록 정도 [시작, 끝], 움직임 세기, 기준 밝기. aurC: 그 사진 오로라 빛의 색 (초록이 넘치는 양 1당 r,g,b — 하늘 화소에서 회귀로 잼)
+  // 창밖 사진 (tools/make_frost_photos.py 가 src/wallpapers 에 만든다). 기지 안에서 내다보는 설정이라 건물·사람·불빛이 없는 사진만.
+  // 좌표는 사진 안의 비율 (y 아래로)
+  //   horizon: 이보다 아래는 별이 아니다. still: 별이 아닌 밝은 점이 있는 곳(산·달·행성·별똥별)
+  //   aur: 오로라로 볼 초록 정도 [시작, 끝], 움직임 세기, 기준 밝기. aurH: 오로라가 움직일 수 있는 아래 끝 y = min(a, b + c·x) (그 아래 눈밭·물은 그대로)
+  //   aurC: 그 사진 오로라 빛의 색 (넘치는 초록 1당 r,g,b). 오로라 없는 하늘(3차 다항식)을 뺀 나머지를 마스크 × 넘치는 초록으로 회귀해 잼
   //   star: 별로 볼 밝기 [시작, 끝], 반짝임 세기
   const PHOTOS = [
-    { src: 'wallpapers/frost-southpole.jpg', focus: [0.5, 0.5], gain: 1.15, horizon: 0.78,
-      still: [[0.485, 0.41, 1, 1], [0.8, 0, 1, 0.56], [0.12, 0.5, 0.19, 0.82]], aur: [0.12, 0.45, 1, 0.012], aurC: [0.8, 1.85, 0.46], star: [0.006, 0.03, 1] },
-    { src: 'wallpapers/frost-houses.jpg', focus: [0.5, 0.5], gain: 1, horizon: 0.71,
-      still: [], aur: [0.1, 0.4, 1, 0.02], aurC: [0.75, 2.05, 1.02], star: [0.008, 0.035, 1] },
-    { src: 'wallpapers/frost-twilight.jpg', focus: [0.5, 0.5], gain: 1, horizon: 0.64,
-      still: [], aur: [0.08, 0.3, 1, 0.03], aurC: [0.67, 2.1, 0.61], star: [0.01, 0.04, 1] },
+    { src: 'wallpapers/frost-twilight.jpg', focus: [0.5, 0.5], gain: 1, horizon: 0.64, still: [],
+      aur: [0.08, 0.3, 1, 0.03], aurH: [0.66, 0.66, 0], aurC: [0.13, 1.03, 0], star: [0.01, 0.04, 1] },
+    { src: 'wallpapers/frost-peaks.jpg', focus: [0.5, 0.5], gain: 1, horizon: 0.53, still: [],
+      aur: [0.02, 0.22, 1, 0.05], aurH: [0.62, 0.62, 0], aurC: [1.24, 1.94, 0.5], star: [0.01, 0.04, 1] },
+    { src: 'wallpapers/frost-coast.jpg', focus: [0.5, 0.5], gain: 1, horizon: 0.73, still: [[0, 0.54, 0.38, 1], [0.72, 0.63, 0.78, 0.67]],
+      aur: [0.08, 0.35, 1, 0.02], aurH: [0.74, 0.74, 0], aurC: [0.28, 1.35, 0], star: [0.008, 0.035, 1] },
+    { src: 'wallpapers/frost-lake.jpg', focus: [0.5, 0.5], gain: 1.05, horizon: 0.55, still: [[0.08, 0.38, 0.42, 1]],
+      aur: [0.08, 0.35, 1, 0.02], aurH: [0.56, 0.56, 0], aurC: [0.61, 1.54, 0.13], star: [0.008, 0.035, 1] },
+    { src: 'wallpapers/frost-valley.jpg', focus: [0.5, 0.5], gain: 1, horizon: 0.6, still: [[0, 0.44, 0.3, 1], [0.42, 0.51, 0.46, 0.56], [0.545, 0.52, 0.575, 0.55]],
+      aur: [0.3, 0.75, 1, 0.03], aurH: [0.6, 0.44, 0.47], aurC: [0.44, 1.49, 0.46], star: [0.008, 0.035, 1] },
   ];
   const wrap = (i) => ((i % PHOTOS.length) + PHOTOS.length) % PHOTOS.length;
   let photoIdx = 0;
@@ -86,32 +94,34 @@
     const aspect = W / H;
     const brx = BREATH[0] * GLYPH_H / aspect, bry = BREATH[1] * GLYPH_H;   // 입김 자리 (화면 비율)
 
-    // 1) 막 두께 (낮은 해상도로 계산해 늘린다): 유리 전체에 옅게, 아래 띠·가장자리·모서리는 두껍게,
-    //    가운데는 분마다 분 입김이 얼어붙은 자리 (고르고 하얗게)
+    // 1) 막 두께 (낮은 해상도로 계산해 늘린다): 유리 전체에 옅게, 화면 위 1/3 아래로는 두꺼운 띠, 가장자리·모서리는 더 두껍게,
+    //    가운데는 분마다 분 입김이 얼어붙은 자리 (고르고 하얗게). 두께는 1차(2026-11-07)와 같다 — 2차에서 줄였다가 사용자가 되돌림
     const fw = 288, fh = Math.max(2, Math.round(fw / aspect));
     const film = new Float32Array(fw * fh), bound = new Float32Array(fw);
     for (let y = 0; y < fh; y++) for (let x = 0; x < fw; x++) {
       const u = x / (fw - 1), v = y / (fh - 1);
-      const warp = (fbm(u * 3.1, v * 3.1, seed + 11) - 0.5) * 0.06;
+      const warp = (fbm(u * 3.1, v * 3.1, seed + 11) - 0.5) * 0.09;
       const dl = u * aspect + warp, dr = (1 - u) * aspect + warp, dt = v + warp * 0.7, db = 1 - v + warp;
-      let edge = Math.max(Math.exp(-dl / 0.045), Math.exp(-dr / 0.045), Math.exp(-db / 0.08), 0.6 * Math.exp(-dt / 0.03));
-      edge += 0.3 * Math.exp(-Math.hypot(Math.min(dl, dr), db) / 0.15);           // 아래 모서리는 더 두껍게
-      const bnd = 0.83 + 0.05 * (fbm(u * 2.1, 0.3, seed + 31) - 0.5) * 2 + 0.02 * (fbm(u * 7, 1.1, seed + 33) - 0.5) * 2;
-      const lower = smooth(bnd - 0.05, bnd + 0.1, v);
-      let mid = 0.02 + 0.03 * fbm(u * 5, v * 5, seed + 3);
-      mid += lower * (0.13 + 0.05 * (fbm(u * 2.6 + 5, v * 2.6, seed + 3) - 0.5) * 2 + 0.03 * (fbm(u * 9, v * 9, seed + 7) - 0.5) * 2);
+      let edge = Math.max(Math.exp(-dl / 0.075), Math.exp(-dr / 0.075), 1.05 * Math.exp(-db / 0.13), 0.75 * Math.exp(-dt / 0.05));
+      edge += 0.35 * Math.exp(-Math.hypot(Math.min(dl, dr), db) / 0.22);          // 아래 모서리는 더 두껍게
+      const bnd = 0.34 + 0.1 * (fbm(u * 2.1, 0.3, seed + 31) - 0.5) * 2 + 0.04 * (fbm(u * 7, 1.1, seed + 33) - 0.5) * 2;
+      const lower = smooth(bnd - 0.08, bnd + 0.12, v);
+      let mid = 0.05 + 0.05 * fbm(u * 5, v * 5, seed + 3);
+      mid += lower * (0.22 + 0.08 * (fbm(u * 2.6 + 5, v * 2.6, seed + 3) - 0.5) * 2 + 0.05 * (fbm(u * 9, v * 9, seed + 7) - 0.5) * 2);
       // 입김이 언 자리: 가장자리가 들쭉날쭉한 둥근 판
       const bx = (u - 0.5) / brx, by = (v - 0.5) / bry, br = Math.hypot(bx, by), ang = Math.atan2(by, bx);
       const bR = 1 + 0.16 * (fbm(Math.cos(ang) * 1.4 + 5, Math.sin(ang) * 1.4 + 5, seed + 41) - 0.5) * 2 + 0.05 * (fbm(u * 22, v * 22, seed + 43) - 0.5) * 2;
       const cz = 1 - smooth(bR * 0.3, bR * 1.02, br);            // 가운데가 짙고 둘레로 옅어진다
       mid = mid * (1 - cz) + (0.44 + 0.06 * (fbm(u * 8, v * 8, seed + 45) - 0.5) * 2) * cz;
-      film[y * fw + x] = Math.min(1, mid + 0.3 * edge * (0.75 + 0.5 * fbm(u * 6 + 2, v * 6, seed + 5)));
+      film[y * fw + x] = Math.min(1, mid + 0.42 * edge * (0.75 + 0.5 * fbm(u * 6 + 2, v * 6, seed + 5)));
       bound[x] = bnd;
     }
 
-    // 2) 결정 줄기: 가장자리·먼지에서 자라는 나무. 줄기에서 60°로 가지, 가지에서 다시 60°로 잔가지 (얼음은 육각)
+    // 2) 결정 줄기: 가장자리·먼지에서 자라는 나무. 줄기에서 60°로 가지, 가지에서 다시 60°로 잔가지 (얼음은 육각).
+    //    크기는 2차의 CRYSTAL 배 (사용자 요청으로 작게). 마디·격자도 함께 줄어 잔가지가 촘촘한 작은 결정이 된다
     const ridge = new Float32Array(W * H);
-    const cs = Math.max(2, 2.4 * s), gw = Math.ceil(W / cs), gh = Math.ceil(H / cs);
+    const k = CRYSTAL, kw = Math.sqrt(CRYSTAL);
+    const cs = Math.max(1.5, 2.4 * s * kw), gw = Math.ceil(W / cs), gh = Math.ceil(H / cs);
     const occ = new Int32Array(gw * gh);
     const cell = (x, y) => Math.floor(y / cs) * gw + Math.floor(x / cs);
     const zoneR = (x, y) => (((x / W - 0.5) / (brx * 1.15)) ** 2 + ((y / H - 0.5) / (bry * 1.15)) ** 2) - 1
@@ -138,10 +148,10 @@
       const stack = [[x0, y0, a0, len, 0]];
       while (stack.length) {
         let [x, y, a, L, depth] = stack.pop();
-        const step = (depth === 0 ? 2.6 : depth === 1 ? 2.0 : 1.6) * s;
+        const step = (depth === 0 ? 2.6 : depth === 1 ? 2.0 : 1.6) * s * kw;
         const n = Math.max(1, Math.floor(L / step));
         const curl = (rnd() - 0.5) * (depth === 0 ? 0.012 : 0.03);
-        const width = (depth === 0 ? 1.25 : depth === 1 ? 0.95 : 0.7) * Math.max(0.8, s);
+        const width = (depth === 0 ? 1.25 : depth === 1 ? 0.95 : 0.7) * Math.max(0.8, s) * (0.5 + 0.5 * kw);
         const v = bright * (depth === 0 ? 1 : depth === 1 ? 0.78 : 0.55);
         const every = depth === 0 ? 3 : 2;
         const phase = Math.floor(rnd() * every);
@@ -164,7 +174,7 @@
               const bl = depth === 0 ? L * 0.3 * fk * feather(f) * (0.55 + 0.6 * rnd()) : L * 0.42 * (1 - f) * (0.4 + 0.8 * rnd());
               const ba = a + side * (Math.PI / 3 + (rnd() - 0.5) * 0.22);
               if (depth === 0 && rnd() < 0.05) stack.push([nx, ny, ba, L * (0.35 + 0.4 * rnd()), 0]);   // 가지가 새 깃털이 된다
-              else if (bl > 3 * s) stack.push([nx, ny, ba, bl, depth + 1]);
+              else if (bl > 3 * s * kw) stack.push([nx, ny, ba, bl, depth + 1]);
             }
           }
           x = nx; y = ny;
@@ -173,25 +183,25 @@
     }
     const seeds = [];
     // 아래 가장자리: 촘촘하게, 길이는 들쭉날쭉 (긴 것은 드물다)
-    for (let x = rnd() * 20 * s; x < W; x += (20 + rnd() * 34) * s) seeds.push([x, H + 2, -Math.PI / 2 + (rnd() - 0.5) * 1.1, (40 + Math.pow(rnd(), 1.8) * 300) * s, 0.65 + rnd() * 0.3]);
+    for (let x = rnd() * 20 * s; x < W; x += (20 + rnd() * 34) * s * 0.7) seeds.push([x, H + 2, -Math.PI / 2 + (rnd() - 0.5) * 1.1, (40 + Math.pow(rnd(), 1.8) * 300) * s * k, 0.65 + rnd() * 0.3]);
     // 아래 띠 안: 먼지에서 핀 깃털
-    for (let k = 0; k < 34; k++) {
+    for (let j = 0; j < 50; j++) {
       const x = W * rnd(), bv = bound[Math.min(fw - 1, Math.floor(x / W * fw))], y = H * (bv + 0.02 + (1 - bv) * rnd());
       if (zoneR(x, y) < 0.3) continue;
-      seeds.push([x, y, -Math.PI / 2 + (rnd() - 0.5) * 2.2, (30 + Math.pow(rnd(), 1.5) * 150) * s, 0.55 + rnd() * 0.35]);
+      seeds.push([x, y, -Math.PI / 2 + (rnd() - 0.5) * 2.2, (30 + Math.pow(rnd(), 1.5) * 150) * s * k, 0.55 + rnd() * 0.35]);
     }
     // 양옆: 아래쪽일수록 많이
-    for (const side of [0, 1]) for (let y = rnd() * 30 * s; y < H; y += (40 + rnd() * 60) * s) {
+    for (const side of [0, 1]) for (let y = rnd() * 30 * s; y < H; y += (40 + rnd() * 60) * s * 0.7) {
       if (rnd() > 0.12 + 0.7 * (y / H) ** 2) continue;
-      seeds.push([side ? W + 2 : -2, y, (side ? Math.PI : 0) + (rnd() - 0.5) * 1.0, (60 + rnd() * 200) * s, 0.55 + rnd() * 0.35]);
+      seeds.push([side ? W + 2 : -2, y, (side ? Math.PI : 0) + (rnd() - 0.5) * 1.0, (60 + rnd() * 200) * s * k, 0.55 + rnd() * 0.35]);
     }
     // 위: 드물고 짧게
-    for (let x = rnd() * 120 * s; x < W; x += (130 + rnd() * 220) * s) seeds.push([x, -2, Math.PI / 2 + (rnd() - 0.5) * 0.9, (30 + rnd() * 90) * s, 0.45 + rnd() * 0.3]);
+    for (let x = rnd() * 120 * s; x < W; x += (130 + rnd() * 220) * s * 0.75) seeds.push([x, -2, Math.PI / 2 + (rnd() - 0.5) * 0.9, (30 + rnd() * 90) * s * k, 0.45 + rnd() * 0.3]);
     // 먼지에서 핀 서리꽃: 여섯 갈래 별 (드물게)
-    for (let k = 0; k < 9; k++) {
+    for (let j = 0; j < 12; j++) {
       const x = W * rnd(), y = H * (0.25 + 0.75 * rnd());
       if (zoneR(x, y) < 0.6) continue;
-      const a0 = rnd() * Math.PI, r = (16 + rnd() * 40) * s;
+      const a0 = rnd() * Math.PI, r = (16 + rnd() * 40) * s * k;
       for (let j = 0; j < 6; j++) seeds.push([x, y, a0 + j * Math.PI / 3 + (rnd() - 0.5) * 0.12, r * (0.7 + 0.5 * rnd()), 0.55 + rnd() * 0.3, 0.8]);
     }
     for (let i = seeds.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [seeds[i], seeds[j]] = [seeds[j], seeds[i]]; }
@@ -264,13 +274,20 @@
     }
     return out;
   }
+  // 곧은 run 인가: 점이 둘이거나, 가운데 점들이 양 끝을 이은 선에서 그 길이의 6% 안에 있다
+  const straightRun = (run) => {
+    if (run.length < 3) return true;
+    const [a, b] = [run[0], run[run.length - 1]], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1;
+    return run.slice(1, -1).every(([x, y]) => Math.abs((x - a[0]) * dy - (y - a[1]) * dx) / l < 0.06 * l);
+  };
   // 최소 저크 곡선의 역: 획의 몇 %를 지났을 때 시간의 몇 %인가 (처음과 끝은 느리고 가운데는 빠르다)
   const minJerk = (t) => t * t * t * (10 - 15 * t + 6 * t * t);
   const invMinJerk = (f) => { let a = 0, b = 1; for (let i = 0; i < 22; i++) { const m = (a + b) / 2; if (minJerk(m) < f) a = m; else b = m; } return (a + b) / 2; };
   const cumLen = (pts) => { const l = [0]; for (let i = 1; i < pts.length; i++) l.push(l[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); return l; };
 
   // 시각 글자를 선분 목록으로: [ax, ay, bx, by, wa, wb, ta, tb] (사각형 안 px, 초). 같은 분이면 같은 모양.
-  // 사람 손처럼: 줄 전체가 기울고 살짝 휘며, 글자마다 크기·높이·기울기·간격이 다르고, 획은 천천히 굽이치며 끝을 더 긋거나 덜 긋는다
+  // 사람 손처럼: 줄 전체가 기울고 살짝 휘며, 글자마다 크기·높이·기울기·간격이 다르고, 곡선 획은 천천히 굽이치며 끝을 더 긋거나 덜 긋는다.
+  // 곧은 획(1·4·7, 2·5 의 가로획)은 사람이 그어도 곧으니 양 끝만 흔들고 곧게 긋는다
   function writeTime(text, rectW, rectH, gh, minuteSeed) {
     const r = rng(minuteSeed);
     const J = (a) => (r() - 0.5) * 2 * a;                        // ±a
@@ -291,12 +308,25 @@
       const lineY = oy + arc * (1 - (cx / (total / 2)) ** 2);   // 줄이 살짝 휜다
       const dotShift = [J(0.05), J(0.05)];
       for (const stroke of g.s) {
-        let pts = [];
+        let pts = [], curvy = [], prev = null;
         for (const run of stroke) {
-          const jit = g.dots ? run.map(([x, y]) => [x + dotShift[0], y + dotShift[1]]) : run.map(([x, y]) => [x + J(0.03), y + J(0.03)]);
+          let jit;
+          const straight = !g.dots && straightRun(run);
+          if (g.dots) jit = run.map(([x, y]) => [x + dotShift[0], y + dotShift[1]]);
+          else {
+            const n = run.length - 1, a = prev || [run[0][0] + J(0.03), run[0][1] + J(0.03)], b = [run[n][0] + J(0.03), run[n][1] + J(0.03)];
+            if (straight) {                                    // 가운데 점들은 두 끝을 이은 선 위에 (아주 살짝만 휜다)
+              const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, bow = J(0.006);
+              jit = run.map((p, i) => { const t = i / n, o = bow * Math.sin(Math.PI * t); return [a[0] + dx * t - dy / l * o, a[1] + dy * t + dx / l * o]; });
+            } else jit = run.map(([x, y], i) => (i === 0 ? a : i === n ? b : [x + J(0.03), y + J(0.03)]));
+            prev = b;                                          // 꺾이는 곳은 앞 run 의 끝과 같은 점
+          }
           const sp = spline(jit);
-          pts = pts.length ? pts.concat(sp.slice(1)) : sp;
+          const cv = sp.map(() => (straight || g.dots ? 0 : 1));
+          if (pts.length) { pts = pts.concat(sp.slice(1)); curvy = curvy.concat(cv.slice(1)); } else { pts = sp; curvy = cv; }
         }
+        // 곡선 쪽 굽이침은 곧은 획과 만나는 곳에서 0 으로 잦아든다
+        const wob = curvy.map((c, i) => { if (!c) return 0; let m = 1; for (let j = Math.max(0, i - 3); j <= Math.min(curvy.length - 1, i + 3); j++) if (!curvy[j]) m = Math.min(m, Math.abs(i - j) / 4); return m; });
         if (!g.dots) {
           // 끝을 조금 더 긋거나 덜 긋는다
           const ext = (p, q, d) => { const dx = p[0] - q[0], dy = p[1] - q[1], l = Math.hypot(dx, dy) || 1; return [p[0] + dx / l * d, p[1] + dy / l * d]; };
@@ -310,7 +340,7 @@
             const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n, i + 1)];
             let nx = -(b[1] - a[1]), ny = b[0] - a[0];
             const nl = Math.hypot(nx, ny) || 1;
-            const off = A * (0.7 * Math.sin(2 * Math.PI * lens[i] / l1 + p1) + 0.3 * Math.sin(2 * Math.PI * lens[i] / l2 + p2));
+            const off = A * wob[i] * (0.7 * Math.sin(2 * Math.PI * lens[i] / l1 + p1) + 0.3 * Math.sin(2 * Math.PI * lens[i] / l2 + p2));
             return [p[0] + nx / nl * off, p[1] + ny / nl * off];
           });
         }
@@ -396,7 +426,7 @@ void main(){
   const COMPOSE = COMMON + `
 uniform sampler2D uFrost, uPhoto, uPyr, uWrite;
 uniform vec2 uRes, uLamp, uPyr0, uPhoto0, uBRad;
-uniform vec3 uAurC;
+uniform vec3 uAurC, uAurH;
 uniform vec4 uRect, uAge, uOld, uBreath, uMap, uAur, uSky, uStar, uEx0, uEx1, uEx2;
 uniform float uRange, uS, uGain, uTime, uTimeB, uBlend, uAct, uHue, uMaxLod;
 uniform int uView;
@@ -455,7 +485,8 @@ float twinkle(vec2 p){ float a = tnoise(p, uTime * 2.5 + 3.); return uBlend > 0.
 vec3 aurHue(){ return mix(vec3(.88, 1., 1.12), vec3(1.12, 1., .86), uHue); }   // 몇 시간에 걸쳐 푸른 초록 ↔ 노란 초록
 // 사진 속 오로라 빛만: 초록이 빨강·파랑보다 넘치는 만큼 (m: 오로라 자리를 고를 흐린 색). 이 빛만 세기·색을 바꾸고 뒤의 하늘은 그대로 둔다
 // (화소째 곱하면 낮에 오로라를 줄일 때 뒤 하늘까지 어두워져 오로라 모양대로 검은 테가 생겼다)
-vec3 aurL(vec3 c, vec3 m){ return aurW(m) * max(c.g - max(c.r, c.b), 0.) * uAurC; }
+float aurG(vec2 p){ return smoothstep(.02, -.02, p.y - min(uAurH.x, uAurH.y + uAurH.z * p.x)); }   // 그 아래 눈밭·물에 비친 빛은 그대로
+vec3 aurL(vec3 c, vec3 m, vec2 p){ return aurW(m) * aurG(p) * max(c.g - max(c.r, c.b), 0.) * uAurC; }
 
 // 별로 볼 수 있는 하늘: 지평선 위, 건물·탑이 아닌 곳
 float inR(vec2 p, vec4 r){ return step(r.x, p.x) * step(p.x, r.z) * step(r.y, p.y) * step(p.y, r.w); }
@@ -541,12 +572,12 @@ void main(){
     float tw = twinkle(ip * uPhoto0 / 7.);
     vec3 sharp = Ta > .01 ? mix(c0, bsp(0., ip), smoothstep(0., .25, Ta)) : c0;   // 얇은 성에도 살짝 무르게
     sharp += hp * sm * (tw - .5) * 2. * uStar.z * (1. - smoothstep(.05, .3, Ta));   // 별이 반짝인다
-    sharp += aurL(sharp, textureLod(uPyr, ip, 2.).rgb) * (aurMod(ip, 1.) * aurHue() - 1.);
+    sharp += aurL(sharp, textureLod(uPyr, ip, 2.).rgb, ip) * (aurMod(ip, 1.) * aurHue() - 1.);
     col += sharp * tau;
   }
   if (tau < .99) {
     vec3 sc = blurAt(ip, log2((2.5 + 120. * Ta) / 1.8));            // 두꺼울수록 넓게 번진다
-    sc += aurL(sc, sc) * (aurMod(ip, 0.) * aurHue() - 1.);
+    sc += aurL(sc, sc, ip) * (aurMod(ip, 0.) * aurHue() - 1.);
     col += sc * (1. - tau) * .62;                              // 성에는 흩어진 바깥 빛의 6할쯤만 넘긴다 (나머지는 밖으로 되돌아간다)
   }
   col *= uGain;
@@ -813,6 +844,7 @@ void main(){
     gl.uniform4f(uc.uMap, ...R.map);
     gl.uniform4f(uc.uAur, ...ph.aur);
     gl.uniform3f(uc.uAurC, ...ph.aurC);
+    gl.uniform3f(uc.uAurH, ...ph.aurH);
     gl.uniform4f(uc.uSky, ph.horizon, 0, 0, 0);
     gl.uniform4f(uc.uStar, ...ph.star, 0);
     const ex = [...ph.still, [2, 2, 2, 2], [2, 2, 2, 2], [2, 2, 2, 2]];
