@@ -31,6 +31,8 @@ body { font-family: 'Outfit', sans-serif; -webkit-font-smoothing: antialiased; u
 .livery .lv-clock { position: absolute; left: 0; right: 0; top: 0; bottom: 23vw; z-index: 1; overflow: hidden; display: flex; justify-content: center; align-items: flex-end; }
 .livery .lv-rise { display: flex; flex-direction: column; align-items: center; transform: translateY(105%); transition: transform .7s var(--ease-in); }
 .closed .livery .lv-rise { transform: none; transition: transform 1.5s var(--ease-out) .25s; }
+/* 설정에서 날짜를 끄면 자리는 그대로 두고 감춘다 (시계 높이가 바뀌지 않게) */
+.lv-nodate .livery .lv-date, .vi-nodate .viola .vi-date { visibility: hidden; }
 .livery .lv-date { font-family: 'Outfit', sans-serif; font-size: 1.25vw; letter-spacing: .5em; text-transform: uppercase; color: rgba(243, 245, 248, .78); margin-bottom: calc(24.2vw * .86 * .4 + 1.8vw); }
 .livery .lv-time {
   font-family: 'Anton', sans-serif; font-weight: 400; font-size: 24.2vw; line-height: .86; letter-spacing: 0;

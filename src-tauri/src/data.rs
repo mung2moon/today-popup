@@ -24,6 +24,9 @@ pub struct Config {
     pub greet: bool,
     /// Gallery 방에서 고른 것. 이름은 src/gallery-room.js 의 표를 따른다
     pub gallery: GalleryRoom,
+    /// 테마마다 고유한 기능의 설정 (설정 창의 '○○ 꾸미기'). 테마 이름 → 값 묶음 (예: frost → photo·hand·motion).
+    /// 모양은 앱 쪽 JS 가 정하고 여기서는 그대로 보관한다. 없거나 모르는 값이면 각 테마가 기본값을 쓴다
+    pub looks: serde_json::Map<String, serde_json::Value>,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -81,6 +84,7 @@ impl Default for Config {
             wall: true,
             greet: true,
             gallery: GalleryRoom::default(),
+            looks: serde_json::Map::new(),
         }
     }
 }

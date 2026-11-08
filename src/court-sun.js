@@ -3,7 +3,9 @@
 // 일출·일몰은 서울 기준으로 날마다 계산한다 (NOAA 근사식, 몇 분 오차)
 const COURT_LAT = 37.57, COURT_LON = 126.98;
 
-function courtSun(d = new Date()) {
+// 설정의 Court 꾸미기 (looks.court.sun): 'real' 실제 해 따라 · 'day' 늘 낮 (24시간 동안 그림자가 아침→저녁으로 한 번 돈다) · 'night' 늘 밤 (조명).
+// 바탕 창(court.js)과 위젯 창(settings.js)이 각자 window.COURT_SUN 에 넣는다
+function courtSun(d = new Date(), mode = window.COURT_SUN || 'real') {
   const R = Math.PI / 180, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const doy = Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 864e5);
   const g = 2 * Math.PI / 365 * (doy - 1);
@@ -14,6 +16,11 @@ function courtSun(d = new Date()) {
   const tz = -d.getTimezoneOffset();
   const rise = (720 - 4 * (COURT_LON + ha) - eqt + tz) / 60, set = (720 - 4 * (COURT_LON - ha) - eqt + tz) / 60;
   const h = d.getHours() + d.getMinutes() / 60;
+  if (mode === 'night') return { rise, set, dayK: 0, dev: 0, golden: 0 };
+  if (mode === 'day') {
+    const f = h / 24;
+    return { rise, set, dayK: 1, dev: (-55 + 110 * f) * R, golden: clamp(1 - Math.min(f, 1 - f) * 24 / 2.5, 0, 1) };
+  }
   return {
     rise, set,
     dayK: clamp(Math.min(h - (rise - .5), (set + .5) - h), 0, 1),              // 1 = 낮, 0 = 밤. 일출·일몰 앞뒤 30분씩 섞인다

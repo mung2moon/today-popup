@@ -9,6 +9,7 @@ Frost 테마의 창밖 사진을 만든다 (사진은 git 에 올리지 않는�
   lake      Vincent Guth — Mývatn, Iceland, 눈 쌓인 바위와 잔잔한 물                  unsplash.com/photos/Sdc35GnHgvI
   valley    Jonatan Pie — Thórsmörk, Iceland, 눈 덮인 골짜기와 오로라 빛줄기, 달     unsplash.com/photos/7FfG8zcPcXU
 출력 src/wallpapers/frost-<이름>.jpg   폭 3200px (화면 2880px 보다 조금 크게), JPEG 품질 90.
+     src/wallpapers/frost-<이름>-thumb.jpg  폭 320px (설정 창의 사진 고르기 칸)
                                       줄이기만 하고 색·밝기는 그대로 둔다 (밝기·오로라 범위는 frost.js 의 PHOTOS 에서 맞춘다)
 
 다시 만들기: python tools/make_frost_photos.py
@@ -46,4 +47,6 @@ for name, pid in PHOTOS.items():
     out = im.resize((WIDTH, h), Image.LANCZOS) if im.width > WIDTH else im
     dst = os.path.join(WALL, f'frost-{name}.jpg')
     out.save(dst, quality=90, subsampling=0, optimize=True)
-    print(f'{name}: {im.width}x{im.height} {os.path.getsize(src) // 1024}KB -> {out.width}x{out.height} {os.path.getsize(dst) // 1024}KB')
+    thumb = os.path.join(WALL, f'frost-{name}-thumb.jpg')
+    im.resize((320, round(im.height * 320 / im.width)), Image.LANCZOS).save(thumb, quality=84, optimize=True)
+    print(f'{name}: {im.width}x{im.height} {os.path.getsize(src) // 1024}KB -> {out.width}x{out.height} {os.path.getsize(dst) // 1024}KB, thumb {os.path.getsize(thumb) // 1024}KB')

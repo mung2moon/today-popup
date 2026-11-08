@@ -1,6 +1,7 @@
-// 설정 창. app.js 다음에 읽는다 (invoke·$·stage·refresh 같은 것을 같이 쓴다).
-// 한 쪽에 자주 바꾸는 것(테마·배경·인사·날씨 지역·이름·할 일 파일)을 모으고, 거의 안 바꾸는 것은 '더 보기'에 접어 둔다.
-// 바꾸는 즉시 config.json 에 저장하고 위젯에 반영한다. 다시 켤 필요가 없다.
+// 설정 창. app.js 다음에 읽는다 (invoke·$·stage·refresh·THEMES 같은 것을 같이 쓴다).
+// 맨 위 공통 칸에는 테마와 처음 인사 둘만 둔다 (테마는 둥근 네모 타일 줄, 인사는 아이콘·이름·큰 스위치 한 줄).
+// 그 아래 '○○ 꾸미기'에서 고른 테마에만 있는 기능을 바꾸고, 거의 안 바꾸는 것은 맨 아래 '더 보기'에 접어 둔다.
+// 바꾸는 즉시 config.json 에 저장하고 위젯·배경에 반영한다. 다시 켤 필요가 없다.
 const gear = $('gear');
 const sheet = $('settings');
 let cfg = null;
@@ -15,16 +16,50 @@ function settingsHeight() {
 }
 
 const THEME_NAMES = [['livery', 'Livery 121'], ['court', 'Court'], ['gallery', 'Gallery'], ['viola', 'Viola'], ['frost', 'Frost'], ['', '돌아가며']];
+const NAME = Object.fromEntries(THEME_NAMES);
 const ROOM = window.GALLERY_ROOM;
 const ROOM_ROWS = [['wall', '벽'], ['floor', '바닥'], ['light', '조명'], ['paint', '벽 색'], ['brush', '붓질']];
-const showRoom = () => !cfg.theme || cfg.theme === 'gallery';   // 돌아가며 쓸 때도 Gallery 가 나온다
+
+// 테마마다 고유한 기능 (config.looks.<테마>). 기본값은 받아 쓰는 쪽(wall.js·court-sun.js·frost.js)의 기본값과 같다.
+// Gallery 전시실은 예전부터 config.gallery 에, Livery 뉴스·핀 보드는 config.news·picks 에 있다
+const LOOK0 = {
+  livery: { clock: 24, date: true },
+  viola: { clock: 24, date: true },
+  court: { sun: 'real' },
+  frost: { photo: 'cycle', hand: 'plain', motion: true },
+};
+const FROST_PHOTOS = [['twilight', '박명'], ['peaks', '설산'], ['coast', '해안'], ['lake', '호수'], ['valley', '골짜기']];   // frost.js PHOTOS 순서
+const look = (t) => ({ ...LOOK0[t], ...(cfg.looks?.[t] || {}) });
+let lookPick = null;                                       // 돌아가며 쓸 때 꾸미려고 고른 테마
+function lookTheme() {
+  if (THEMES.includes(cfg.theme)) return cfg.theme;
+  if (lookPick) return lookPick;
+  const now = document.documentElement.dataset.theme;
+  return THEMES.includes(now) ? now : THEMES[0];
+}
 
 // --- 그리기 -------------------------------------------------------------------
 
+const CHECK_SVG = '<svg viewBox="0 0 12 12"><path d="M2.7 6.3l2.2 2.2 4.4-4.9"/></svg>';
+const CYCLE_SVG = '<svg viewBox="0 0 24 24"><path d="M18.6 9.4A7 7 0 0 0 6 7.6M5.4 14.6A7 7 0 0 0 18 16.4"/><path d="M18.9 4.6v4.9h-4.9M5.1 19.4v-4.9h4.9"/></svg>';
+const GREET_SVG = '<svg viewBox="0 0 24 24"><path d="M12 4.2c4.6 0 8.3 3.1 8.3 6.9S16.6 18 12 18c-1 0-2-.15-2.9-.43L5 19.6l1.3-3.3C4.7 15 3.7 13.2 3.7 11.1c0-3.8 3.7-6.9 8.3-6.9z"/><path d="M8.9 11.7c.8.95 1.85 1.45 3.1 1.45s2.3-.5 3.1-1.45"/></svg>';
+
 const text = (k, v, attrs = '') => `<input type="text" data-k="${k}" value="${esc(v ?? '')}" spellcheck="false" ${attrs}>`;
-const row = (label, note, control) => `<div class="srow"><div class="lab"><b>${label}</b>${note ? `<small>${note}</small>` : ''}</div>${control}</div>`;
-const toggle = (k, label, note) => row(label, note, `<button class="switch" role="switch" data-toggle="${k}" aria-checked="${!!cfg[k]}" aria-label="${label}"></button>`);
+const lab = (label, note) => `<div class="lab"><b>${label}</b>${note ? `<small>${note}</small>` : ''}</div>`;
+const row = (label, note, control, cls = '') => `<div class="srow${cls}">${lab(label, note)}${control}</div>`;
+const sw = (attrs, on, label) => `<button class="switch" role="switch" ${attrs} aria-checked="${!!on}" aria-label="${label}"></button>`;
+const toggle = (k, label, note) => row(label, note, sw(`data-toggle="${k}"`, cfg[k], label));
 const field = (label, input, hint = '') => `<div class="field"><span>${label}</span>${input}${hint ? `<small>${hint}</small>` : ''}</div>`;
+
+// 알약 고르기: 고른 칸 밑으로 둥근 손잡이(::before)가 미끄러진다. 몇 번째인지는 --i
+function seg(label, attr, opts, cur) {
+  const i = Math.max(0, opts.findIndex(([v]) => String(v) === String(cur)));
+  return `<div class="s-seg" role="radiogroup" aria-label="${label}" style="--n:${opts.length};--i:${i}">${opts.map(([v, n], j) =>
+    `<button role="radio" ${attr} data-v="${v}" aria-checked="${j === i}">${n}</button>`).join('')}</div>`;
+}
+// 둥근 네모 타일 (첨부 이미지의 App Icon 줄): 고른 것은 굵은 테두리와 오른쪽 위 체크 동그라미
+const tile = (cls, attrs, on, name, art = '') =>
+  `<button class="s-tile ${cls}" role="radio" ${attrs} aria-checked="${on}"><span class="art"><i>${art}</i><em class="badge">${CHECK_SVG}</em></span><span class="nm">${name}</span></button>`;
 
 // 고르는 칸 앞의 작은 견본: 벽·바닥은 실제 재질 그림, 벽 색은 조명 받은 색, 조명은 벽에 떨어진 모양
 function swatch(part, x) {
@@ -36,51 +71,90 @@ function swatch(part, x) {
 const roomRow = ([part, label]) => `<div class="rrow"><b>${label}</b><div class="chips c-${part}" role="radiogroup" aria-label="${label}">${ROOM[part].map((x) =>
   `<button class="chip" role="radio" data-room="${part}" data-id="${x.id}" aria-checked="${cfg.gallery[part] === x.id}">${swatch(part, x)}${x.name}</button>`).join('')}</div></div>`;
 
+// 테마마다 고유한 기능
+function lookBody(t) {
+  const L = look(t);
+  if (t === 'livery' || t === 'viola') {
+    const clock = t === 'livery'
+      ? row('차 뒤 시계', '패널을 닫으면 차 뒤에서 솟는 큰 시계', seg('시계', 'data-look="clock"', [[24, '24시간'], [12, '12시간']], L.clock))
+      : row('벽 시계', '차 뒤 흰 벽에 인쇄된 큰 시계', seg('시계', 'data-look="clock"', [[24, '24시간'], [12, '12시간']], L.clock));
+    let html = `<div class="s-card">${clock}${row('날짜', '시계 위의 요일과 날짜', sw('data-look="date"', L.date, '날짜'))}</div>`;
+    if (t === 'livery') {
+      html += `<div class="s-card fields">
+        ${field('뉴스 세 칸', `<div class="feeds news-rows">${cfg.news.map((n, i) =>
+          `<div class="row">${text(`news.${i}.label`, n.label, 'placeholder="이름"')}${text(`news.${i}.query`, n.query, 'placeholder="검색어"')}</div>`).join('')}</div>`,
+          '패널을 펼치면 나옵니다. Google 뉴스 검색어: <code>@world</code> 세계 주요 기사, <code>when:7d</code> 최근 7일, <code>site:</code> 사이트 지정.')}
+        ${field('핀 보드 피드', `<div class="feeds">${cfg.picks.map((p, i) =>
+          `<div class="row">${text(`picks.${i}.source`, p.source, 'placeholder="이름"')}${text(`picks.${i}.url`, p.url, 'placeholder="RSS 주소"')}`
+          + `<button class="mini del" data-del="${i}" aria-label="지우기">✕</button></div>`).join('')}</div>`
+          + '<div><button class="mini" data-add>+ 피드 추가</button></div>',
+          '펼친 영역의 핀 보드가 이 RSS 피드들의 기사 사진으로 채워집니다.')}
+      </div>`;
+    }
+    return html;
+  }
+  if (t === 'court') {
+    return `<div class="s-card">${row('해', '숫자 조형물의 그림자와 코트의 빛',
+      seg('해', 'data-look="sun"', [['real', '실제 해 따라'], ['day', '늘 낮'], ['night', '늘 밤']], L.sun), ' stack')}</div>
+      <small class="note">늘 낮은 밤에도 해가 떠 있고 그림자가 하루에 한 번 아침에서 저녁 쪽으로 돕니다. 늘 밤은 코트 조명만 켜집니다.</small>`;
+  }
+  if (t === 'gallery') {
+    return `<div class="s-card rooms">${ROOM_ROWS.map(roomRow).join('')}</div>
+      <small class="note">붓질의 '곡마다'는 곡 이름으로 하나를 골라 걸고, 그 밖의 것은 모든 곡을 그 붓질로 그립니다.</small>`;
+  }
+  // frost
+  return `<div class="s-card">
+      <div class="s-cap"><b>창밖 사진</b><small>돌아가며: 잠금을 풀 때마다 다음 사진</small></div>
+      <div class="s-tiles" role="radiogroup" aria-label="창밖 사진">
+        ${tile('s-ph s-ph-cycle', 'data-look="photo" data-v="cycle"', L.photo === 'cycle', '돌아가며', CYCLE_SVG)}
+        ${FROST_PHOTOS.map(([f, n], i) => tile('s-ph', `data-look="photo" data-v="${i}" style="--img:url(wallpapers/frost-${f}-thumb.jpg)"`, String(L.photo) === String(i), n)).join('')}
+      </div>
+    </div>
+    <div class="s-card">
+      ${row('글씨체', '유리에 손가락으로 쓰는 시각', seg('글씨체', 'data-look="hand"', [['plain', '반듯하게'], ['wobbly', '삐뚤빼뚤']], L.hand))}
+      ${row('별과 오로라 움직임', '끄면 창밖이 멈추고 CPU 를 덜 씁니다.', sw('data-look="motion"', L.motion, '별과 오로라 움직임'))}
+    </div>`;
+}
+function lookHtml() {
+  const t = lookTheme();
+  const pick = THEMES.includes(cfg.theme) ? '' : seg('꾸밀 테마', 'data-look-theme', THEMES.map((k) => [k, NAME[k].replace(' 121', '')]), t);
+  return `<div class="s-head"><h3>${NAME[t]} 꾸미기</h3><small>${pick ? '돌아가며 나오는 테마마다 따로' : '이 테마에만 있는 것'}</small></div>
+    ${pick}<div class="s-body">${lookBody(t)}</div>`;
+}
+const renderLook = () => { $('lookSec').innerHTML = lookHtml(); };
+
 function renderSettings() {
   $('setPage').innerHTML = `
-    <section class="sec">
-      <h3>테마</h3>
-      <div class="themes">${THEME_NAMES.map(([k, n]) =>
-        `<button class="tcard t-${k || 'cycle'}" role="radio" data-theme-pick="${k}" aria-checked="${(cfg.theme || '') === k}"><i></i>${n}</button>`).join('')}</div>
-      <div class="group">
-        ${toggle('wall', '아이콘 뒤 테마 배경', '끄면 Windows 배경 화면이 그대로 보입니다.')}
-        ${toggle('greet', '잠금 풀 때 인사', '켜면 화면 가운데에 인사가 잠깐 나온 뒤 위젯이 내려옵니다.')}
+    <section class="sec common">
+      <div class="s-card">
+        <div class="s-cap"><b>테마</b></div>
+        <div class="s-tiles" role="radiogroup" aria-label="테마">${THEME_NAMES.map(([k, n]) =>
+          tile(`t-${k || 'cycle'}`, `data-theme-pick="${k}"`, (cfg.theme || '') === k, n, k ? '' : CYCLE_SVG)).join('')}</div>
+      </div>
+      <div class="s-card">
+        <div class="srow s-greet"><span class="s-icon">${GREET_SVG}</span>${lab('처음 인사', '잠금을 풀면 화면 가운데에 인사가 잠깐 나온 뒤 위젯이 내려옵니다.')}${sw('data-toggle="greet"', cfg.greet, '처음 인사')}</div>
       </div>
     </section>
-    <section class="sec" id="roomSec"${showRoom() ? '' : ' hidden'}>
-      <h3>Gallery 전시실</h3>
-      <div class="group">${ROOM_ROWS.map(roomRow).join('')}</div>
-      <small class="note">붓질의 '곡마다'는 곡 이름으로 하나를 골라 걸고, 그 밖의 것은 모든 곡을 그 붓질로 그립니다.</small>
-    </section>
-    <section class="sec">
-      <h3>날씨 지역</h3>
-      <div class="place">
-        <input type="text" id="placeQ" value="${esc(cfg.weather.name)}" placeholder="도시 이름 (예: 천안, Busan, Tokyo)" spellcheck="false" autocomplete="off">
-        <div class="found" id="found" hidden></div>
-      </div>
-      <small class="note" id="placeNote">이름을 쓰면 찾아 드립니다. 목록에서 골라야 바뀝니다.</small>
-    </section>
-    <section class="sec">
-      <h3>이름과 할 일</h3>
-      <div class="group">
-        ${row('이름', '인사말에 나옵니다.', text('name', cfg.name, 'class="short"'))}
-        ${row('할 일 파일', esc(cfg.worklog), '<button class="mini" data-open="worklog">열기</button>')}
-      </div>
-      <small class="note">할 일은 이 파일 맨 위 기록의 "다음에 할 것" 입니다. 고치면 1분 안에 위젯에 반영됩니다.</small>
-    </section>
+    <section class="sec look" id="lookSec">${lookHtml()}</section>
     <details class="sec more-set"${moreOpen ? ' open' : ''}>
-      <summary>더 보기 <small>파일 경로 · 뉴스 · 핀 보드</small></summary>
-      ${field('WORKLOG 파일', text('worklog', cfg.worklog))}
+      <summary>더 보기 <small>이름 · 날씨 지역 · 할 일 파일 · 폴더 · 아이콘 뒤 배경</small></summary>
+      <div class="more-body">
+      <div class="s-card">
+        ${row('이름', '인사말에 나옵니다.', text('name', cfg.name, 'class="short"'))}
+        ${toggle('wall', '아이콘 뒤 테마 배경', '끄면 Windows 배경 화면이 그대로 보입니다.')}
+      </div>
+      <div class="field"><span>날씨 지역</span>
+        <div class="place">
+          <input type="text" id="placeQ" value="${esc(cfg.weather.name)}" placeholder="도시 이름 (예: 천안, Busan, Tokyo)" spellcheck="false" autocomplete="off">
+          <div class="found" id="found" hidden></div>
+        </div>
+        <small id="placeNote">이름을 쓰면 찾아 드립니다. 목록에서 골라야 바뀝니다.</small>
+      </div>
+      ${field('할 일 파일', `<div class="row with-btn">${text('worklog', cfg.worklog)}<button class="mini" data-open="worklog">열기</button></div>`,
+        '할 일은 이 파일 맨 위 기록의 "다음에 할 것" 입니다. 고치면 1분 안에 위젯에 반영됩니다.')}
       ${field('프로젝트 폴더', `<div class="row with-btn">${text('projects_dir', cfg.projects_dir)}<button class="mini" data-open="projects">열기</button></div>`,
         '이 폴더 안 각 프로젝트의 README 3번째 줄을 상태로 읽습니다.')}
-      ${field('뉴스 세 칸', `<div class="feeds news-rows">${cfg.news.map((n, i) =>
-        `<div class="row">${text(`news.${i}.label`, n.label, 'placeholder="이름"')}${text(`news.${i}.query`, n.query, 'placeholder="검색어"')}</div>`).join('')}</div>`,
-        'Livery 테마에서 펼친 영역에 나옵니다. Google 뉴스 검색어: <code>@world</code> 세계 주요 기사, <code>when:7d</code> 최근 7일, <code>site:</code> 사이트 지정.')}
-      ${field('핀 보드 피드', `<div class="feeds">${cfg.picks.map((p, i) =>
-        `<div class="row">${text(`picks.${i}.source`, p.source, 'placeholder="이름"')}${text(`picks.${i}.url`, p.url, 'placeholder="RSS 주소"')}`
-        + `<button class="mini del" data-del="${i}" aria-label="지우기">✕</button></div>`).join('')}</div>`
-        + '<div><button class="mini" data-add>+ 피드 추가</button></div>',
-        'Livery 테마에서 펼친 영역의 핀 보드가 이 RSS 피드들의 기사 사진으로 채워집니다.')}
+      </div>
     </details>`;
 }
 let moreOpen = false;
@@ -102,6 +176,24 @@ $('setPage').addEventListener('change', (e) => {
 });
 $('setPage').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.dataset.k) e.target.blur(); });
 
+// 고르기 묶음(타일 줄·알약) 안에서 하나만 고른 상태로. 알약은 손잡이 자리(--i)도 옮긴다
+function radio(btn) {
+  const box = btn.parentElement;
+  box.querySelectorAll(':scope > [role="radio"]').forEach((b) => b.setAttribute('aria-checked', b === btn));
+  if (box.classList.contains('s-seg')) box.style.setProperty('--i', [...box.children].indexOf(btn));
+}
+const val = (s) => (/^-?\d+$/.test(s) ? +s : s);
+
+// 위젯·배경을 이 테마로 보여 준다 (돌아가며 쓸 때 꾸미려고 고른 테마. 다음 잠금 해제부터는 다시 돌아간다)
+function showTheme(t) {
+  if (document.documentElement.dataset.theme === t) return;
+  document.documentElement.dataset.theme = t;
+  tellWall();
+  requestAnimationFrame(fitWindow);
+  lastToday = '';
+  refresh();
+}
+
 $('setPage').addEventListener('click', (e) => {
   const t = e.target.closest('button');
   if (!t) return;
@@ -111,13 +203,27 @@ $('setPage').addEventListener('click', (e) => {
     commit();
   } else if ('themePick' in t.dataset) {
     cfg.theme = t.dataset.themePick || null;
-    $('setPage').querySelectorAll('.tcard').forEach((c) => c.setAttribute('aria-checked', c === t));
-    $('roomSec').hidden = !showRoom();
+    lookPick = null;
+    radio(t);
+    renderLook();
     save();                                               // 테마는 기다리지 않고 바로 바꾼다
+  } else if ('lookTheme' in t.dataset) {
+    lookPick = t.dataset.v;
+    radio(t);
+    $('lookSec').querySelector('.s-head h3').textContent = `${NAME[lookPick]} 꾸미기`;
+    $('lookSec').querySelector('.s-body').innerHTML = lookBody(lookPick);
+    showTheme(lookPick);
+  } else if (t.dataset.look) {
+    const th = lookTheme(), k = t.dataset.look, L = look(th);
+    let v;
+    if (t.getAttribute('role') === 'switch') { v = !L[k]; t.setAttribute('aria-checked', v); }
+    else { v = val(t.dataset.v); radio(t); }
+    cfg.looks = { ...cfg.looks, [th]: { ...L, [k]: v } };
+    save();                                               // 뒤에 보이는 배경이 바로 바뀌게
   } else if (t.dataset.room) {
     cfg.gallery[t.dataset.room] = t.dataset.id;
-    t.parentElement.querySelectorAll('.chip').forEach((c) => c.setAttribute('aria-checked', c === t));
-    save();                                               // 뒤에 보이는 방이 바로 바뀌게
+    radio(t);
+    save();
   } else if (t.dataset.open) {
     invoke('open_path', { which: t.dataset.open }).catch(() => {});
   } else if ('add' in t.dataset) {
@@ -205,6 +311,13 @@ async function save() {
   applyConfig(prev, next);
 }
 
+// 위젯 창의 Court 빛·코트 글씨 그림자도 배경과 같은 해를 따른다 (court-sun.js)
+function widgetSun(looks) {
+  window.COURT_SUN = looks?.court?.sun || 'real';
+  window.courtTabAt?.();
+}
+invoke('get_config').then((c) => widgetSun(c?.looks)).catch(() => {});
+
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 function applyConfig(prev, next) {
   if (prev.theme !== next.theme) {
@@ -222,6 +335,10 @@ function applyConfig(prev, next) {
   if (!same(prev.weather, next.weather)) refreshWeather();
   if (!same(prev.picks, next.picks)) setupPins();          // 다음에 펼칠 때 새 피드로
   if (!same(prev.gallery, next.gallery)) window.__TAURI__.event?.emit('gallery-room', next.gallery);   // 배경과 글씨가 같이 받는다
+  if (!same(prev.looks, next.looks)) {                     // 테마 꾸미기: 배경 창(wall.js·court.js·frost.js)이 받아 바로 다시 그린다
+    window.__TAURI__.event?.emit('theme-look', next.looks);
+    widgetSun(next.looks);
+  }
 }
 
 // --- 열기·닫기: 알약이 그 자리에서 판이 된다 --------------------------------------------
@@ -230,6 +347,8 @@ async function openSettings() {
   if (setOpen || welcoming || stage.classList.contains('hidden')) return;
   cfg = await invoke('get_config');
   cfg.gallery = ROOM.pick(cfg.gallery);
+  cfg.looks = cfg.looks && typeof cfg.looks === 'object' ? cfg.looks : {};
+  lookPick = null;
   saved = structuredClone(cfg);
   if (expanded || stage.classList.contains('peeking') || stage.classList.contains('dragging')) { resetSheet(); emptySheet(); }
   setOpen = true;

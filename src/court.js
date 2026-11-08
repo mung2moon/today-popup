@@ -473,5 +473,10 @@
   new MutationObserver(() => { if (dirty && !document.body.classList.contains('paused')) draw(); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(draw, 300); });
   window.courtRedraw = draw;
+  // 설정의 Court 꾸미기: 해 (court-sun.js 의 window.COURT_SUN). 바뀌면 바로 다시 그린다
+  const setSun = (looks) => { const v = looks?.court?.sun || 'real'; if (v === window.COURT_SUN) return; window.COURT_SUN = v; draw(); };
+  if (q.get('sun')) window.COURT_SUN = q.get('sun');           // 미리보기: wall.html?theme=court&sun=night
+  else window.__TAURI__?.core?.invoke('get_config').then((c) => setSun(c?.looks)).catch(() => {});
+  window.__TAURI__?.event?.listen('theme-look', (e) => setSun(e.payload));
   draw();
 })();

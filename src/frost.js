@@ -28,9 +28,9 @@
   const now = () => Date.now() + clockOffset;
 
   const FPS = 20;                 // 별·오로라가 부드럽게 움직일 만큼. 입김·글씨를 쓰는 동안만 화면 주기로
-  const GLYPH_H = 0.0875;         // 글씨 높이: 화면 높이의 8.75%
-  const HALF_W = 0.075;           // 손가락 굵기의 반 (글씨 높이 대비)
-  const LEAD = 0.9;               // 입김을 불고 나서 쓰기 시작하기까지 (초)
+  const GLYPH_H = 0.06125;        // 글씨 높이: 화면 높이의 6.1% (3차 8.75%의 70%, 4차 요청)
+  const HALF_W = { plain: 0.088, wobbly: 0.075 };   // 손가락 굵기의 반 (글씨 높이 대비): 반듯한 글씨(1차)·삐뚤빼뚤(2·3차)
+  const LEAD = 1.6;               // 입김을 불기 시작하고 쓰기 시작하기까지 (초): 숨을 다 내쉬어 김이 서린 뒤
   const BREATH = [3.0, 1.45];     // 입김 자리의 반지름 (글씨 높이 단위, 가로·세로). 글씨를 넉넉히 덮는다
   const CRYSTAL = 0.55;           // 성에 결정(고사리 무늬) 크기: 2차의 0.55배
 
@@ -58,6 +58,12 @@
   let photoIdx = 0;
   try { photoIdx = wrap(+localStorage.getItem('frost.photo') || 0); } catch {}
   if (q.get('photo') != null) photoIdx = wrap(+q.get('photo'));
+  const storedIdx = () => { try { return wrap(+localStorage.getItem('frost.photo') || 0); } catch { return 0; } };
+  // 설정의 'Frost 꾸미기' (config.json 의 looks.frost — settings.js 가 'theme-look' 으로 알려 준다).
+  //   photo: 'cycle' 이면 잠금 풀 때마다 다음 사진, 0~4 면 그 사진 고정. hand: 'plain' 반듯한 글씨(1차) · 'wobbly' 삐뚤빼뚤(2·3차).
+  //   motion: 별 반짝임·오로라 움직임. 미리보기는 &hand=wobbly, &motion=0
+  const LOOK0 = { photo: 'cycle', hand: 'plain', motion: true };
+  let look = { ...LOOK0, ...(q.get('hand') ? { hand: q.get('hand') } : {}), ...(q.get('motion') === '0' ? { motion: false } : {}) };
 
   // ---------------------------------------------------------------------------
   // 잡음 (JS: 성에 무늬 만들기용)
@@ -287,13 +293,59 @@
   const invMinJerk = (f) => { let a = 0, b = 1; for (let i = 0; i < 22; i++) { const m = (a + b) / 2; if (minJerk(m) < f) a = m; else b = m; } return (a + b) / 2; };
   const cumLen = (pts) => { const l = [0]; for (let i = 1; i < pts.length; i++) l.push(l[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); return l; };
 
+  // 반듯한 글씨 (1차, 2026-11-07): 줄 전체 기울임은 거의 같고, 점마다 아주 작게만 흔들린다. 4차에서 사용자가 이 글씨체로 되돌림
+  function writePlain(text, rectW, rectH, gh, minuteSeed) {
+    const r = rng(minuteSeed);
+    const hw = HALF_W.plain * gh * (1 + (r() - 0.5) * 0.08);
+    const slant = 0.13 + (r() - 0.5) * 0.04, rot = (r() - 0.5) * 0.012;
+    const gap = 0.1, glyphs = [...text].map((c) => GLYPHS[c]).filter(Boolean);
+    const total = glyphs.reduce((a, g) => a + g.w, 0) + gap * (glyphs.length - 1);
+    let x0 = -total / 2 + (r() - 0.5) * 0.04;
+    const oy = (r() - 0.5) * 0.03;
+    const segs = [];
+    let t = 0.05;
+    const speed = 3.6;                              // 글씨 높이 / 초
+    for (const g of glyphs) {
+      const sc = 1 + (r() - 0.5) * 0.05, by = (r() - 0.5) * 0.03;
+      for (const stroke of g.s) {
+        let pts = [];
+        for (const run of stroke) {
+          const jit = run.map(([x, y]) => [x + (r() - 0.5) * 0.012, y + (r() - 0.5) * 0.012]);
+          const sp = spline(jit);
+          pts = pts.length ? pts.concat(sp.slice(1)) : sp;
+        }
+        // 글자 상자 → 화면: 크기·기울임(위가 오른쪽으로)·약간 돌림, 가운데 기준
+        pts = pts.map(([x, y]) => {
+          let X = x0 + x * sc + (0.5 - y) * slant, Y = (y - 0.5) * sc + by + oy;
+          const c = Math.cos(rot), s = Math.sin(rot);
+          return [rectW / 2 + (X * c - Y * s) * gh, rectH / 2 + (X * s + Y * c) * gh];
+        });
+        const lens = cumLen(pts);
+        const L = lens[lens.length - 1];
+        const dur = Math.max(0.16, L / (speed * gh));
+        const ph = r() * 6;
+        const time = (i) => t + invMinJerk(L ? lens[i] / L : 1) * dur;
+        const width = (i) => {
+          const f = L ? lens[i] / L : 0;
+          return hw * (1 + 0.12 * Math.exp(-f / 0.07) - 0.07 * Math.max(0, (f - 0.85) / 0.15) + 0.05 * Math.sin(f * 7 + ph));
+        };
+        for (let i = 1; i < pts.length; i++) segs.push([...pts[i - 1], ...pts[i], width(i - 1), width(i), time(i - 1), time(i)]);
+        t += dur + 0.09;
+      }
+      t += 0.12;
+      x0 += g.w + gap;
+    }
+    return { segs, dur: t };
+  }
+  const writeTime = (...a) => (look.hand === 'wobbly' ? writeWobbly : writePlain)(...a);
+
   // 시각 글자를 선분 목록으로: [ax, ay, bx, by, wa, wb, ta, tb] (사각형 안 px, 초). 같은 분이면 같은 모양.
   // 사람 손처럼: 줄 전체가 기울고 살짝 휘며, 글자마다 크기·높이·기울기·간격이 다르고, 곡선 획은 천천히 굽이치며 끝을 더 긋거나 덜 긋는다.
   // 곧은 획(1·4·7, 2·5 의 가로획)은 사람이 그어도 곧으니 양 끝만 흔들고 곧게 긋는다
-  function writeTime(text, rectW, rectH, gh, minuteSeed) {
+  function writeWobbly(text, rectW, rectH, gh, minuteSeed) {
     const r = rng(minuteSeed);
     const J = (a) => (r() - 0.5) * 2 * a;                        // ±a
-    const hw = HALF_W * gh * (1 + J(0.1));
+    const hw = HALF_W.wobbly * gh * (1 + J(0.1));
     const slant = 0.12 + J(0.08), tilt = J(0.06), arc = J(0.06);
     const glyphs = [...text].map((c) => GLYPHS[c]).filter(Boolean);
     const gaps = glyphs.map((g, i) => (i ? 0.09 + J(0.06) : 0));
@@ -430,7 +482,7 @@ uniform sampler2D uFrost, uPhoto, uPyr, uWrite;
 uniform vec2 uRes, uLamp, uPyr0, uPhoto0, uBRad;
 uniform vec3 uAurC, uAurH;
 uniform vec4 uRect, uAge, uOld, uBreath, uMap, uAur, uSky, uStar, uEx0, uEx1, uEx2;
-uniform float uRange, uS, uGain, uTime, uTimeB, uBlend, uAct, uHue, uMaxLod;
+uniform float uRange, uS, uGain, uTime, uTimeB, uBlend, uAct, uHue, uMaxLod, uMotion;
 uniform int uView;
 out vec4 o;
 
@@ -494,21 +546,30 @@ vec3 aurL(vec3 c, vec3 m, vec2 p){ return aurW(m) * aurG(p) * max(c.g - max(c.r,
 float inR(vec2 p, vec4 r){ return step(r.x, p.x) * step(p.x, r.z) * step(r.y, p.y) * step(p.y, r.w); }
 float skyM(vec2 p){ return smoothstep(uSky.x, uSky.x - .02, p.y) * (1. - inR(p, uEx0)) * (1. - inR(p, uEx1)) * (1. - inR(p, uEx2)); }
 
-// 입김: 글씨 자리에 둥글게 서린 김. 가운데가 짙고 가장자리로 갈수록 옅다. 0.35초 만에 퍼지고,
-// 2초부터 옅은 가장자리부터 걷혀 10초쯤 사라진다. peak: 이 자리에 김이 서렸었는지 (모양만) — 이전 글씨를 덮는 데 쓴다
-float breath(vec2 fc, out float peak){
+// 입김 앞선: 숨을 내쉬는 1.3초 동안 입 앞 작은 자리에서 둥글게 번져 나간다 (처음엔 빠르고 점점 느려진다).
+// rn: 입김 자리 안 거리 (0 가운데 ~ 1 가장자리), jag: 앞선이 고르지 않게. 앞선이 닿은 자리는 0.4초쯤에 걸쳐 김이 앉는다
+float bFront(float rn, float age, float jag){
+  float ex = clamp(age / 1.3, 0., 1.);
+  float front = .15 + .85 * (1. - (1. - ex) * (1. - ex)) + jag;
+  return smoothstep(rn - .03, rn + .22, front);
+}
+// 입김: 글씨 자리에 둥글게 서린 김. 가운데가 짙고 가장자리로 갈수록 옅다. 숨을 내쉬는 1.3초 동안 번지며 차츰 짙어지고,
+// 2.8초부터 옅은 가장자리부터 걷혀 11초쯤 사라진다. peak: 이 자리에 김이 서릴 자리인지 (모양만) — 이전 글씨를 덮는 데 쓴다
+float breath(vec2 fc, out float peak, out float rn, out float jag){
   vec2 d = (fc - uBreath.xy) / uBRad;
   float r = length(d), sd = uBreath.w;
   vec2 dir = d / max(r, 1e-4);                                 // 둘레의 들쭉날쭉함 (각도 대신 방향으로: 이음매가 없다)
   float R = 1. + .12 * (vnoise(dir * 1.3 + sd) - .5) * 2. + .05 * (vnoise(dir * 4. + sd * 3.) - .5) * 2. + .03 * (vnoise(fc / (14. * uS) + sd) - .5) * 2.;
-  float prof = 1. - smoothstep(.1, 1., r / R);                // 가운데 1 → 가장자리 0
+  rn = r / R;
+  jag = .1 * (vnoise(dir * 2.2 + sd * 5.) - .5) + .04 * (vnoise(fc / (26. * uS) + sd) - .5);
+  float prof = 1. - smoothstep(.1, 1., rn);                   // 가운데 1 → 가장자리 0
   peak = smoothstep(.0, .25, prof);
   float age = uBreath.z;
   if (age < 0. || age > 12.) return 0.;
-  float spread = 1. - pow(1. - clamp(age / .35, 0., 1.), 3.);
-  float e = smoothstep(2., 10., age);                          // 옅은 데부터 마른다
-  float dens = clamp((prof - e) / (1. - e + .001), 0., 1.) * smoothstep(r / R - .05, r / R + .05, spread);
-  return pow(dens, .7) * (1. - .4 * e) * smoothstep(0., .1, age);
+  float e = smoothstep(2.8, 11., age);                         // 옅은 데부터 마른다
+  float dens = clamp((prof - e) / (1. - e + .001), 0., 1.) * bFront(rn, age, jag);
+  float build = .3 + .7 * smoothstep(0., 1.3, age);            // 숨이 쌓이며 전체가 짙어진다
+  return pow(dens, .7) * (1. - .4 * e) * build * smoothstep(0., .25, age);
 }
 
 void main(){
@@ -522,8 +583,8 @@ void main(){
   float grain = fl.x * .65 + fl2.x * .35;
   float T = film * (.7 + .6 * mott) * (.8 + .4 * (grain - .5)) + ridge * .9 + smoothstep(.12, 0., fl.y) * .05 * film;
 
-  float peakB = 0.;
-  float fog = breath(fc, peakB);
+  float peakB = 0., rnB = 0., jagB = 0.;
+  float fog = breath(fc, peakB, rnB, jagB);
 
   // 글씨: 지운 자리(투명), 밀려 쌓인 테두리, 갓 지운 자리의 물기. 다음 분 입김이 서리면(old: 그 뒤로 지난 초) 덮여 사라진다
   float clr = 0., rim = 0., wet = 0., sdc = 0.;
@@ -540,7 +601,7 @@ void main(){
       float sd = (S[k] * 2. - 1.) * uRange;                    // 획 가장자리까지 (안쪽이 -)
       if (sd > 6. * uS) continue;
       float e = -sd + ns * 1.5 * uS;                           // 결정에 걸려 들쭉날쭉한 가장자리
-      float cov = old < 0. ? 0. : smoothstep(.1, .5, peakB) * smoothstep(.05, .4, old);
+      float cov = old < 0. ? 0. : smoothstep(.1, .5, peakB) * bFront(rnB, old, jagB) * smoothstep(.1, 1.1, old);   // 김이 닿아 짙어지는 만큼 덮인다
       float c = smoothstep(-.7 * uS, .7 * uS, e) * (1. - cov);
       if (c > clr) { clr = c; nrm = vec2(Sx[k] - S[k], Sy[k] - S[k]); sdc = sd; }
       rim = max(rim, exp(-pow((sd - 1.3 * uS) / (1.2 * uS), 2.)) * (1. - cov) * (.45 + .8 * ns2));   // 밀려 쌓인 성에 (고르지 않게)
@@ -577,13 +638,13 @@ void main(){
     // 같은 흐림. 그래야 닦은 획만 또렷한 창이 되어 글씨가 읽힌다. 위쪽 옅은 막(T<0.1)과 닦은 자리는 또렷하게 둔다 (별이 반짝이게)
     float rd = 4.24 * exp2(2.5 * Ta) * smoothstep(.1, .3, Ta);
     vec3 sharp = Ta < .01 ? c0 : rd > 1.8 ? blurAt(ip, log2(rd / 1.8)) : mix(c0, bsp(0., ip), max(smoothstep(0., .25, Ta), rd / 1.8));
-    sharp += hp * sm * (tw - .5) * 2. * uStar.z * (1. - smoothstep(.05, .3, Ta)) * (1. - smoothstep(.6, 2., rd));   // 별이 반짝인다 (번진 곳은 빼고)
-    sharp += aurL(sharp, textureLod(uPyr, ip, 2.).rgb, ip) * (aurMod(ip, 1.) * aurHue() - 1.);
+    sharp += hp * sm * (tw - .5) * 2. * uStar.z * (1. - smoothstep(.05, .3, Ta)) * (1. - smoothstep(.6, 2., rd)) * uMotion;   // 별이 반짝인다 (번진 곳은 빼고)
+    sharp += aurL(sharp, textureLod(uPyr, ip, 2.).rgb, ip) * (aurMod(ip, 1.) * aurHue() - 1.) * uMotion;
     col += sharp * tau;
   }
   if (tau < .99) {
     vec3 sc = blurAt(ip, log2(15.8 * exp2(5. * Ta) / 1.8));          // 두꺼울수록 넓게 번진다 (1차와 같은 폭: 15.8·2^(5T) px)
-    sc += aurL(sc, sc, ip) * (aurMod(ip, 0.) * aurHue() - 1.);
+    sc += aurL(sc, sc, ip) * (aurMod(ip, 0.) * aurHue() - 1.) * uMotion;
     col += sc * (1. - tau) * .62;                              // 성에는 흩어진 바깥 빛의 6할쯤만 넘긴다 (나머지는 밖으로 되돌아간다)
   }
   col *= uGain;
@@ -858,6 +919,7 @@ void main(){
     gl.uniform1f(uc.uGain, ph.gain);
     gl.uniform1f(uc.uAct, act);
     gl.uniform1f(uc.uHue, hue);
+    gl.uniform1f(uc.uMotion, look.motion ? 1 : 0);
     const d0 = new Date(t), mid = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate()).getTime();
     const next = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() + 1).getTime(), toNext = (next - t) / 1000;
     gl.uniform1f(uc.uTime, (t - mid) / 1000);                // 자정부터 지난 초 (정수 해시라 하루치도 정밀하다)
@@ -877,7 +939,7 @@ void main(){
     const bAge = last ? (t - last.bt) / 1000 : -1;
     gl.uniform4f(uc.uBreath, last ? last.bx : R.W / 2, last ? last.by : R.H / 2, bAge, last ? last.bs : 0);
     gl.uniform2f(uc.uBRad, BREATH[0] * R.gh, BREATH[1] * R.gh);
-    if (bAge >= 0 && bAge < 11) animating = true;            // 김이 걷히는 동안은 부드럽게
+    if (bAge >= 0 && bAge < 12) animating = true;            // 김이 서리고 걷히는 동안은 부드럽게
     gl.uniform1f(uc.uRange, R.range);
     gl.uniform1f(uc.uS, R.H / 1800);
     gl.uniform1i(uc.uView, { out: 1, frost: 2 }[q.get('view')] || 0);
@@ -891,7 +953,7 @@ void main(){
     if (!running) return;
     const animating = render();
     if (animating) raf = requestAnimationFrame(loop);
-    else timer = setTimeout(() => { timer = 0; if (running) raf = requestAnimationFrame(loop); }, 1000 / FPS);
+    else timer = setTimeout(() => { timer = 0; if (running) raf = requestAnimationFrame(loop); }, 1000 / (look.motion ? FPS : 1));   // 움직임을 끄면 1초에 한 번만 (분 바뀜 확인)
   }
   function start() {
     if (running) return;
@@ -899,7 +961,7 @@ void main(){
     if (gl && R?.photo) { loop(); return; }
     if (building) return;
     building = (gl ? loadPhoto(photoIdx) : setup())
-      .then(() => { building = null; if (running) loop(); })
+      .then(() => { building = null; if (R && R.photoIdx !== photoIdx) loadPhoto(photoIdx).catch((e) => console.error('frost:', e)); if (running) loop(); })   // 짓는 동안 설정이 사진을 바꿨으면
       .catch((e) => { building = null; if (e?.message !== 'stale') console.error('frost:', e); running = false; teardown(); });
   }
   function stop() {
@@ -924,11 +986,23 @@ void main(){
   });
   // 잠금을 풀 때마다 다음 사진으로 (다른 테마일 때도 순서는 넘긴다)
   function nextPhoto(step = 1) {
+    if (look.photo !== 'cycle') return;                      // 한 장 고정이면 그대로
     photoIdx = wrap(photoIdx + step);
     try { localStorage.setItem('frost.photo', String(photoIdx)); } catch {}
     if (gl && R?.photo && !building) loadPhoto(photoIdx).catch((e) => console.error('frost:', e));
   }
   window.__TAURI__?.event?.listen('unlock', () => nextPhoto());
+  // 설정에서 바꾸면 바로: 사진은 그 자리에서 바꾸고, 글씨체를 바꾸면 지금 시각을 입김 불고 새 글씨체로 다시 쓴다
+  function setLook(l) {
+    const prev = look;
+    look = { ...LOOK0, ...(l || {}) };
+    const want = q.get('photo') != null ? photoIdx : look.photo === 'cycle' ? (prev.photo === 'cycle' ? photoIdx : storedIdx()) : wrap(+look.photo);
+    if (want !== photoIdx) { photoIdx = want; if (gl && R?.photo && !building) loadPhoto(photoIdx).catch((e) => console.error('frost:', e)); }
+    if (prev.hand !== look.hand && gl && R) writes.fill(null);
+    if (running && !raf) { clearTimeout(timer); timer = 0; raf = requestAnimationFrame(loop); }
+  }
+  window.__TAURI__?.core?.invoke('get_config').then((c) => setLook(c?.looks?.frost)).catch(() => {});
+  window.__TAURI__?.event?.listen('theme-look', (e) => setLook(e.payload?.frost));
   sync();
 
   // 시험용: 정해진 시각으로 한 장 그리기, 사진 넘기기
@@ -936,6 +1010,7 @@ void main(){
     at(ms) { clockOffset = ms - Date.now(); writes.fill(null); },
     frame() { return render(); },
     next: () => nextPhoto(),
-    info: () => R && { W: R.W, H: R.H, genMs: R.genMs, photoMs: R.photoMs, rect: R.rect, gh: R.gh, photo: R.photoIdx, iw: R.iw, ih: R.ih, ready: !!R.photo },
+    look: (l) => setLook(l),
+    info: () => R && { W: R.W, H: R.H, genMs: R.genMs, photoMs: R.photoMs, rect: R.rect, gh: R.gh, photo: R.photoIdx, look: { ...look }, iw: R.iw, ih: R.ih, ready: !!R.photo },
   };
 })();

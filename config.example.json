@@ -42,5 +42,6 @@
     "light": "spot",
     "paint": "charcoal",
     "brush": "auto"
-  }
+  },
+  "looks": {}
 }

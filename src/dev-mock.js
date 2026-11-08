@@ -30,6 +30,7 @@ if (!window.__TAURI__) {
     news: data.news.map((n) => ({ label: n.label, query: n.label === 'World' ? '@world' : `${n.label} when:7d` })),
     weather: { name: '천안', lat: 36.815, lon: 127.114 },
     picks: [{ source: 'Dezeen', url: 'https://www.dezeen.com/design/furniture/feed/' }, { source: 'Yanko Design', url: 'https://www.yankodesign.com/feed/' }],
+    looks: {},
   };
   data.save_config = ({ cfg }) => { data.get_config = cfg; };
   data.find_place = ({ query }) => (query === '없음' ? [] : [{ name: `${query}시`, detail: '충청남도, 대한민국', lat: 36.8151, lon: 127.1139 }, { name: query, detail: '강원도, 조선민주주의인민공화국', lat: 38.499, lon: 126.901 }]);
