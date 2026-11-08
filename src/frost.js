@@ -1,14 +1,14 @@
-// Frost: 북극 연구기지 창문 (2026-11-07). 성에 낀 유리 너머 극야의 하늘·별·오로라·설원,
-// 가운데 성에 위에 손가락으로 쓴 지금 시각. 1분마다 새로 쓰고, 이전 글씨는 김이 서리며 가장자리부터 다시 언다.
+// Frost: 극지 연구기지 창문 (2026-11-07, 2026-11-08 사진으로 바꿈). 성에 낀 유리 너머 실제 사진(극야의 하늘·오로라·설원),
+// 가운데 입김 서린 자리에 손가락으로 쓴 지금 시각. 분이 바뀌면 입김을 불어 이전 글씨를 덮고, 그 김 위에 새로 쓴다.
 //
 // 그리는 차례 (WebGL2):
-//   1. 바깥: 화면의 1/3 해상도. 하늘·별은 방향으로, 오로라는 접힌 커튼 세 장과 시선이 만나는 곳을 모두 찾아 그린다.
-//      밉맵을 만들어 성에 두께만큼 흐리게 읽는다
+//   1. 사진: 켤 때·잠금을 풀어 사진이 바뀔 때 한 번. 원본(sRGB → 선형)과, 가우스로 한 단씩 흐린 피라미드(1/2 ~ 1/128)
 //   2. 글씨: 시각이 바뀔 때만. 획(선분 + 굵기 + 지나간 시각)으로 거리장을 만든다. 채널 넷 = 지금 글씨와 이전 글씨 셋
-//   3. 합성: 성에 두께 → 바깥이 비치는 정도·흐림, 방 안 등불이 성에를 비춘다. 지운 획으로는 바깥이 또렷하다
-// 성에 무늬는 그날 날짜로 씨앗을 정해 켤 때 한 번 만든다 (가장자리에서 자란 고사리 무늬 + 고른 막. 날마다 다르다).
+//   3. 합성: 성에 두께 → 사진이 그대로 비치는 몫과 흩어져 번진 몫(피라미드를 B-스플라인으로 읽어 계단 없이).
+//      별은 반짝이고, 사진 속 오로라는 빛줄기가 옆으로 흐르며 밝기가 물결친다. 방 안 등불이 성에·김을 비춘다
+// 성에 무늬는 그날 날짜로 씨앗을 정해 켤 때 한 번 만든다 (아래·모서리에서 자란 고사리 무늬, 가운데는 입김이 얼어붙은 자리).
 // 테마가 frost 일 때만 돌고, 바탕화면이 덮이면 멈춘다. 다른 테마로 가면 GPU 자원을 돌려준다.
-// 미리보기: wall.html?theme=frost&at=23:43:05 (그 시각으로), &hour=12 (하늘만 그 시간대로)
+// 미리보기: wall.html?theme=frost&at=23:43:05 (그 시각으로), &photo=0~2 (사진), &hour=12 (오로라 세기만 그 시간대로), &view=out|frost
 (() => {
   const root = document.documentElement;
   const scene = document.querySelector('.scene.frost');
@@ -26,10 +26,28 @@
   }
   const now = () => Date.now() + clockOffset;
 
-  const FPS = 10;                 // 오로라·김 서림은 느려서 이 정도면 충분하다. 글씨를 쓰는 동안만 화면 주기로
-  const OUT_DIV = 3;              // 바깥은 화면의 1/3 해상도 (대부분 성에에 가려 흐리게 보인다)
-  const GLYPH_H = 0.05;           // 글씨 높이: 화면 높이의 5%
-  const HALF_W = 0.088;           // 손가락 굵기의 반 (글씨 높이 대비)
+  const FPS = 20;                 // 별·오로라가 부드럽게 움직일 만큼. 입김·글씨를 쓰는 동안만 화면 주기로
+  const GLYPH_H = 0.0875;         // 글씨 높이: 화면 높이의 8.75%
+  const HALF_W = 0.075;           // 손가락 굵기의 반 (글씨 높이 대비)
+  const LEAD = 0.9;               // 입김을 불고 나서 쓰기 시작하기까지 (초)
+  const BREATH = [3.0, 1.45];     // 입김 자리의 반지름 (글씨 높이 단위, 가로·세로). 글씨를 넉넉히 덮는다
+
+  // 창밖 사진 (tools/make_frost_photos.py 가 src/wallpapers 에 만든다). 좌표는 사진 안의 비율 (y 아래로)
+  //   horizon: 이보다 아래는 별이 아니다. still: 별이 아닌 밝은 점이 있는 곳(건물·탑)
+  //   aur: 오로라로 볼 초록 정도 [시작, 끝], 움직임 세기, 기준 밝기. aurC: 그 사진 오로라 빛의 색 (초록이 넘치는 양 1당 r,g,b — 하늘 화소에서 회귀로 잼)
+  //   star: 별로 볼 밝기 [시작, 끝], 반짝임 세기
+  const PHOTOS = [
+    { src: 'wallpapers/frost-southpole.jpg', focus: [0.5, 0.5], gain: 1.15, horizon: 0.78,
+      still: [[0.485, 0.41, 1, 1], [0.8, 0, 1, 0.56], [0.12, 0.5, 0.19, 0.82]], aur: [0.12, 0.45, 1, 0.012], aurC: [0.8, 1.85, 0.46], star: [0.006, 0.03, 1] },
+    { src: 'wallpapers/frost-houses.jpg', focus: [0.5, 0.5], gain: 1, horizon: 0.71,
+      still: [], aur: [0.1, 0.4, 1, 0.02], aurC: [0.75, 2.05, 1.02], star: [0.008, 0.035, 1] },
+    { src: 'wallpapers/frost-twilight.jpg', focus: [0.5, 0.5], gain: 1, horizon: 0.64,
+      still: [], aur: [0.08, 0.3, 1, 0.03], aurC: [0.67, 2.1, 0.61], star: [0.01, 0.04, 1] },
+  ];
+  const wrap = (i) => ((i % PHOTOS.length) + PHOTOS.length) % PHOTOS.length;
+  let photoIdx = 0;
+  try { photoIdx = wrap(+localStorage.getItem('frost.photo') || 0); } catch {}
+  if (q.get('photo') != null) photoIdx = wrap(+q.get('photo'));
 
   // ---------------------------------------------------------------------------
   // 잡음 (JS: 성에 무늬 만들기용)
@@ -57,6 +75,7 @@
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+  const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
   // ---------------------------------------------------------------------------
   // 성에 무늬: R = 결정 줄기(고사리 무늬·서리꽃), G = 성에 막 두께
@@ -65,32 +84,37 @@
     const rnd = rng(seed);
     const s = H / 1800;                          // 1800px 높이 화면 기준 크기
     const aspect = W / H;
+    const brx = BREATH[0] * GLYPH_H / aspect, bry = BREATH[1] * GLYPH_H;   // 입김 자리 (화면 비율)
 
-    // 1) 막 두께 (낮은 해상도로 계산해 늘린다): 가운데는 얇고 고르게, 가장자리·아래로 갈수록 두껍게
+    // 1) 막 두께 (낮은 해상도로 계산해 늘린다): 유리 전체에 옅게, 아래 띠·가장자리·모서리는 두껍게,
+    //    가운데는 분마다 분 입김이 얼어붙은 자리 (고르고 하얗게)
     const fw = 288, fh = Math.max(2, Math.round(fw / aspect));
     const film = new Float32Array(fw * fh), bound = new Float32Array(fw);
     for (let y = 0; y < fh; y++) for (let x = 0; x < fw; x++) {
       const u = x / (fw - 1), v = y / (fh - 1);
-      const warp = (fbm(u * 3.1, v * 3.1, seed + 11) - 0.5) * 0.09;
+      const warp = (fbm(u * 3.1, v * 3.1, seed + 11) - 0.5) * 0.06;
       const dl = u * aspect + warp, dr = (1 - u) * aspect + warp, dt = v + warp * 0.7, db = 1 - v + warp;
-      let edge = Math.max(Math.exp(-dl / 0.075), Math.exp(-dr / 0.075), 1.05 * Math.exp(-db / 0.13), 0.75 * Math.exp(-dt / 0.05));
-      edge += 0.35 * Math.exp(-Math.hypot(Math.min(dl, dr), db) / 0.22);          // 아래 모서리는 더 두껍게
-      const bnd = 0.34 + 0.1 * (fbm(u * 2.1, 0.3, seed + 31) - 0.5) * 2 + 0.04 * (fbm(u * 7, 1.1, seed + 33) - 0.5) * 2;
-      const lower = Math.min(1, Math.max(0, (v - (bnd - 0.08)) / 0.2));
-      let mid = 0.05 + 0.05 * fbm(u * 5, v * 5, seed + 3);
-      mid += lower * lower * (3 - 2 * lower) * (0.22 + 0.08 * (fbm(u * 2.6 + 5, v * 2.6, seed + 3) - 0.5) * 2 + 0.05 * (fbm(u * 9, v * 9, seed + 7) - 0.5) * 2);
-      const cz = Math.exp(-(((u - 0.5) / 0.13) ** 2 + ((v - 0.5) / 0.08) ** 2));    // 글씨 자리는 고르게 (둘레와 같은 두께로)
-      mid = mid * (1 - 0.8 * cz) + 0.33 * 0.8 * cz;
-      film[y * fw + x] = Math.min(1, mid + 0.42 * edge * (0.75 + 0.5 * fbm(u * 6 + 2, v * 6, seed + 5)));
+      let edge = Math.max(Math.exp(-dl / 0.045), Math.exp(-dr / 0.045), Math.exp(-db / 0.08), 0.6 * Math.exp(-dt / 0.03));
+      edge += 0.3 * Math.exp(-Math.hypot(Math.min(dl, dr), db) / 0.15);           // 아래 모서리는 더 두껍게
+      const bnd = 0.83 + 0.05 * (fbm(u * 2.1, 0.3, seed + 31) - 0.5) * 2 + 0.02 * (fbm(u * 7, 1.1, seed + 33) - 0.5) * 2;
+      const lower = smooth(bnd - 0.05, bnd + 0.1, v);
+      let mid = 0.02 + 0.03 * fbm(u * 5, v * 5, seed + 3);
+      mid += lower * (0.13 + 0.05 * (fbm(u * 2.6 + 5, v * 2.6, seed + 3) - 0.5) * 2 + 0.03 * (fbm(u * 9, v * 9, seed + 7) - 0.5) * 2);
+      // 입김이 언 자리: 가장자리가 들쭉날쭉한 둥근 판
+      const bx = (u - 0.5) / brx, by = (v - 0.5) / bry, br = Math.hypot(bx, by), ang = Math.atan2(by, bx);
+      const bR = 1 + 0.16 * (fbm(Math.cos(ang) * 1.4 + 5, Math.sin(ang) * 1.4 + 5, seed + 41) - 0.5) * 2 + 0.05 * (fbm(u * 22, v * 22, seed + 43) - 0.5) * 2;
+      const cz = 1 - smooth(bR * 0.3, bR * 1.02, br);            // 가운데가 짙고 둘레로 옅어진다
+      mid = mid * (1 - cz) + (0.44 + 0.06 * (fbm(u * 8, v * 8, seed + 45) - 0.5) * 2) * cz;
+      film[y * fw + x] = Math.min(1, mid + 0.3 * edge * (0.75 + 0.5 * fbm(u * 6 + 2, v * 6, seed + 5)));
       bound[x] = bnd;
     }
 
-    // 2) 결정 줄기: 가장자리·먼지·긁힌 자국에서 자라는 나무. 줄기에서 60°로 가지, 가지에서 다시 60°로 잔가지 (얼음은 육각)
+    // 2) 결정 줄기: 가장자리·먼지에서 자라는 나무. 줄기에서 60°로 가지, 가지에서 다시 60°로 잔가지 (얼음은 육각)
     const ridge = new Float32Array(W * H);
     const cs = Math.max(2, 2.4 * s), gw = Math.ceil(W / cs), gh = Math.ceil(H / cs);
     const occ = new Int32Array(gw * gh);
     const cell = (x, y) => Math.floor(y / cs) * gw + Math.floor(x / cs);
-    const zoneR = (x, y) => (((x / W - 0.5) / 0.105) ** 2 + ((y / H - 0.5) / 0.085) ** 2) - 1
+    const zoneR = (x, y) => (((x / W - 0.5) / (brx * 1.15)) ** 2 + ((y / H - 0.5) / (bry * 1.15)) ** 2) - 1
       - 0.5 * (vnoise(x / (90 * s), y / (90 * s), seed + 21) - 0.5) - 0.3 * (vnoise(x / (30 * s), y / (30 * s), seed + 23) - 0.5);
     const stamp = (x, y, r, v) => {
       const R = r + 1.2, xa = Math.max(0, Math.floor(x - R)), xb = Math.min(W - 1, Math.ceil(x + R));
@@ -126,7 +150,7 @@
           const nx = x + Math.cos(a) * step, ny = y + Math.sin(a) * step;
           if (nx < -4 || ny < -4 || nx > W + 4 || ny > H + 4) break;
           const zr = zoneR(nx, ny);
-          if (zr < 0) break;                                   // 글씨 자리에는 고사리 무늬가 들어오지 않고, 다가갈수록 옅어진다
+          if (zr < 0) break;                                   // 입김 자리에는 고사리 무늬가 들어오지 않고, 다가갈수록 옅어진다
           if (nx >= 0 && ny >= 0 && nx < W && ny < H) {
             const c = cell(nx, ny);
             if (occ[c] && occ[c] !== id) break;                // 다른 결정에 닿으면 멈춘다
@@ -148,34 +172,27 @@
       }
     }
     const seeds = [];
-    // 아래 가장자리: 촘촘하고 길게
-    for (let x = rnd() * 20 * s; x < W; x += (14 + rnd() * 24) * s) seeds.push([x, H + 2, -Math.PI / 2 + (rnd() - 0.5) * 1.1, (60 + Math.pow(rnd(), 1.6) * 520) * s, 0.7 + rnd() * 0.3]);
-    for (let k = 0; k < 140; k++) {
-      const x = W * rnd(), bv = bound[Math.min(fw - 1, Math.floor(x / W * fw))], y = H * (bv + 0.04 + (1 - bv) * rnd());
+    // 아래 가장자리: 촘촘하게, 길이는 들쭉날쭉 (긴 것은 드물다)
+    for (let x = rnd() * 20 * s; x < W; x += (20 + rnd() * 34) * s) seeds.push([x, H + 2, -Math.PI / 2 + (rnd() - 0.5) * 1.1, (40 + Math.pow(rnd(), 1.8) * 300) * s, 0.65 + rnd() * 0.3]);
+    // 아래 띠 안: 먼지에서 핀 깃털
+    for (let k = 0; k < 34; k++) {
+      const x = W * rnd(), bv = bound[Math.min(fw - 1, Math.floor(x / W * fw))], y = H * (bv + 0.02 + (1 - bv) * rnd());
       if (zoneR(x, y) < 0.3) continue;
-      seeds.push([x, y, -Math.PI / 2 + (rnd() - 0.5) * 2.2, (40 + Math.pow(rnd(), 1.4) * 260) * s, 0.6 + rnd() * 0.35]);
+      seeds.push([x, y, -Math.PI / 2 + (rnd() - 0.5) * 2.2, (30 + Math.pow(rnd(), 1.5) * 150) * s, 0.55 + rnd() * 0.35]);
     }
     // 양옆: 아래쪽일수록 많이
-    for (const side of [0, 1]) for (let y = rnd() * 30 * s; y < H; y += (28 + rnd() * 50) * s) {
-      if (rnd() > 0.35 + 0.65 * (y / H)) continue;
-      seeds.push([side ? W + 2 : -2, y, (side ? Math.PI : 0) + (rnd() - 0.5) * 1.0, (90 + rnd() * 300) * s, 0.6 + rnd() * 0.35]);
+    for (const side of [0, 1]) for (let y = rnd() * 30 * s; y < H; y += (40 + rnd() * 60) * s) {
+      if (rnd() > 0.12 + 0.7 * (y / H) ** 2) continue;
+      seeds.push([side ? W + 2 : -2, y, (side ? Math.PI : 0) + (rnd() - 0.5) * 1.0, (60 + rnd() * 200) * s, 0.55 + rnd() * 0.35]);
     }
     // 위: 드물고 짧게
-    for (let x = rnd() * 80 * s; x < W; x += (70 + rnd() * 120) * s) seeds.push([x, -2, Math.PI / 2 + (rnd() - 0.5) * 0.9, (50 + rnd() * 140) * s, 0.5 + rnd() * 0.3]);
-    // 긁힌 자국: 그 줄을 따라 양쪽으로 짧은 깃털
-    for (let k = 0; k < 2; k++) {
-      const x0 = W * (0.1 + 0.8 * rnd()), y0 = H * (0.62 + 0.3 * rnd()), ang = (rnd() - 0.5) * 1.2, L = (220 + rnd() * 260) * s;
-      for (let t = 0; t < L; t += (9 + rnd() * 8) * s) {
-        const x = x0 + Math.cos(ang) * t, y = y0 + Math.sin(ang) * t;
-        for (const side of [-1, 1]) if (rnd() < 0.8) seeds.push([x, y, ang + side * (Math.PI / 2 + (rnd() - 0.5) * 0.5), (18 + rnd() * 50) * s, 0.55 + rnd() * 0.3, 0.6]);
-      }
-    }
-    // 먼지에서 핀 서리꽃: 여섯 갈래 별
-    for (let k = 0; k < 22; k++) {
-      const x = W * rnd(), y = H * rnd();
+    for (let x = rnd() * 120 * s; x < W; x += (130 + rnd() * 220) * s) seeds.push([x, -2, Math.PI / 2 + (rnd() - 0.5) * 0.9, (30 + rnd() * 90) * s, 0.45 + rnd() * 0.3]);
+    // 먼지에서 핀 서리꽃: 여섯 갈래 별 (드물게)
+    for (let k = 0; k < 9; k++) {
+      const x = W * rnd(), y = H * (0.25 + 0.75 * rnd());
       if (zoneR(x, y) < 0.6) continue;
-      const a0 = rnd() * Math.PI, r = (22 + rnd() * 60) * s;
-      for (let j = 0; j < 6; j++) seeds.push([x, y, a0 + j * Math.PI / 3 + (rnd() - 0.5) * 0.12, r * (0.7 + 0.5 * rnd()), 0.6 + rnd() * 0.3, 0.8]);
+      const a0 = rnd() * Math.PI, r = (16 + rnd() * 40) * s;
+      for (let j = 0; j < 6; j++) seeds.push([x, y, a0 + j * Math.PI / 3 + (rnd() - 0.5) * 0.12, r * (0.7 + 0.5 * rnd()), 0.55 + rnd() * 0.3, 0.8]);
     }
     for (let i = seeds.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [seeds[i], seeds[j]] = [seeds[j], seeds[i]]; }
     for (const [x, y, a, L, b, br] of seeds) grow(x, y, a, L, b, br);
@@ -231,7 +248,7 @@
     7: { w: 0.6, s: [[[[0.02, 0.03], [0.3, 0.02], [0.6, 0.02]], [[0.6, 0.02], [0.4, 0.47], [0.23, 1]]]] },
     8: { w: 0.6, s: [[[[0.52, 0.14], [0.36, 0.01], [0.13, 0.06], [0.08, 0.24], [0.3, 0.44], [0.53, 0.6], [0.58, 0.82], [0.38, 0.99], [0.12, 0.92], [0.06, 0.72], [0.26, 0.5], [0.48, 0.36], [0.55, 0.2], [0.5, 0.1]]]] },
     9: { w: 0.6, s: [[[[0.54, 0.28], [0.38, 0.45], [0.14, 0.42], [0.04, 0.24], [0.15, 0.04], [0.38, 0], [0.55, 0.14], [0.56, 0.45], [0.5, 0.75], [0.42, 1]]]] },
-    ':': { w: 0.3, s: [[dot(0.14, 0.37)], [dot(0.14, 0.8)]] },
+    ':': { w: 0.3, dots: true, s: [[dot(0.14, 0.37)], [dot(0.14, 0.8)]] },
   };
 
   // 같은 run 안의 점들을 부드럽게 (캣멀롬). 끝점은 그대로 지난다
@@ -250,49 +267,75 @@
   // 최소 저크 곡선의 역: 획의 몇 %를 지났을 때 시간의 몇 %인가 (처음과 끝은 느리고 가운데는 빠르다)
   const minJerk = (t) => t * t * t * (10 - 15 * t + 6 * t * t);
   const invMinJerk = (f) => { let a = 0, b = 1; for (let i = 0; i < 22; i++) { const m = (a + b) / 2; if (minJerk(m) < f) a = m; else b = m; } return (a + b) / 2; };
+  const cumLen = (pts) => { const l = [0]; for (let i = 1; i < pts.length; i++) l.push(l[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); return l; };
 
-  // 시각 글자를 선분 목록으로: [ax, ay, bx, by, wa, wb, ta, tb] (사각형 안 px, 초). 같은 분이면 같은 모양
+  // 시각 글자를 선분 목록으로: [ax, ay, bx, by, wa, wb, ta, tb] (사각형 안 px, 초). 같은 분이면 같은 모양.
+  // 사람 손처럼: 줄 전체가 기울고 살짝 휘며, 글자마다 크기·높이·기울기·간격이 다르고, 획은 천천히 굽이치며 끝을 더 긋거나 덜 긋는다
   function writeTime(text, rectW, rectH, gh, minuteSeed) {
     const r = rng(minuteSeed);
-    const hw = HALF_W * gh * (1 + (r() - 0.5) * 0.08);
-    const slant = 0.13 + (r() - 0.5) * 0.04, rot = (r() - 0.5) * 0.012;
-    const gap = 0.1, glyphs = [...text].map((c) => GLYPHS[c]).filter(Boolean);
-    const total = glyphs.reduce((a, g) => a + g.w, 0) + gap * (glyphs.length - 1);
-    let x0 = -total / 2 + (r() - 0.5) * 0.04;
-    const oy = (r() - 0.5) * 0.03;
+    const J = (a) => (r() - 0.5) * 2 * a;                        // ±a
+    const hw = HALF_W * gh * (1 + J(0.1));
+    const slant = 0.12 + J(0.08), tilt = J(0.06), arc = J(0.06);
+    const glyphs = [...text].map((c) => GLYPHS[c]).filter(Boolean);
+    const gaps = glyphs.map((g, i) => (i ? 0.09 + J(0.06) : 0));
+    const total = glyphs.reduce((a, g) => a + g.w, 0) + gaps.reduce((a, b) => a + b, 0);
+    let x0 = -total / 2 + J(0.06);
+    const oy = J(0.05);
     const segs = [];
     let t = 0.05;
-    const speed = 3.6;                              // 글씨 높이 / 초
-    for (const g of glyphs) {
-      const sc = 1 + (r() - 0.5) * 0.05, by = (r() - 0.5) * 0.03;
+    for (let gi = 0; gi < glyphs.length; gi++) {
+      const g = glyphs[gi];
+      x0 += gaps[gi];
+      const sx = 1 + J(0.08), sy = 1 + J(0.11), by = J(0.07), rot = J(0.08), sl = slant + J(0.07);
+      const cx = x0 + g.w * sx / 2;
+      const lineY = oy + arc * (1 - (cx / (total / 2)) ** 2);   // 줄이 살짝 휜다
+      const dotShift = [J(0.05), J(0.05)];
       for (const stroke of g.s) {
         let pts = [];
         for (const run of stroke) {
-          const jit = run.map(([x, y]) => [x + (r() - 0.5) * 0.012, y + (r() - 0.5) * 0.012]);
+          const jit = g.dots ? run.map(([x, y]) => [x + dotShift[0], y + dotShift[1]]) : run.map(([x, y]) => [x + J(0.03), y + J(0.03)]);
           const sp = spline(jit);
           pts = pts.length ? pts.concat(sp.slice(1)) : sp;
         }
-        // 글자 상자 → 화면: 크기·기울임(위가 오른쪽으로)·약간 돌림, 가운데 기준
+        if (!g.dots) {
+          // 끝을 조금 더 긋거나 덜 긋는다
+          const ext = (p, q, d) => { const dx = p[0] - q[0], dy = p[1] - q[1], l = Math.hypot(dx, dy) || 1; return [p[0] + dx / l * d, p[1] + dy / l * d]; };
+          const n = pts.length - 1;
+          pts[0] = ext(pts[0], pts[1], 0.01 + J(0.03));
+          pts[n] = ext(pts[n], pts[n - 1], 0.015 + J(0.045));
+          // 손 떨림: 획을 따라 천천히 굽이친다 (획에 수직으로)
+          const lens = cumLen(pts);
+          const A = 0.012 + r() * 0.018, l1 = 0.45 + r() * 0.5, l2 = 0.16 + r() * 0.14, p1 = r() * 6.28, p2 = r() * 6.28;
+          pts = pts.map((p, i) => {
+            const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n, i + 1)];
+            let nx = -(b[1] - a[1]), ny = b[0] - a[0];
+            const nl = Math.hypot(nx, ny) || 1;
+            const off = A * (0.7 * Math.sin(2 * Math.PI * lens[i] / l1 + p1) + 0.3 * Math.sin(2 * Math.PI * lens[i] / l2 + p2));
+            return [p[0] + nx / nl * off, p[1] + ny / nl * off];
+          });
+        }
+        // 글자 상자 → 화면: 글자마다 크기·돌림·기울임(위가 오른쪽으로), 줄 전체 기울기, 가운데 기준
         pts = pts.map(([x, y]) => {
-          let X = x0 + x * sc + (0.5 - y) * slant, Y = (y - 0.5) * sc + by + oy;
-          const c = Math.cos(rot), s = Math.sin(rot);
-          return [rectW / 2 + (X * c - Y * s) * gh, rectH / 2 + (X * s + Y * c) * gh];
+          const gx = (x - g.w / 2) * sx, gy = (y - 0.5) * sy;
+          let X = gx * Math.cos(rot) - gy * Math.sin(rot), Y = gx * Math.sin(rot) + gy * Math.cos(rot);
+          X += cx - Y * sl; Y += by + lineY;
+          return [rectW / 2 + (X * Math.cos(tilt) - Y * Math.sin(tilt)) * gh, rectH / 2 + (X * Math.sin(tilt) + Y * Math.cos(tilt)) * gh];
         });
-        const lens = [0];
-        for (let i = 1; i < pts.length; i++) lens.push(lens[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+        const lens = cumLen(pts);
         const L = lens[lens.length - 1];
+        const speed = 3.6 * (1 + J(0.25));                     // 글씨 높이 / 초
         const dur = Math.max(0.16, L / (speed * gh));
-        const ph = r() * 6;
+        const ph = r() * 6, ph2 = r() * 6, press = 1 + J(0.12);
         const time = (i) => t + invMinJerk(L ? lens[i] / L : 1) * dur;
         const width = (i) => {
           const f = L ? lens[i] / L : 0;
-          return hw * (1 + 0.12 * Math.exp(-f / 0.07) - 0.07 * Math.max(0, (f - 0.85) / 0.15) + 0.05 * Math.sin(f * 7 + ph));
+          return hw * press * (1 + 0.14 * Math.exp(-f / 0.07) - 0.1 * Math.max(0, (f - 0.85) / 0.15) + 0.07 * Math.sin(f * 7 + ph) + 0.04 * Math.sin(f * 19 + ph2));
         };
         for (let i = 1; i < pts.length; i++) segs.push([...pts[i - 1], ...pts[i], width(i - 1), width(i), time(i - 1), time(i)]);
-        t += dur + 0.09;
+        t += dur + 0.08 + r() * 0.08;
       }
-      t += 0.12;
-      x0 += g.w + gap;
+      t += 0.1 + r() * 0.08;
+      x0 += g.w * sx;
     }
     return { segs, dur: t };
   }
@@ -304,132 +347,29 @@
 precision highp float;
 float hash12(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 float hash11(float p){ p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }
+// 격자점 해시는 정수로: 좌표가 크면(시간으로 밀린 잡음) 실수 해시는 옆 칸에서 같은 점을 다르게 반올림해 칸 경계가 끊긴다
+float ihash(vec2 p){ uvec2 x = uvec2(ivec2(p)); uvec2 q = 1103515245U * ((x >> 1U) ^ x.yx); uint n = 1103515245U * (q.x ^ (q.y >> 3U)); return float(n) * (1. / 4294967295.); }
 float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3. - 2. * f);
-  return mix(mix(hash12(i), hash12(i + vec2(1, 0)), u.x), mix(hash12(i + vec2(0, 1)), hash12(i + vec2(1, 1)), u.x), u.y); }
+  return mix(mix(ihash(i), ihash(i + vec2(1, 0)), u.x), mix(ihash(i + vec2(0, 1)), ihash(i + vec2(1, 1)), u.x), u.y); }
 float noise1(float x){ float i = floor(x), f = fract(x); return mix(hash11(i), hash11(i + 1.), f * f * (3. - 2. * f)); }
-float fbm1(float x){ float s = 0., a = .5; for (int i = 0; i < 4; i++) { s += a * noise1(x); x = x * 2.03 + 17.1; a *= .5; } return s / .9375; }
 `;
   const VERT = `#version 300 es
 in vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }`;
 
-  // 바깥: 카메라는 수평에서 12° 위를 본다 (세로 시야 55°). 지평선은 화면 아래에서 30% 쯤.
-  // 오로라는 동서로 걸린 커튼 세 장 (북쪽으로 170·280·550km, 밑단 높이 100km). 크게 굽이치고 잘게 접힌다.
-  // 시선마다 커튼과 만나는 곳을 모두 찾아(구간을 나눠 부호가 바뀌는 곳) 그 자리의 빛을 더한다. 접혀서 옆으로 보이는 곳일수록 밝다
-  const OUTSIDE = COMMON + `
-uniform vec2 uRes; uniform float uAspect, uTime, uAct, uTwi, uSeed, uRed, uHue;
+  // 피라미드 한 단: 아래 단을 반으로 줄이며 가우스로 흐린다 (6×6 이항 [1 5 10 10 5 1] 을 쌍선형 3×3 번으로).
+  // 다음 단을 쌍선형으로 읽어도 계단이 지지 않을 만큼 매끈하다
+  const DOWN = COMMON + `
+uniform sampler2D uSrc; uniform vec2 uSrcSize;
 out vec4 o;
-const float FOV = .52, PITCH = .21;
-const float TU = 256. / 86400.;   // 시간은 하루에 잡음 256칸만큼 흐르고 잡음은 256칸마다 되풀이된다: 하루가 넘어가도 이음매가 없다
-const vec3 RED = vec3(.9, .08, .1), PINK = vec3(1., .2, .5);
-const float CZ[3] = float[3](.17, .28, .55), CA[3] = float[3](.045, .06, .1), CF[3] = float[3](7., 6., 4.), CB[3] = float[3](.6, .9, .7);
-
-float hp(float i){ return hash11(mod(i, 256.)); }
-float np(float x){ float i = floor(x), f = fract(x); return mix(hp(i), hp(i + 1.), f * f * (3. - 2. * f)); }
-// 굽이: 네 겹의 잡음이 저마다 다른 빠르기·방향으로 흘러, 커튼이 옆으로 미끄러지지 않고 모양이 천천히 바뀐다
-float fold(float x, float t){
-  return (np(x + t) * .5 + np(x * 2. + 17. - t * 2.) * .25 + np(x * 4. + 31. + t * 3.) * .125 + np(x * 8. + 53. - t * 5.) * .0625) / .9375;
-}
-float cz(int k, float x, float t){ return CZ[k] + CA[k] * (fold(x * CF[k] + float(k) * 41. + uSeed, t) - .5) * 2.; }
-
-vec3 aurora(vec3 d){
-  vec3 col = vec3(0.);
-  if (d.y < .02) return col;
-  float t = uTime * TU, pxa = 2. * FOV / uRes.y;
-  vec3 green = mix(vec3(.1, 1., .45), vec3(.32, 1., .22), uHue);
-  for (int k = 0; k < 3; k++) {
-    float fk = float(k);
-    float t0 = max((CZ[k] - CA[k]) / d.z, .092 / d.y), t1 = min((CZ[k] + CA[k]) / d.z, .62 / d.y);
-    if (t1 <= t0) continue;
-    float dt = (t1 - t0) / 18., ta = t0, fa = d.z * t0 - cz(k, d.x * t0, t);
-    for (int i = 1; i <= 18; i++) {
-      float tb = t0 + dt * float(i), fb = d.z * tb - cz(k, d.x * tb, t);
-      if (fa * fb <= 0. && fa != fb) {
-        float tx = ta + (tb - ta) * fa / (fa - fb);
-        vec3 P = d * tx;
-        float x = P.x;
-        float hb = .1 + .006 * (np(x * 26. + fk * 7. + t * 3.) - .5) * 2.;      // 밑단 높이
-        float da = P.y - hb, pw = pxa * tx;                                      // pw: 그 거리에서 화소 하나 (밑단 계단 방지)
-        float edge = smoothstep(-.0015 - pw, .0015 + pw, da);
-        if (edge > 0.) {
-          float cp = (cz(k, x + .002, t) - cz(k, x - .002, t)) / .004;
-          float path = 1. / max(abs(d.z - cp * d.x) / sqrt(1. + cp * cp), .2);   // 막을 비스듬히 지날수록 빛이 겹친다 (최대 5배)
-          float r1 = np(x * 170. + fk * 37. + t * 9.), r2 = np(x * 61. + fk * 11. - t * 4.);
-          float ray = .3 + 1.4 * pow(r1 * .55 + r2 * .45, 2.);                     // 자기력선을 따라 선 빛줄기
-          float hs = .02 * (.55 + 1.2 * r2);                                        // 빛줄기마다 높이가 다르다
-          float h = max(da, 0.);
-          float g = edge * (.82 * exp(-h / hs) + .18 * exp(-h / .08));             // 초록(산소 557.7nm): 밑단 바로 위가 가장 밝다
-          float rd = smoothstep(.05, .15, h) * exp(-max(h - .15, 0.) / .12) * (.03 + .2 * uRed);   // 붉은 윗단(산소 630nm)
-          float pk = edge * exp(-pow(h / .0035, 2.)) * .4 * uRed;                 // 활발할 때 밑단의 분홍(질소)
-          float I = CB[k] * smoothstep(.22, .72, fold(x * 2.4 + fk * 13. + uSeed * 1.3, t * 2.)) * ray * path;
-          col += I * (g * green + rd * RED + pk * PINK) * exp(-tx * .3);
-        }
-      }
-      ta = tb; fa = fb;
-    }
-  }
-  return col * uAct * .3;
-}
-
-vec3 stars(vec3 d){
-  if (d.y < -.01) return vec3(0.);
-  vec2 sp = vec2(atan(d.x, d.z), asin(clamp(d.y, -1., 1.)));
-  vec3 c = vec3(0.);
-  for (int l = 0; l < 2; l++) {
-    float sc = l == 0 ? 42. : 110.;
-    vec2 g = sp * sc, id = floor(g);
-    float h = hash12(id + float(l) * 37.1 + uSeed);
-    if (h > (l == 0 ? .74 : .72)) {
-      vec2 pos = id + .2 + .6 * vec2(hash12(id + 3.1), hash12(id + 7.7));
-      float dd = length((g - pos) / sc) * uRes.y / (2. * FOV);            // 화소 단위 거리
-      float b = pow(hash12(id + 11.3), l == 0 ? 7. : 12.) * (l == 0 ? 2. : .8);
-      float tw = .8 + .2 * sin(uTime * (1.1 + 2.3 * h) + h * 50.);
-      vec3 tint = mix(vec3(1., .84, .7), vec3(.75, .86, 1.), hash12(id + 5.5));
-      c += tint * b * tw * exp(-dd * dd / .45);
-    }
-  }
-  return c * smoothstep(-.01, .12, d.y);
-}
-
 void main(){
-  vec2 ndc = gl_FragCoord.xy / uRes * 2. - 1.;
-  vec3 d0 = normalize(vec3(ndc.x * uAspect * FOV, ndc.y * FOV, 1.));
-  float c = cos(PITCH), s = sin(PITCH);
-  vec3 d = vec3(d0.x, d0.y * c + d0.z * s, -d0.y * s + d0.z * c);
-  float el = asin(clamp(d.y, -1., 1.)), az = atan(d.x, d.z);
-
-  // 하늘: 천정은 짙은 남색, 지평선 쪽은 조금 밝다. 한낮(극야의 박명)에는 지평선이 푸르고 아래가 살짝 분홍
-  vec3 sky = mix(vec3(.010, .020, .045), vec3(.0022, .0045, .013), pow(smoothstep(0., 1.1, el), .55));
-  sky += vec3(.002, .008, .004) * exp(-pow((el - .12) / .07, 2.));                      // 대기광
-  sky += uTwi * (vec3(.045, .03, .05) * exp(-max(el, 0.) / .07) + vec3(.012, .03, .075) * exp(-max(el, 0.) / .35));
-  vec3 aur = aurora(d) * (1. - .75 * uTwi);
-  sky += aur + vec3(.004, .018, .009) * uAct * smoothstep(.0, .25, el) * (1. - uTwi);  // 오로라에 하늘이 옅게 물든다
-  sky += stars(d) * (1. - .85 * uTwi) * .9;
-
-  // 땅: 먼 산줄기와 눈벌판, 기지의 불빛
-  float ridge = .012 + .03 * fbm1(az * 4.3 + 2. + uSeed) + .012 * fbm1(az * 17. + 1.) * smoothstep(.3, .7, fbm1(az * 2.));
-  vec3 col = sky;
-  if (el < ridge) {
-    float k = smoothstep(ridge, ridge - .02, el);
-    vec3 snowLit = vec3(.010, .017, .030) + aur * .06 + uTwi * vec3(.02, .025, .04);
-    col = mix(sky * .6, snowLit * (.6 + .4 * vnoise(vec2(az * 220., el * 900.))), clamp(.55 + .45 * k, 0., 1.));
+  vec2 c = gl_FragCoord.xy * 2. / uSrcSize, px = 1. / uSrcSize;
+  const float A = 1.6667;
+  vec3 s = vec3(0.);
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    float w = (i == 0 ? 20. : 6.) * (j == 0 ? 20. : 6.) / 1024.;
+    s += w * textureLod(uSrc, c + vec2(float(i), float(j)) * A * px, 0.).rgb;
   }
-  if (el < 0.) {
-    float g = smoothstep(0., -.35, el);
-    vec3 snow = mix(vec3(.014, .022, .038), vec3(.006, .010, .019), g) + aur * .05 + uTwi * vec3(.025, .03, .05) * (1. - g);
-    snow *= .85 + .3 * vnoise(vec2(az * 60., -el * 400.));
-    col = mix(col, snow, smoothstep(.0, -.004, el));
-  }
-  // 기지 불빛 (따뜻한 점): 방위·높이
-  for (int i = 0; i < 6; i++) {
-    float fi = float(i);
-    vec2 L = vec2(.06 + .07 * fi + .02 * sin(fi * 3.7), -.006 - .006 * hash11(fi + 2.));
-    float dd = length(vec2(az, el) - L) * uRes.y / (2. * FOV);
-    float b = (.6 + .8 * hash11(fi + 5.)) * (i == 3 ? 1.6 : 1.);
-    col += vec3(1., .62, .3) * b * (exp(-dd * dd / .5) * 2.2 + exp(-dd / 3.) * .05);
-  }
-  // 안테나 끝의 붉은 등
-  { float dd = length(vec2(az, el) - vec2(.27, .045)) * uRes.y / (2. * FOV); col += vec3(1., .12, .06) * (exp(-dd * dd / .4) * 1.4 + exp(-dd / 3.) * .03); }
-  o = vec4(col, 1.);
+  o = vec4(s, 1.);
 }`;
 
   // 글씨 거리장: 선분 텍스처(행 = 채널)에서 이 화소까지 가장 가까운 획 가장자리. 쓰는 중이면 지금까지 지난 데까지만
@@ -454,8 +394,12 @@ void main(){
 
   // 합성
   const COMPOSE = COMMON + `
-uniform sampler2D uFrost, uOut, uWrite;
-uniform vec2 uRes, uLamp; uniform vec4 uRect, uAge, uOld; uniform float uRange, uS, uExpo; uniform int uView;
+uniform sampler2D uFrost, uPhoto, uPyr, uWrite;
+uniform vec2 uRes, uLamp, uPyr0, uPhoto0, uBRad;
+uniform vec3 uAurC;
+uniform vec4 uRect, uAge, uOld, uBreath, uMap, uAur, uSky, uStar, uEx0, uEx1, uEx2;
+uniform float uRange, uS, uGain, uTime, uTimeB, uBlend, uAct, uHue, uMaxLod;
+uniform int uView;
 out vec4 o;
 
 // 잔서리 결정: 지터 격자의 가장 가까운 점 → 그 결정 한 조각의 밝기와 경계
@@ -469,6 +413,71 @@ vec2 flake(vec2 p){
   return vec2(hv, sqrt(d2) - sqrt(d1));
 }
 
+// 피라미드 한 단을 3차 B-스플라인으로 (쌍선형 네 번). 거친 단을 늘려도 마름모·계단이 안 보인다
+vec3 bsp(float lod, vec2 uv){
+  vec2 sz = max(floor(uPyr0 / exp2(lod)), vec2(1.));
+  vec2 p = uv * sz - .5, i = floor(p), f = p - i, f2 = f * f, f3 = f2 * f;
+  vec2 w0 = (1. - 3. * f + 3. * f2 - f3) / 6., w1 = (4. - 6. * f2 + 3. * f3) / 6., w2 = (1. + 3. * f + 3. * f2 - 3. * f3) / 6., w3 = f3 / 6.;
+  vec2 g0 = w0 + w1, g1 = w2 + w3;
+  vec2 h0 = (i - .5 + w1 / g0) / sz, h1 = (i + 1.5 + w3 / g1) / sz;
+  return g0.y * (g0.x * textureLod(uPyr, h0, lod).rgb + g1.x * textureLod(uPyr, vec2(h1.x, h0.y), lod).rgb)
+       + g1.y * (g0.x * textureLod(uPyr, vec2(h0.x, h1.y), lod).rgb + g1.x * textureLod(uPyr, h1, lod).rgb);
+}
+vec3 blurAt(vec2 uv, float lv){
+  lv = clamp(lv, 0., uMaxLod);
+  float l0 = floor(lv);
+  vec3 a = bsp(l0, uv);
+  return lv - l0 < .02 ? a : mix(a, bsp(min(l0 + 1., uMaxLod), uv), lv - l0);
+}
+
+// 시간 잡음: 공간은 매끈하고, 시간은 칸마다 다음 무늬로 부드럽게 넘어간다
+float tnoise(vec2 p, float t){ float i = floor(t), f = fract(t); f = f * f * (3. - 2. * f); return mix(vnoise(p + i * 17.31), vnoise(p + (i + 1.) * 17.31), f); }
+
+// 사진 속 오로라: 초록이 빨강·파랑보다 두드러진 곳 (밝기 대비 비율이라 어두운 오로라도 잡힌다)
+float aurW(vec3 c){
+  float lum = dot(c, vec3(.25, .6, .15));
+  float ex = (c.g - max(c.r, c.b)) / (lum + .002);
+  return smoothstep(uAur.x, uAur.y, ex) * smoothstep(uAur.w * .3, uAur.w * 1.5, lum);
+}
+// 오로라 움직임: 빛줄기가 옆으로 흐르며 깜박이고(fine), 밝기의 물결이 띠를 따라 지나가고, 덩어리째 천천히 숨 쉰다
+float aurModT(vec2 p, float fine, float t){
+  float x = p.x * uPhoto0.x / uPhoto0.y;
+  float xr = x + (vnoise(vec2(p.y * 2.2, t * .04 + 3.)) - .5) * .08;          // 빛줄기가 곧지 않고 조금씩 휜다 (거의 수직)
+  float rays = (tnoise(vec2(xr * 36. - t * .6, p.y * 1.3), t * .7) - .5) * 1.3
+             + (tnoise(vec2(xr * 95. + t * 1.1, p.y * 2.2 + 9.), t * 1.3) - .5) * .7;
+  float wave = sin(xr * 8. - t * .55 + (vnoise(vec2(xr * 1.3, t * .03)) - .5) * 5.);
+  float pulse = (tnoise(vec2(xr * 2.4, 40.), t * .12) - .5) * 2.;
+  return max(1. + fine * uAur.z * .35 * rays + uAur.z * (.2 * wave + .3 * pulse), 0.) * uAct;
+}
+// 시간 무늬는 자정마다 처음으로 돌아간다. 그 직전 20초 동안 다음 날 첫 무늬(uTimeB: 음수 시각)로 섞어 넘겨서 끊기지 않는다
+float aurMod(vec2 p, float fine){ float a = aurModT(p, fine, uTime); return uBlend > 0. ? mix(a, aurModT(p, fine, uTimeB), uBlend) : a; }
+float twinkle(vec2 p){ float a = tnoise(p, uTime * 2.5 + 3.); return uBlend > 0. ? mix(a, tnoise(p, uTimeB * 2.5 + 3.), uBlend) : a; }
+vec3 aurHue(){ return mix(vec3(.88, 1., 1.12), vec3(1.12, 1., .86), uHue); }   // 몇 시간에 걸쳐 푸른 초록 ↔ 노란 초록
+// 사진 속 오로라 빛만: 초록이 빨강·파랑보다 넘치는 만큼 (m: 오로라 자리를 고를 흐린 색). 이 빛만 세기·색을 바꾸고 뒤의 하늘은 그대로 둔다
+// (화소째 곱하면 낮에 오로라를 줄일 때 뒤 하늘까지 어두워져 오로라 모양대로 검은 테가 생겼다)
+vec3 aurL(vec3 c, vec3 m){ return aurW(m) * max(c.g - max(c.r, c.b), 0.) * uAurC; }
+
+// 별로 볼 수 있는 하늘: 지평선 위, 건물·탑이 아닌 곳
+float inR(vec2 p, vec4 r){ return step(r.x, p.x) * step(p.x, r.z) * step(r.y, p.y) * step(p.y, r.w); }
+float skyM(vec2 p){ return smoothstep(uSky.x, uSky.x - .02, p.y) * (1. - inR(p, uEx0)) * (1. - inR(p, uEx1)) * (1. - inR(p, uEx2)); }
+
+// 입김: 글씨 자리에 둥글게 서린 김. 가운데가 짙고 가장자리로 갈수록 옅다. 0.35초 만에 퍼지고,
+// 2초부터 옅은 가장자리부터 걷혀 10초쯤 사라진다. peak: 이 자리에 김이 서렸었는지 (모양만) — 이전 글씨를 덮는 데 쓴다
+float breath(vec2 fc, out float peak){
+  vec2 d = (fc - uBreath.xy) / uBRad;
+  float r = length(d), sd = uBreath.w;
+  vec2 dir = d / max(r, 1e-4);                                 // 둘레의 들쭉날쭉함 (각도 대신 방향으로: 이음매가 없다)
+  float R = 1. + .12 * (vnoise(dir * 1.3 + sd) - .5) * 2. + .05 * (vnoise(dir * 4. + sd * 3.) - .5) * 2. + .03 * (vnoise(fc / (14. * uS) + sd) - .5) * 2.;
+  float prof = 1. - smoothstep(.1, 1., r / R);                // 가운데 1 → 가장자리 0
+  peak = smoothstep(.0, .25, prof);
+  float age = uBreath.z;
+  if (age < 0. || age > 12.) return 0.;
+  float spread = 1. - pow(1. - clamp(age / .35, 0., 1.), 3.);
+  float e = smoothstep(2., 10., age);                          // 옅은 데부터 마른다
+  float dens = clamp((prof - e) / (1. - e + .001), 0., 1.) * smoothstep(r / R - .05, r / R + .05, spread);
+  return pow(dens, .7) * (1. - .4 * e) * smoothstep(0., .1, age);
+}
+
 void main(){
   vec2 fc = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y);     // 화소, y 아래로
   vec2 uv = fc / uRes;
@@ -480,8 +489,11 @@ void main(){
   float grain = fl.x * .65 + fl2.x * .35;
   float T = film * (.7 + .6 * mott) * (.8 + .4 * (grain - .5)) + ridge * .9 + smoothstep(.12, 0., fl.y) * .05 * film;
 
-  // 글씨: 지운 자리(투명), 밀려 쌓인 테두리, 갓 지운 자리의 물기
-  float clr = 0., rim = 0., wet = 0.;
+  float peakB = 0.;
+  float fog = breath(fc, peakB);
+
+  // 글씨: 지운 자리(투명), 밀려 쌓인 테두리, 갓 지운 자리의 물기. 다음 분 입김이 서리면(old: 그 뒤로 지난 초) 덮여 사라진다
+  float clr = 0., rim = 0., wet = 0., sdc = 0.;
   vec2 nrm = vec2(0.);
   vec2 lp = fc - uRect.xy;
   if (lp.x > 0. && lp.y > 0. && lp.x < uRect.z && lp.y < uRect.w) {
@@ -489,26 +501,24 @@ void main(){
     vec4 S = texture(uWrite, wuv);
     vec4 Sx = texture(uWrite, wuv + vec2(1. / uRect.z, 0.)), Sy = texture(uWrite, wuv - vec2(0., 1. / uRect.w));
     float ns = vnoise(fc / (1.5 * uS)) - .5, ns2 = vnoise(fc / (5.5 * uS) + 3.);
-    // 지금 글씨는 그 분 내내 또렷하다. 다음 분 글씨가 쓰이기 시작하면(old: 그 뒤로 지난 초) 금세 김이 서려 뿌옇게 되고,
-    // 가장자리부터 다시 얼어 2~3분이면 닫힌다. 채널은 4분이면 다음 글씨에 넘어가니 그 전에 흔적이 사라지게
     for (int k = 0; k < 4; k++) {
       float age = uAge[k], old = uOld[k];
       if (age < 0.) continue;
       float sd = (S[k] * 2. - 1.) * uRange;                    // 획 가장자리까지 (안쪽이 -)
       if (sd > 6. * uS) continue;
       float e = -sd + ns * 1.5 * uS;                           // 결정에 걸려 들쭉날쭉한 가장자리
-      float grow = 8. * uS * pow(max(old - 4., 0.) / 150., .8) * (.55 + .9 * ns2);   // 가장자리부터 다시 어는 앞선
-      float c = smoothstep(grow - .7 * uS, grow + .7 * uS, e);
-      float fog = max(1. - exp(-age / 420.), old < 0. ? 0. : (1. - exp(-old / 5.)) * .9);   // 지운 유리에 김이 서린다
-      float ck = c * (1. - .85 * fog);
-      if (ck > clr) { clr = ck; nrm = vec2(Sx[k] - S[k], Sy[k] - S[k]); }
-      float scar = smoothstep(.5 * uS, -1. * uS, sd) * (old < 0. ? 1. : exp(-old / 60.));   // 다시 언 자리는 한동안 얇다
-      T = mix(T, T * .5, scar);
-      rim = max(rim, exp(-pow((sd - 1.3 * uS) / (1.2 * uS), 2.)) * (old < 0. ? 1. : exp(-old / 30.)) * (.45 + .8 * ns2));   // 밀려 쌓인 성에 (고르지 않게)
+      float cov = old < 0. ? 0. : smoothstep(.1, .5, peakB) * smoothstep(.05, .4, old);
+      float c = smoothstep(-.7 * uS, .7 * uS, e) * (1. - cov);
+      if (c > clr) { clr = c; nrm = vec2(Sx[k] - S[k], Sy[k] - S[k]); sdc = sd; }
+      rim = max(rim, exp(-pow((sd - 1.3 * uS) / (1.2 * uS), 2.)) * (1. - cov) * (.45 + .8 * ns2));   // 밀려 쌓인 성에 (고르지 않게)
       wet = max(wet, c * exp(-age / 30.) * exp(-max(e, 0.) / (2.2 * uS)));
     }
   }
-  T = T * (1. - clr) + rim * .65 * (1. - clr);
+  // 닦은 자리에도 물기가 얇게 남아 손가락 결을 따라 줄진다 (등불을 받아 검은 구멍이 아니라 젖은 유리로 보인다)
+  float smear = clr * (.018 + .03 * vnoise(vec2(sdc / (.6 * uS) + vnoise(fc / (30. * uS)) * 3., 5.)));
+  T = T * (1. - clr) + rim * .65 * (1. - clr) + smear;
+  float Tf = fog * .45 * (1. - clr);                           // 김 (손가락이 지나간 자리는 김도 닦였다)
+  float Ta = T + Tf;
 
   // 등불: 방 안, 창 아래 오른쪽. 그 둘레 성에는 따뜻하게 빛나고 먼 곳은 하늘빛을 받아 푸르스름하다. 결정 줄기는 등불 쪽 면이 밝다
   vec2 toL = (uLamp - uv) * vec2(uRes.x / uRes.y, 1.);
@@ -520,16 +530,32 @@ void main(){
   float ndl = max(dot(n, L), 0.);
   vec3 lampC = vec3(1., .74, .5), amb = vec3(.012, .017, .027);
 
-  // 바깥 빛: 그대로 지나는 몫과 성에에 흩어져 흐려진 몫. 초점은 성에에 맞아 있어 바깥은 지운 자리로도 조금 흐리다. 결정은 바깥을 살짝 굴절한다
-  float tau = exp(-3.2 * T);
-  vec2 ouv = vec2(uv.x, 1. - uv.y) + nrm * wet * .02 + vec2(rx, -ry) * .01;
-  vec3 sharp = textureLod(uOut, ouv, .5 + T * 2.5).rgb;
-  vec3 blur = textureLod(uOut, ouv, clamp(2.4 + T * 5., 0., 7.)).rgb;
-  vec3 col = sharp * tau + blur * (1. - tau) * .62;            // 성에는 흩어진 바깥 빛의 6할쯤만 넘긴다 (나머지는 밖으로 되돌아간다)
-  float scat = 1. - exp(-2.6 * T);
+  // 창밖 (사진): 그대로 지나는 몫과, 성에·김에 흩어져 번진 몫. 결정은 바깥을 살짝 굴절한다
+  vec2 ip = uv * uMap.xy + uMap.zw + (vec2(rx, -ry) * .006 + nrm * wet * .015) * uMap.xy;
+  float tau = exp(-3.2 * Ta);
+  vec3 col = vec3(0.);
+  if (tau > .01) {
+    vec3 c0 = texture(uPhoto, ip).rgb;
+    vec3 hp = max(c0 - textureLod(uPyr, ip, 1.).rgb, 0.);                  // 작은 밝은 점 = 별
+    float sm = skyM(ip) * smoothstep(uStar.x, uStar.y, dot(hp, vec3(.3, .5, .2)));
+    float tw = twinkle(ip * uPhoto0 / 7.);
+    vec3 sharp = Ta > .01 ? mix(c0, bsp(0., ip), smoothstep(0., .25, Ta)) : c0;   // 얇은 성에도 살짝 무르게
+    sharp += hp * sm * (tw - .5) * 2. * uStar.z * (1. - smoothstep(.05, .3, Ta));   // 별이 반짝인다
+    sharp += aurL(sharp, textureLod(uPyr, ip, 2.).rgb) * (aurMod(ip, 1.) * aurHue() - 1.);
+    col += sharp * tau;
+  }
+  if (tau < .99) {
+    vec3 sc = blurAt(ip, log2((2.5 + 120. * Ta) / 1.8));            // 두꺼울수록 넓게 번진다
+    sc += aurL(sc, sc) * (aurMod(ip, 0.) * aurHue() - 1.);
+    col += sc * (1. - tau) * .62;                              // 성에는 흩어진 바깥 빛의 6할쯤만 넘긴다 (나머지는 밖으로 되돌아간다)
+  }
+  col *= uGain;
+  float scat = 1. - exp(-2.6 * Ta);
   col += (lampC * lampI * 1.2 * (.85 + .3 * grain) + amb) * scat;
+  col += (lampC * lampI * .04 + vec3(.0015, .002, .003)) * (1. - scat);   // 맨유리에 비친 방 안 (등불 쪽이 조금 밝다)
   float facet = hash12(floor(fc / (2.5 * uS)) + 3.7);                     // 결정 면마다 빛을 받는 정도가 다르다
   col += (lampC * lampI * (.3 + .9 * ndl) + amb * 1.5) * ridge * (.45 + .9 * facet * facet);   // 결정 줄기는 빛을 더 많이 흩뜨린다
+  col += (lampC * lampI * .15 + vec3(.012, .015, .02)) * Tf * (.85 + .3 * vnoise(fc / (1.2 * uS) + 5.));   // 김은 고운 물방울이라 더 희고 고르다
 
   // 반짝임: 결정 면 몇 개가 등불·하늘을 정확히 비춘다
   vec2 cell = floor(fc / (6. * uS));
@@ -546,18 +572,18 @@ void main(){
     col += lampC * lampI * wet * spec * .9;
   }
 
-  if (uView == 1) col = textureLod(uOut, vec2(uv.x, 1. - uv.y), 0.).rgb;
-  if (uView == 2) col = vec3(T * .5, ridge, film);
-  col = 1. - exp(-col * uExpo);
-  col = pow(col, vec3(1. / 2.2)) + (hash12(fc + fract(uS * 7.)) - .5) / 255.;
-  o = vec4(col, 1.);
+  if (uView == 1) col = texture(uPhoto, uv * uMap.xy + uMap.zw).rgb * uGain;
+  if (uView == 2) col = vec3(Ta * .5, ridge, film);
+  col = mix(col, .65 + .35 * (1. - exp(-(col - .65) / .35)), step(.65, col));   // 밝은 데만 부드럽게 눌러 사진은 그대로
+  col = mix(col * 12.92, 1.055 * pow(max(col, 0.), vec3(1. / 2.4)) - .055, step(.0031308, col));
+  o = vec4(col + (hash12(fc + fract(uTime)) - .5) / 255., 1.);
 }`;
 
   // ---------------------------------------------------------------------------
   // WebGL 준비·해제
   // ---------------------------------------------------------------------------
-  let gl = null, cv = null, P = null, R = null, running = false, raf = 0, timer = 0;
-  const writes = [null, null, null, null];        // 채널마다 { minute, at(ms), count, dur, done }
+  let gl = null, cv = null, P = null, R = null, running = false, raf = 0, timer = 0, building = null, gen = 0;
+  const writes = [null, null, null, null];        // 채널마다 { minute, bt(입김 ms), at(쓰기 ms), count, dur, done, bx, by, bs }
 
   function compile(src, type) {
     const s = gl.createShader(type);
@@ -592,7 +618,65 @@ void main(){
     return f;
   }
 
-  function setup() {
+  // 사진 → 선형 텍스처(밉맵) + 가우스 피라미드. 다 되면 지금 사진과 바꿔 끼운다
+  async function loadPhoto(i) {
+    const my = gen;
+    const ph = PHOTOS[wrap(i)];
+    const img = new Image();
+    img.src = ph.src;
+    await img.decode();
+    if (!gl || my !== gen) return;
+    const iw = img.naturalWidth, ih = img.naturalHeight;
+    const photo = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, photo);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, img);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.generateMipmap(gl.TEXTURE_2D);
+
+    const w0 = Math.max(1, iw >> 1), h0 = Math.max(1, ih >> 1), levels = 7;
+    const pyr = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, pyr);
+    gl.texStorage2D(gl.TEXTURE_2D, levels, R.half ? gl.RGBA16F : gl.RGBA8, w0, h0);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    const fb = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.useProgram(P.down.p);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.uniform1i(P.down.u.uSrc, 0);
+    for (let k = 0; k < levels; k++) {
+      const sw = k ? Math.max(1, w0 >> (k - 1)) : iw, sh = k ? Math.max(1, h0 >> (k - 1)) : ih;
+      if (k) {                                                 // 바로 아래 단만 읽게 (같은 텍스처의 다른 단에 쓴다)
+        gl.bindTexture(gl.TEXTURE_2D, pyr);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_BASE_LEVEL, k - 1);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, k - 1);
+      } else gl.bindTexture(gl.TEXTURE_2D, photo);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, pyr, k);
+      gl.viewport(0, 0, Math.max(1, w0 >> k), Math.max(1, h0 >> k));
+      gl.uniform2f(P.down.u.uSrcSize, sw, sh);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    gl.bindTexture(gl.TEXTURE_2D, pyr);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_BASE_LEVEL, 0);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, levels - 1);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.deleteFramebuffer(fb);
+
+    // 화면을 꽉 채우게 (남는 쪽은 focus 를 중심으로 잘라 낸다)
+    const As = R.W / R.H, Ai = iw / ih;
+    const sx = As > Ai ? 1 : As / Ai, sy = As > Ai ? Ai / As : 1;
+    const fx = Math.min(1 - sx / 2, Math.max(sx / 2, ph.focus[0])), fy = Math.min(1 - sy / 2, Math.max(sy / 2, ph.focus[1]));
+    if (R.photo) { gl.deleteTexture(R.photo); gl.deleteTexture(R.pyr); }
+    Object.assign(R, { photo, pyr, ph, iw, ih, w0, h0, levels, map: [sx, sy, fx - sx / 2, fy - sy / 2], photoIdx: wrap(i) });
+  }
+
+  async function setup() {
+    const my = ++gen;
     cv = document.createElement('canvas');
     scene.append(cv);
     const dpr = devicePixelRatio || 1;
@@ -601,7 +685,7 @@ void main(){
     gl = cv.getContext('webgl2', { antialias: false, alpha: false, depth: false, stencil: false, preserveDrawingBuffer: false, powerPreference: 'low-power' });
     if (!gl) throw new Error('webgl2 없음');
     const half = !!gl.getExtension('EXT_color_buffer_float');
-    P = { out: program(OUTSIDE), write: program(WRITE), comp: program(COMPOSE) };
+    P = { down: program(DOWN), write: program(WRITE), comp: program(COMPOSE) };
     const vb = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, vb);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
@@ -612,26 +696,29 @@ void main(){
     const t0 = performance.now();
     const frost = makeFrost(W, H, seed);
     const genMs = Math.round(performance.now() - t0);
-    const ow = Math.ceil(W / OUT_DIV), oh = Math.ceil(H / OUT_DIV);
     const gh = Math.round(GLYPH_H * H);
     const rw = Math.round(gh * 4.8), rh = Math.round(gh * 2.1);
     R = {
-      W, H, ow, oh, gh, rw, rh, genMs, seed: (seed % 97) * 0.731,
+      W, H, gh, rw, rh, genMs, half,
       rect: [Math.round(W / 2 - rw / 2), Math.round(H / 2 - rh / 2), rw, rh],
-      range: Math.max(10, 14 * H / 1800),
+      range: Math.max(10, 18 * H / 1800),
       frost: texture(W, H, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, frost, gl.LINEAR, true),
-      out: texture(ow, oh, half ? gl.RGBA16F : gl.RGBA8, gl.RGBA, half ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE, null, gl.LINEAR, true),
       write: texture(rw, rh, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, null),
       seg: texture(4096, 4, gl.RGBA32F, gl.RGBA, gl.FLOAT, null, gl.NEAREST),
       vb,
     };
-    R.outF = fbo(R.out); R.writeF = fbo(R.write);
+    R.writeF = fbo(R.write);
     gl.bindFramebuffer(gl.FRAMEBUFFER, R.writeF);
     gl.clearColor(1, 1, 1, 1); gl.clear(gl.COLOR_BUFFER_BIT);
     writes.fill(null);
+    const t1 = performance.now();
+    await loadPhoto(photoIdx);
+    if (my !== gen || !gl) throw new Error('stale');
+    R.photoMs = Math.round(performance.now() - t1);
   }
 
   function teardown() {
+    gen++;
     if (!gl) return;
     gl.getExtension('WEBGL_lose_context')?.loseContext();
     cv.remove();
@@ -640,10 +727,10 @@ void main(){
   }
 
   // ---------------------------------------------------------------------------
-  // 글씨 관리: 분마다 채널 하나 (분 % 4). 켜거나 다시 보일 때는 지난 세 분의 글씨를 이미 쓴 것으로 채운다
+  // 글씨 관리: 분마다 채널 하나 (분 % 4). 켜거나 다시 보일 때는 지난 세 분의 글씨를 이미 쓴(그리고 덮인) 것으로 채운다
   // ---------------------------------------------------------------------------
   const pad = (n) => String(n).padStart(2, '0');
-  function place(ch, minute, at) {
+  function place(ch, minute, bt) {
     const d = new Date(minute * 60000);
     const text = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
     const { segs, dur } = writeTime(text, R.rw, R.rh, R.gh, minute * 7 + 3);
@@ -651,16 +738,19 @@ void main(){
     segs.slice(0, 2048).forEach((s, i) => { data.set(s.slice(0, 4), i * 8); data.set(s.slice(4), i * 8 + 4); });
     gl.bindTexture(gl.TEXTURE_2D, R.seg);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, ch, 4096, 1, gl.RGBA, gl.FLOAT, data);
-    writes[ch] = { minute, at, count: Math.min(2048, segs.length), dur, done: false };
+    const r = rng(minute * 13 + 5);
+    writes[ch] = {
+      minute, bt, at: bt + LEAD * 1000, count: Math.min(2048, segs.length), dur, done: false,
+      bx: R.W / 2 + (r() - 0.5) * 0.3 * R.gh, by: R.H / 2 + (r() - 0.5) * 0.2 * R.gh, bs: (minute % 97) * 1.37,
+    };
   }
   function updateWrites(t) {
     const m = Math.floor(t / 60000);
     for (let i = 3; i >= 0; i--) {
       const mm = m - i, ch = ((mm % 4) + 4) % 4;
       if (writes[ch]?.minute === mm) continue;
-      // 지금 분: 분이 막 바뀌었으면 그 순간부터, 아니면(켜거나 다시 보였을 때) 지금부터 쓴다. 지난 분들은 그 분이 시작할 때 쓴 것으로
-      const at = i === 0 ? (t - mm * 60000 < 1500 ? mm * 60000 : t) : mm * 60000 + 800;
-      place(ch, mm, at);
+      // 지금 분: 분이 막 바뀌었으면 그 순간에, 아니면(켜거나 다시 보였을 때) 지금 입김을 불고 쓴다. 지난 분들은 그 분이 시작할 때
+      place(ch, mm, i === 0 && t - mm * 60000 >= 1500 ? t : mm * 60000);
     }
   }
   function drawWrites(t) {
@@ -688,64 +778,70 @@ void main(){
   }
 
   // 오로라 세기: 자정 무렵 가장 세고 한낮에 약하다. 20분 남짓한 주기로 천천히 숨 쉰다.
-  // 색은 몇 시간에 걸쳐 바뀐다: 푸른 초록 ↔ 노란 초록, 붉은 윗단과 분홍 밑단이 생겼다 사라진다 (미리보기: &red=0~1)
+  // 색은 몇 시간에 걸쳐 푸른 초록 ↔ 노란 초록으로 바뀐다
   function sky(t) {
     const d = new Date(t);
     const hour = q.get('hour') != null ? +q.get('hour') : d.getHours() + d.getMinutes() / 60;
     const night = 0.5 + 0.5 * Math.cos((2 * Math.PI * (hour - 23.5)) / 24);
-    const breathe = 0.75 + 0.25 * Math.sin(t / 1000 / 1300 * 2 * Math.PI) * Math.sin(t / 1000 / 470 * 2 * Math.PI + 1);
-    const twi = Math.pow(Math.max(0, Math.cos((2 * Math.PI * (hour - 12)) / 24)), 2.2);
+    const breathe = 0.9 + 0.1 * Math.sin(t / 1000 / 1300 * 2 * Math.PI) * Math.sin(t / 1000 / 470 * 2 * Math.PI + 1);
     const hrs = t / 3.6e6;
-    const red = q.get('red') != null ? +q.get('red') : Math.min(1, Math.max(0, 0.5 + 0.7 * Math.sin(2 * Math.PI * hrs / 6.4 + 1.1))) * (0.4 + 0.6 * night);
-    const hue = 0.5 + 0.5 * Math.sin(2 * Math.PI * hrs / 9.1 + 2.3);
-    return { act: (0.35 + 0.75 * night) * breathe, twi, red, hue };
+    return { act: (0.9 + 0.2 * night) * breathe,             // 사진 속 오로라가 기준: 낮에도 크게 흐리지 않는다 (낮 0.72~0.9, 자정 0.88~1.1)
+             hue: 0.5 + 0.5 * Math.sin(2 * Math.PI * hrs / 9.1 + 2.3) };
   }
 
   function render() {
-    if (!gl) return false;
+    if (!gl || !R || !R.photo) return false;
     const t = now();
     updateWrites(t);
-    const animating = drawWrites(t);
-    const { act, twi, red, hue } = sky(t);
-    const secs = (t / 1000) % 86400;
-
-    gl.bindFramebuffer(gl.FRAMEBUFFER, R.outF);
-    gl.viewport(0, 0, R.ow, R.oh);
-    gl.useProgram(P.out.p);
-    const uo = P.out.u;
-    gl.uniform2f(uo.uRes, R.ow, R.oh);
-    gl.uniform1f(uo.uAspect, R.W / R.H);
-    gl.uniform1f(uo.uTime, secs);
-    gl.uniform1f(uo.uAct, act);
-    gl.uniform1f(uo.uTwi, twi);
-    gl.uniform1f(uo.uSeed, R.seed);
-    gl.uniform1f(uo.uRed, red);
-    gl.uniform1f(uo.uHue, hue);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-    gl.bindTexture(gl.TEXTURE_2D, R.out);
-    gl.generateMipmap(gl.TEXTURE_2D);
+    let animating = drawWrites(t);
+    const { act, hue } = sky(t);
+    const ph = R.ph;
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, R.W, R.H);
     gl.useProgram(P.comp.p);
     const uc = P.comp.u;
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, R.frost); gl.uniform1i(uc.uFrost, 0);
-    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, R.out); gl.uniform1i(uc.uOut, 1);
-    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, R.write); gl.uniform1i(uc.uWrite, 2);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, R.photo); gl.uniform1i(uc.uPhoto, 1);
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, R.pyr); gl.uniform1i(uc.uPyr, 2);
+    gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, R.write); gl.uniform1i(uc.uWrite, 3);
     gl.uniform2f(uc.uRes, R.W, R.H);
     gl.uniform2f(uc.uLamp, 0.68, 1.22);
+    gl.uniform2f(uc.uPyr0, R.w0, R.h0);
+    gl.uniform2f(uc.uPhoto0, R.iw, R.ih);
+    gl.uniform1f(uc.uMaxLod, R.levels - 1);
+    gl.uniform4f(uc.uMap, ...R.map);
+    gl.uniform4f(uc.uAur, ...ph.aur);
+    gl.uniform3f(uc.uAurC, ...ph.aurC);
+    gl.uniform4f(uc.uSky, ph.horizon, 0, 0, 0);
+    gl.uniform4f(uc.uStar, ...ph.star, 0);
+    const ex = [...ph.still, [2, 2, 2, 2], [2, 2, 2, 2], [2, 2, 2, 2]];
+    gl.uniform4f(uc.uEx0, ...ex[0]); gl.uniform4f(uc.uEx1, ...ex[1]); gl.uniform4f(uc.uEx2, ...ex[2]);
+    gl.uniform1f(uc.uGain, ph.gain);
+    gl.uniform1f(uc.uAct, act);
+    gl.uniform1f(uc.uHue, hue);
+    const d0 = new Date(t), mid = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate()).getTime();
+    const next = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() + 1).getTime(), toNext = (next - t) / 1000;
+    gl.uniform1f(uc.uTime, (t - mid) / 1000);                // 자정부터 지난 초 (정수 해시라 하루치도 정밀하다)
+    gl.uniform1f(uc.uTimeB, -toNext);                        // 다음 날 0시 기준으로 본 지금
+    gl.uniform1f(uc.uBlend, toNext < 20 ? 1 - toNext / 20 : 0);
     gl.uniform4f(uc.uRect, ...R.rect);
     const ages = writes.map((w) => (w ? Math.max(0, (t - w.at) / 1000) : -1)).map((a) => (a > 1500 ? -1 : a));
     gl.uniform4f(uc.uAge, ...ages);
-    // 다음 분 글씨가 쓰이기 시작한 뒤로 지난 초 (아직이면 -1)
+    // 다음 분 입김이 서리기 시작한 뒤로 지난 초 (아직이면 -1)
     const olds = writes.map((w) => {
       const nx = w && writes.find((x) => x && x.minute === w.minute + 1);
-      return nx && t >= nx.at ? (t - nx.at) / 1000 : -1;
+      return nx && t >= nx.bt ? (t - nx.bt) / 1000 : -1;
     });
     gl.uniform4f(uc.uOld, ...olds);
+    // 가장 최근 입김
+    const last = writes.reduce((a, w) => (w && (!a || w.minute > a.minute) ? w : a), null);
+    const bAge = last ? (t - last.bt) / 1000 : -1;
+    gl.uniform4f(uc.uBreath, last ? last.bx : R.W / 2, last ? last.by : R.H / 2, bAge, last ? last.bs : 0);
+    gl.uniform2f(uc.uBRad, BREATH[0] * R.gh, BREATH[1] * R.gh);
+    if (bAge >= 0 && bAge < 11) animating = true;            // 김이 걷히는 동안은 부드럽게
     gl.uniform1f(uc.uRange, R.range);
     gl.uniform1f(uc.uS, R.H / 1800);
-    gl.uniform1f(uc.uExpo, 1.35);
     gl.uniform1i(uc.uView, { out: 1, frost: 2 }[q.get('view')] || 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.activeTexture(gl.TEXTURE0);
@@ -761,9 +857,12 @@ void main(){
   }
   function start() {
     if (running) return;
-    try { if (!gl) setup(); } catch (e) { console.error('frost:', e); teardown(); return; }
     running = true;
-    loop();
+    if (gl && R?.photo) { loop(); return; }
+    if (building) return;
+    building = (gl ? loadPhoto(photoIdx) : setup())
+      .then(() => { building = null; if (running) loop(); })
+      .catch((e) => { building = null; if (e?.message !== 'stale') console.error('frost:', e); running = false; teardown(); });
   }
   function stop() {
     running = false;
@@ -785,12 +884,20 @@ void main(){
     if (Math.round(innerWidth * dpr) === R.W && Math.round(innerHeight * dpr) === R.H) return;   // 크기가 그대로면 그대로 둔다
     const was = running; stop(); teardown(); if (was || active()) sync();
   });
+  // 잠금을 풀 때마다 다음 사진으로 (다른 테마일 때도 순서는 넘긴다)
+  function nextPhoto(step = 1) {
+    photoIdx = wrap(photoIdx + step);
+    try { localStorage.setItem('frost.photo', String(photoIdx)); } catch {}
+    if (gl && R?.photo && !building) loadPhoto(photoIdx).catch((e) => console.error('frost:', e));
+  }
+  window.__TAURI__?.event?.listen('unlock', () => nextPhoto());
   sync();
 
-  // 시험용: 정해진 시각으로 한 장 그리기
+  // 시험용: 정해진 시각으로 한 장 그리기, 사진 넘기기
   window.__frost = {
     at(ms) { clockOffset = ms - Date.now(); writes.fill(null); },
     frame() { return render(); },
-    info: () => R && { W: R.W, H: R.H, genMs: R.genMs, rect: R.rect, gh: R.gh },
+    next: () => nextPhoto(),
+    info: () => R && { W: R.W, H: R.H, genMs: R.genMs, photoMs: R.photoMs, rect: R.rect, gh: R.gh, photo: R.photoIdx, iw: R.iw, ih: R.ih, ready: !!R.photo },
   };
 })();
