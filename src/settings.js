@@ -15,18 +15,19 @@ function settingsHeight() {
   return setOpen ? 24 - 16 + parseFloat(getComputedStyle(sheet).getPropertyValue('--set-h')) + 48 : 0;
 }
 
-const THEME_NAMES = [['livery', 'Livery 121'], ['court', 'Court'], ['gallery', 'Gallery'], ['viola', 'Viola'], ['frost', 'Frost'], ['', '돌아가며']];
+const THEME_NAMES = [['livery', 'Livery 121'], ['court', 'Court'], ['gallery', 'Gallery'], ['viola', 'Viola'], ['frost', 'Frost'], ['loggia', 'Loggia'], ['', '돌아가며']];
 const NAME = Object.fromEntries(THEME_NAMES);
 const ROOM = window.GALLERY_ROOM;
 const ROOM_ROWS = [['wall', '벽'], ['floor', '바닥'], ['light', '조명'], ['paint', '벽 색'], ['brush', '붓질']];
 
-// 테마마다 고유한 기능 (config.looks.<테마>). 기본값은 받아 쓰는 쪽(wall.js·court-sun.js·frost.js)의 기본값과 같다.
+// 테마마다 고유한 기능 (config.looks.<테마>). 기본값은 받아 쓰는 쪽(wall.js·court-sun.js·frost.js·loggia.js)의 기본값과 같다.
 // Gallery 전시실은 예전부터 config.gallery 에, Livery 뉴스·핀 보드는 config.news·picks 에 있다
 const LOOK0 = {
   livery: { clock: 24, date: true },
   viola: { clock: 24, date: true },
   court: { sun: 'real' },
   frost: { photo: 'cycle', hand: 'plain', motion: true },
+  loggia: { time: 'real', season: 'real', sky: 'random', pace: 'often', motion: true },
 };
 const FROST_PHOTOS = [['twilight', '박명'], ['peaks', '설산'], ['coast', '해안'], ['lake', '호수'], ['valley', '골짜기']];   // frost.js PHOTOS 순서
 const look = (t) => ({ ...LOOK0[t], ...(cfg.looks?.[t] || {}) });
@@ -43,6 +44,22 @@ function lookTheme() {
 const CHECK_SVG = '<svg viewBox="0 0 12 12"><path d="M2.7 6.3l2.2 2.2 4.4-4.9"/></svg>';
 const CYCLE_SVG = '<svg viewBox="0 0 24 24"><path d="M18.6 9.4A7 7 0 0 0 6 7.6M5.4 14.6A7 7 0 0 0 18 16.4"/><path d="M18.9 4.6v4.9h-4.9M5.1 19.4v-4.9h4.9"/></svg>';
 const GREET_SVG = '<svg viewBox="0 0 24 24"><path d="M12 4.2c4.6 0 8.3 3.1 8.3 6.9S16.6 18 12 18c-1 0-2-.15-2.9-.43L5 19.6l1.3-3.3C4.7 15 3.7 13.2 3.7 11.1c0-3.8 3.7-6.9 8.3-6.9z"/><path d="M8.9 11.7c.8.95 1.85 1.45 3.1 1.45s2.3-.5 3.1-1.45"/></svg>';
+
+// Loggia 날씨 타일의 그림 (무지개는 타일 바탕이 곧 그림이다)
+const SKY_SVG = {
+  random: CYCLE_SVG,
+  clear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2M6 6l1.4 1.4M16.6 16.6L18 18M6 18l1.4-1.4M16.6 7.4L18 6"/></svg>',
+  clouds: '<svg viewBox="0 0 24 24"><path d="M7.2 18a4 4 0 0 1-.5-8 5.4 5.4 0 0 1 10.4-.9A4.5 4.5 0 0 1 17 18z"/></svg>',
+  fog: '<svg viewBox="0 0 24 24"><path d="M4 9c2.7-1.6 5.3-1.6 8 0s5.3 1.6 8 0M4 14c2.7-1.6 5.3-1.6 8 0s5.3 1.6 8 0M7 19c1.7-1 3.3-1 5 0s3.3 1 5 0"/></svg>',
+  rain: '<svg viewBox="0 0 24 24"><path d="M7.2 14.5a3.6 3.6 0 0 1-.4-7.2 5 5 0 0 1 9.6-.8 4.1 4.1 0 0 1-.1 8z"/><path d="M8.5 17.5l-1 2.5M12.5 17.5l-1 2.5M16.5 17.5l-1 2.5"/></svg>',
+  storm: '<svg viewBox="0 0 24 24"><path d="M7.2 14.5a3.6 3.6 0 0 1-.4-7.2 5 5 0 0 1 9.6-.8 4.1 4.1 0 0 1-.1 8"/><path d="M12.8 12l-2.6 4.4h3.6L11.2 21"/></svg>',
+  snow: '<svg viewBox="0 0 24 24"><path d="M12 3.5v17M4.6 7.75l14.8 8.5M19.4 7.75l-14.8 8.5M12 7l-2-2M12 7l2-2M12 17l-2 2M12 17l2 2"/></svg>',
+  aurora: '<svg viewBox="0 0 24 24"><path d="M4 19c0-6 1.5-10 3.5-13M9.5 19c0-5 1-10 3-14M15 19c0-5 1-9 3.5-12"/></svg>',
+  meteor: '<svg viewBox="0 0 24 24"><path d="M19.5 4.5L9 15M14 4.5L7 11.5M19.5 10l-5 5"/><circle cx="6.8" cy="17.2" r="2.2"/></svg>',
+  bow: '',
+  petals: '<svg viewBox="0 0 24 24"><path d="M12 5.5c3 2.4 3.6 6.4 0 9.5-3.6-3.1-3-7.1 0-9.5z"/><path d="M12 15c-3.4 2.4-6.6 1.5-8-1.7 2.3-2 5.5-1.5 8 1.7zM12 15c3.4 2.4 6.6 1.5 8-1.7-2.3-2-5.5-1.5-8 1.7z"/></svg>',
+  leaves: '<svg viewBox="0 0 24 24"><path d="M5.5 18.5C5 11 9.5 6 19 5c.4 8.5-4 14-13.5 13.5z"/><path d="M5.5 18.5L14 10"/></svg>',
+};
 
 const text = (k, v, attrs = '') => `<input type="text" data-k="${k}" value="${esc(v ?? '')}" spellcheck="false" ${attrs}>`;
 const lab = (label, note) => `<div class="lab"><b>${label}</b>${note ? `<small>${note}</small>` : ''}</div>`;
@@ -101,6 +118,22 @@ function lookBody(t) {
   if (t === 'gallery') {
     return `<div class="s-card rooms">${ROOM_ROWS.map(roomRow).join('')}</div>
       <small class="note">붓질의 '곡마다'는 곡 이름으로 하나를 골라 걸고, 그 밖의 것은 모든 곡을 그 붓질로 그립니다.</small>`;
+  }
+  if (t === 'loggia') {
+    const skies = [['random', '랜덤'], ...window.LOGGIA.STATES.map((s) => [s.id, s.ko])];
+    return `<div class="s-card">
+        <div class="s-cap"><b>날씨</b><small>랜덤: 몇 분마다 서서히 바뀝니다</small></div>
+        <div class="s-tiles s-skies" role="radiogroup" aria-label="날씨">
+          ${skies.map(([id, n]) => tile(`s-sky w-${id}`, `data-look="sky" data-v="${id}"`, L.sky === id, n, SKY_SVG[id])).join('')}
+        </div>
+        <div class="srow s-pace">${lab('바뀌는 빠르기', '가끔 15분 · 자주 4분 · 아주 자주 1분 반')}${seg('바뀌는 빠르기', 'data-look="pace"', [['slow', '가끔'], ['often', '자주'], ['fast', '아주 자주']], L.pace)}</div>
+      </div>
+      <div class="s-card">
+        ${row('시간', '실제 시간이면 지금 시각의 해와 달을 따릅니다', seg('시간', 'data-look="time"', [['real', '실제 시간'], ['dawn', '새벽'], ['day', '낮'], ['dusk', '노을'], ['night', '밤']], L.time), ' stack')}
+        ${row('계절', '해의 높이, 구름, 창밖 나무 색이 달라집니다', seg('계절', 'data-look="season"', [['real', '실제 계절'], ['spring', '봄'], ['summer', '여름'], ['autumn', '가을'], ['winter', '겨울']], L.season), ' stack')}
+        ${row('움직임', '끄면 창밖이 거의 멈추고 CPU 를 덜 씁니다.', sw('data-look="motion"', L.motion, '움직임'))}
+      </div>
+      <small class="note">오로라·유성우를 고르면 밤이 되고, 무지개를 고르면 낮이 됩니다.</small>`;
   }
   // frost
   return `<div class="s-card">
@@ -335,7 +368,7 @@ function applyConfig(prev, next) {
   if (!same(prev.weather, next.weather)) refreshWeather();
   if (!same(prev.picks, next.picks)) setupPins();          // 다음에 펼칠 때 새 피드로
   if (!same(prev.gallery, next.gallery)) window.__TAURI__.event?.emit('gallery-room', next.gallery);   // 배경과 글씨가 같이 받는다
-  if (!same(prev.looks, next.looks)) {                     // 테마 꾸미기: 배경 창(wall.js·court.js·frost.js)이 받아 바로 다시 그린다
+  if (!same(prev.looks, next.looks)) {                     // 테마 꾸미기: 배경 창(wall.js·court.js·frost.js·loggia.js)이 받아 바로 다시 그린다
     window.__TAURI__.event?.emit('theme-look', next.looks);
     widgetSun(next.looks);
   }

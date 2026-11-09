@@ -25,6 +25,7 @@ if (tauri) {
 // 장면 글꼴을 미리 읽어 둔다 (테마가 바뀌는 순간 큰 글자가 깜빡이지 않게)
 ['Archivo Wide', 'Anton', 'Plex Mono'].forEach((f) => document.fonts.load(`700 16px "${f}"`).catch(() => {}));
 document.fonts.load('italic 16px "Instrument Serif"').catch(() => {});
+document.fonts.load('16px "Instrument Serif"').catch(() => {});
 
 // --- Livery 시계·날짜 (분이 바뀔 때만 다시 쓴다). Court 는 court.js 가 캔버스에 그린다 -------------------
 

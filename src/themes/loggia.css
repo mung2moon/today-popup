@@ -1,0 +1,30 @@
+/*
+ * LOGGIA: 아치 창이 셋 난 전시실 (배경은 wall 의 loggia.js, 날씨 표는 loggia-sky.js). 위젯 판 없이 배경과 시계만 쓰는 테마 (README '앞으로 테마 만드는 원칙').
+ * 시계도 배경이 그린다 (벽에 붙인 놋쇠 글자). 여기서는 판·날개·더 보기·숨기기 손잡이를 모두 감춘다.
+ * 설정은 화면 오른쪽 위 구석 손잡이(corner.html)로 열고, 닫으면 창이 다시 사라진다 (app.js WALL_ONLY)
+ */
+[data-theme="loggia"] {
+  --lg-ink: #efe6d6;
+  --lg-sub: rgba(239, 230, 214, .6);
+  --lg-hair: rgba(239, 230, 214, .13);
+  --lg-solid: #16130f;
+  --lg-well: rgba(255, 240, 215, .05);   /* 설정 창(settings.css)이 쓰는 값들 */
+  background: transparent;
+}
+[data-theme="loggia"] body { background: transparent; }
+
+[data-theme="loggia"] .stage { width: 800px; }
+[data-theme="loggia"] .panel-wrap { height: 150px; transform: none !important; opacity: 1 !important; transition: none !important; }
+[data-theme="loggia"] .panel,
+[data-theme="loggia"] .wing,
+[data-theme="loggia"] .handle-row,
+[data-theme="loggia"] .totop,
+[data-theme="loggia"] .more,
+[data-theme="loggia"] .hotzone,
+[data-theme="loggia"] .tuck:not(.gear) { display: none !important; }
+[data-theme="loggia"] .tuck.gear { opacity: 0 !important; pointer-events: none; }   /* 설정 창이 펼쳐져 나오는 자리로만 쓴다 */
+[data-theme="loggia"] .settings { color-scheme: dark; }   /* 스크롤 막대도 어둡게 */
+
+/* 인사: 시계와 같은 세리프, 놋쇠빛 */
+[data-theme="loggia"] .intro h1 { font: 400 84px/1.05 'Instrument Serif', 'Pretendard Variable', serif; letter-spacing: -.01em; color: #f0dcb4; text-shadow: 0 2px 20px rgba(10, 8, 5, .65); }
+[data-theme="loggia"] .intro p { color: rgba(240, 226, 198, .85); letter-spacing: .04em; text-shadow: 0 2px 12px rgba(10, 8, 5, .7); }
