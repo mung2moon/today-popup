@@ -331,7 +331,7 @@ window.__TAURI__.event?.listen('wall-ready', tellWall);
 // 처음에는 배경 창을 만든 뒤에 만든다 (창 둘을 한꺼번에 만들면 가끔 시작하지 못했다)
 const BARE = ['gallery', 'court'];             // 판 없이 배경 위에 직접 그리는 테마
 // 위젯 없이 배경과 시계만 쓰는 테마 (README '앞으로 테마 만드는 원칙'). 평소엔 창을 거의 없애고, 설정을 열 때만 키운다
-const WALL_ONLY = ['frost', 'loggia'];
+const WALL_ONLY = ['frost', 'loggia', 'cielo'];
 const wallOnly = () => WALL_ONLY.includes(document.documentElement.dataset.theme);
 // 설정을 닫은 뒤 settings.js 가 부른다: 배경만 쓰는 테마면 다시 숨고 true (창 크기는 hide 가 정한다)
 window.afterSettings = () => {
@@ -554,7 +554,7 @@ more.addEventListener('click', (e) => {
 // --- 테마 -------------------------------------------------------------------
 
 // 잠금을 풀 때마다 다음 테마로. 주소에 ?theme=이름 을 붙이면 그 테마로 고정 (미리보기용)
-const THEMES = ['livery', 'court', 'gallery', 'viola', 'frost', 'loggia'];
+const THEMES = ['livery', 'court', 'gallery', 'viola', 'frost', 'loggia', 'cielo'];
 function nextTheme() {
   const fixed = new URLSearchParams(location.search).get('theme') || pinnedTheme;
   if (fixed && THEMES.includes(fixed)) return fixed;      // 지운 테마 이름이 설정에 남아 있으면 무시하고 순환

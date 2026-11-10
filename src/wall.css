@@ -18,7 +18,8 @@ body { font-family: 'Outfit', sans-serif; -webkit-font-smoothing: antialiased; u
 
 .scene { position: fixed; inset: 0; opacity: 0; visibility: hidden; transition: opacity .8s var(--ease-out), visibility 0s .8s; }
 [data-theme="livery"] .scene.livery, [data-theme="court"] .scene.court, [data-theme="gallery"] .scene.gallery,
-[data-theme="viola"] .scene.viola, [data-theme="frost"] .scene.frost, [data-theme="loggia"] .scene.loggia { opacity: 1; visibility: visible; transition: opacity .8s var(--ease-out); }
+[data-theme="viola"] .scene.viola, [data-theme="frost"] .scene.frost, [data-theme="loggia"] .scene.loggia,
+[data-theme="cielo"] .scene.cielo { opacity: 1; visibility: visible; transition: opacity .8s var(--ease-out); }
 
 /* =========================================================================
  * Livery: 사진(2:1)을 화면 너비에 맞춰 아래에 붙이고, 위쪽 빈 곳은 사진 맨 윗줄 색으로 이어 칠한다.
@@ -87,3 +88,7 @@ body { font-family: 'Outfit', sans-serif; -webkit-font-smoothing: antialiased; u
 /* --- Loggia: 캔버스 하나 (loggia.js). 아치 창과 하늘, 그 빛을 받는 방을 WebGL 로 그린다 --- */
 [data-theme="loggia"] body { background: #0d0c0b; }
 .loggia canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+/* --- Cielo: 캔버스 하나 (cielo.js). 깊은 방과 열린 끝의 하늘, 상인방에 뚫린 시각을 WebGL 로 그린다 --- */
+[data-theme="cielo"] body { background: #140d10; }
+.cielo canvas { position: absolute; inset: 0; width: 100%; height: 100%; }

@@ -1,6 +1,6 @@
 # today-popup
 
-> **상태: 사용 중 (2026-11-09) — 테마 여섯 가지(Livery 121·Court·Gallery·Viola·Frost·Loggia). Loggia(아치 창 밖 하늘이 시각·계절을 따르고, 비·천둥번개·눈·오로라 등 11가지 날씨가 랜덤으로 바뀐다) 새로 만듦, 실제 앱 확인함, 사용자 확인 전**
+> **상태: 사용 중 (2026-11-10) — 테마 일곱 가지(Livery 121·Court·Gallery·Viola·Frost·Loggia·Cielo). Cielo(깊은 방 끝이 통째로 열려 하늘이 보이고 상인방에 시각이 뚫려 있다. 시각·계절·9가지 날씨를 따라 바뀌고, 설정에서 랜덤으로 돌릴 날씨를 고른다) 새로 만듦, 실제 앱 확인함, 사용자 확인 전**
 
 바탕화면 위쪽 가운데에 붙어 있는 "오늘" 위젯. 바탕화면의 일부처럼 동작한다.
 `C:\dev\WORKLOG.md` 의 가장 최근 **"다음에 할 것"**, 프로젝트 상태, 시각, 뉴스를 보여준다.
@@ -286,6 +286,27 @@ Gallery 같은 전시실 벽에 아치 창이 나 있고, 창밖으로 하늘이
       (실제 앱 2880×1800: 앱 전체 CPU 한 코어의 8.5%(맑음)·13.6%(눈)·2.1%(움직임 끔). 덮이면 3초 동안 그린 장수 0, 돌아오면 2초에 39장. GPU 3D 는 시스템 전체 7~8%, 덮이면 1.4%. Frost 는 9~11%)
 - [ ] 현실적이고 차분해 보이는지는 사용자가 보고 정한다
 
+### Cielo 테마 만들기 (진행 중, 2026-11-10~)
+
+사진처럼 하늘이 보이는 테마. 창과 하늘 말고는 아무것도 두지 않는다 (사용자 요청). 시안 넷(열린 벽·한 점 투시 방·내리닫이 창·벽에 난 구멍들)을 그려 본 뒤
+한 점 투시 방(시안 B)으로 정했다. 시계는 테마 원칙상 꼭 있어야 해서 상인방에 글자로 뚫었다 (글자도 창이 된다). 다 되면 실제 앱(2880×1800)에서 아래가 보인다:
+
+- [x] 설정에서 Cielo 를 고르면 깊은 방 끝이 통째로 열려 하늘이 보이고, 상인방에 뚫린 시각·날짜 사이로도 하늘이 보인다. 벽에는 Gallery 의 미장 결이 있다
+      (2026-11-10 실제 앱 2880×1800: 테마를 cielo 로 둔 시험 설정으로 띄워 바탕 창을 찍음. 그믐 구름밤 23:29 에 남색 하늘·별·구름과 '23:29'·'TUESDAY 10 NOVEMBER' 가 읽힌다. 처음엔 방·시계가 거의 까매서 밤 노출과 밤하늘 바탕빛을 넣어 고침)
+- [x] 하늘이 시각(새벽·낮·노을·밤)과 계절을 따라 바뀌고, 방의 빛이 하늘을 따른다. 해가 낮으면 시각이 벽에 비치고 높으면 바닥에 거꾸로 비친다
+      (미리보기 1440×900 ×2: 06:40 안개 새벽, 14:20 낮(바닥에 거꾸로 '14:20'), 17:30 노을(왼쪽 벽에 '17:30', 살구빛 노을 띠), 23:10 달밤, 2026-11-10 23:26 그믐 구름밤)
+- [x] 비·천둥번개·눈을 포함한 아홉 가지 날씨가 랜덤으로 꽤 자주 나온다
+      (미리보기에서 하나씩 고정해 봄: 비는 문턱 쪽 바닥이 젖어 하늘을 비추고, 천둥번개는 열린 끝에 번개 줄기, 눈은 문턱에 쌓임, 안개·오로라·유성·무지개·맑음·구름.
+      기본 빠르기(자주)면 4분마다 바뀌고, 1~2월 6000칸에서 맑음·구름이 아닌 칸이 47% — node 로 loggia-sky.js 를 돌려 셈)
+- [x] 설정의 Cielo 꾸미기에서 랜덤으로 돌릴 날씨를 여럿 고르고(하나면 고정), 빠르기·시간·계절·움직임을 바꿀 수 있다
+      (미리보기 설정 창(dev-mock): 하나 끄기, 마지막 하나는 안 꺼짐, '모두', 하나만 남기면 빠르기 줄이 숨음, 저장값 `looks.cielo.skies` 확인.
+      고른 것만 나오는지는 node 로 확인 (비·뇌우·눈만 → 셋만, 여름의 눈도 9%. 오로라·유성우만 → 늘 밤). Loggia 는 3가지 설정 × 3000칸이 예전과 똑같음.
+      **확인 못 함:** 실제 앱에서 설정을 눌러 바탕이 바로 바뀌는 것 — 바탕 창이 받는 길은 Loggia 와 같은 `theme-look`)
+- [x] 부담이 Loggia 와 비슷하다
+      (같은 GPU, 2880×1800 한 장의 GPU 시간(타이머 쿼리, 24장 중앙값): Cielo 맑은 낮 3.6ms·비 3.6ms·달밤 3.9ms, Loggia 맑은 낮 3.0ms.
+      실제 앱 프로세스 9개 합계 CPU 한 코어의 9.2% (Loggia 맑음 8.5%). 그때 바탕이 보이는 상태였는지는 확인 못 함)
+- [ ] 예쁘고 부드러워 보이는지는 사용자가 보고 정한다
+
 ### Iris 테마 만들기 (보관, 2026-11-07 — 품질은 좋았지만 차분한 쪽이 더 어울려 사용자 요청으로 앱에서 뺌. 셰이더·굽는 스크립트는 남김)
 
 물이 흘러내리는 CD 를 아주 가까이 찍은 영상(사용자가 보낸 사진 2·4·5번)처럼, CD 의 회절 무지개가 물결을 따라 출렁이는 배경.
@@ -317,6 +338,7 @@ Gallery 같은 전시실 벽에 아치 창이 나 있고, 창밖으로 하늘이
 | `src-tauri/src/extra.rs` | 날씨 (Open-Meteo, 키 없음), 가구·제품 핀 보드 (Dezeen·Yanko Design·designboom RSS 의 이미지·제목, 쪽 단위) |
 | `src/themes/*.css` | 테마별 색·글꼴·레이아웃 (공통 바탕은 `style.css`) |
 | `src/loggia-sky.js`, `src/loggia.js` | Loggia 의 날씨 표·해와 달 (위젯과 바탕 창이 같이 읽는다) / 하늘·방을 그리는 WebGL2 렌더러 (바탕 창) |
+| `src/cielo.js` | Cielo 의 깊은 방·열린 끝의 하늘·상인방 시계를 그리는 WebGL2 렌더러 (바탕 창). 날씨 표·해와 달은 `loggia-sky.js` 를 같이 쓰고, 하늘 셰이더는 `loggia.js` 에서 옮겨 와 몇 군데 바꿨다 |
 | `tools/iris/water.html` | Iris 배경 셰이더: CD 회절 + 물결. 장면 셋(사진 2·4·5번)의 값과 한 바퀴 시간표가 맨 위에 있다. `?scene=0&t=10` 으로 한 장면을 열어 볼 수 있다 |
 | `tools/make_iris_video.mjs` | 위 셰이더를 헤드리스 Edge 로 한 프레임씩 그려 `tools/.cache/iris/iris.mp4` 로 굽는다 (ffmpeg, 약 12분. 영상은 커밋하지 않는다) |
 | `src/gallery-room.js` | Gallery 방의 재료표 (벽·바닥·조명·벽 색·붓질). 배경·글씨·설정이 같이 읽는다 |
@@ -328,7 +350,8 @@ Gallery 같은 전시실 벽에 아치 창이 나 있고, 창밖으로 하늘이
 
 처음 실행하면 `%APPDATA%\dev.mung2moon.today-popup\config.json` 이 생긴다 (형식은 `config.example.json`).
 테마 꾸미기는 `looks` 에 테마 이름별로 들어간다 — `livery`·`viola`: `clock` 24|12·`date`, `court`: `sun` real|day|night,
-`frost`: `photo` cycle|0~4·`hand` plain|wobbly·`motion`, `loggia`: `time` real|dawn|day|dusk|night·`season` real|spring|summer|autumn|winter·`sky` random|날씨 id·`pace` slow|often|fast·`motion`. 없으면 기본값. Gallery 전시실은 `gallery`, Livery 뉴스·핀은 `news`·`picks`.
+`frost`: `photo` cycle|0~4·`hand` plain|wobbly·`motion`, `loggia`: `time` real|dawn|day|dusk|night·`season` real|spring|summer|autumn|winter·`sky` random|날씨 id·`pace` slow|often|fast·`motion`,
+`cielo`: `skies` 랜덤으로 돌릴 날씨 id 목록 (하나면 그 날씨로 고정, 기본은 아홉 가지 모두)·`time`·`season`·`pace`·`motion` (뜻은 loggia 와 같다). 없으면 기본값. Gallery 전시실은 `gallery`, Livery 뉴스·핀은 `news`·`picks`.
 체크 상태는 같은 폴더의 `checks.json` 에 저장된다. WORKLOG 는 읽기만 한다.
 
 ## 빌드
@@ -434,6 +457,19 @@ npm run tauri build               # 배포용 exe
     - 평소 초당 15장, 비·눈·꽃잎·낙엽·유성이 있으면 30장, 번개 치는 순간만 화면 주기. 움직임을 끄면 20초에 1장. 바탕화면이 덮이면 멈추고, 다른 테마로 가면 1.2초 뒤 GPU 자원을 돌려준다. 앱 전체 CPU 한 코어의 8.5%(맑음)·13.6%(눈)·2.1%(움직임 끔) (2026-11-09)
     - 위젯 창은 Frost 처럼 평소 1×1 로 줄이고, 설정은 구석 손잡이로 연다 (`app.js` 의 `WALL_ONLY`)
     - 미리보기: `wall.html?theme=loggia&time=dusk&season=summer&sky=storm` (`time` real|dawn|day|dusk|night, `season` real|spring|summer|autumn|winter, `sky` random|날씨 id, `pace` slow|often|fast, `motion=0`, `slot=N`, `at=HH:MM[:SS]`, `date=YYYY-MM-DD`)
+  - `cielo` Cielo: **한 점 투시의 깊은 방**. 끝 벽이 통째로 열려 하늘이 보이고, 그 위 상인방에 시각과 날짜가 글자 모양으로 뚫려 있다 (글자 사이로도 하늘이 보인다).
+    창과 하늘 말고는 아무것도 두지 않는다 (땅·바다·새 없이 지평선 아래는 옅은 안개, 꽃잎·낙엽 날씨도 뺐다). 위젯 판 없이 배경만
+    - 방: 왼쪽 벽 산호·오른쪽 벽 장밋빛·천장과 상인방 옥스블러드·바닥 자두빛. 벽 결과 굴곡은 Gallery 의 '미장' 그림 (`textures/gallery/wall.jpg`·`wall_n.jpg`)
+    - 빛: 열린 끝을 네 구역(아래·위 × 왼쪽·오른쪽)으로 나눠 각 점이 보는 몫(형태 계수)을 켤 때 한 번 굽고, 매 프레임 구역별 하늘 밝기를 곱한다. 여기에 여러 번 되비친 빛(붉은 방이라 채도는 반만),
+      해·달이 열린 끝과 글자 구멍으로 떨어뜨리는 빛 조각(해가 낮으면 시각이 벽에 비치고, 높으면 바닥에 거꾸로 비친다), 그 조각이 되비친 빛, 공기 속 빛줄기, 번개.
+      사진가처럼 방을 하늘보다 밝게 노출하고 화이트 밸런스를 반쯤 맞춘다. 밤에는 방을 어둡게 두어 열린 끝이 가장 밝다 (`cieloTune.night`). 비가 오면 문턱 쪽 바닥이 젖어 하늘을 비추고, 눈이 오면 쌓인다
+    - 하늘은 Loggia 와 같은 방식 (대기 표·체적 구름·오로라·무지개·비 막·별·달)에 셋을 더했다: 낮의 지평선을 희게(여러 번 산란 대신), 노을 띠를 살구빛으로, 밤하늘을 푸르게.
+      지평선 아래 안개는 지평선 바로 위 구름 빛을 이어 받아 흐린 날 아래만 환해지지 않는다. 비·눈·유성·번개는 열린 끝 사각형 안에만 그린다
+    - 날씨는 `loggia-sky.js` 의 표를 같이 쓴다. 설정에서 고른 날씨만 랜덤 후보가 되고(`env` 의 `only`), 철이 아닌 날씨도 골라 두면 가끔 나온다(`floor`). 오로라·유성우만 고르면 밤, 무지개만이면 낮이 된다.
+      Loggia 는 `only` 를 넘기지 않으므로 예전과 똑같이 고른다 (3가지 설정 × 3000칸 비교로 확인)
+    - 평소 초당 15장, 비·눈·유성이 있으면 30장. 바탕화면이 덮이면 멈추고, 다른 테마로 가면 GPU 자원을 돌려준다. 위젯 창은 Loggia 처럼 평소 1×1, 설정은 구석 손잡이로 연다
+    - 조절 값: 미리보기 콘솔에서 `cieloTune.gain = 14` 처럼 바꿔 보고 (방 치수는 `cieloRebuild()`), 정한 값을 `cielo.js` 맨 위 `T` 로 옮긴다
+    - 미리보기: `wall.html?theme=cielo&time=dusk&sky=storm` (`time`·`season`·`pace`·`motion=0`·`slot=N`·`at`·`date` 는 loggia 와 같다. `sky` 하나 고정, `skies=rain,storm,snow` 랜덤 후보)
   - 배경은 따로 정하지 않으면 마우스에 반응하지 않는다
   - 밝은 유리·Orchard·Spectrum·Atomic 테마는 2026-10-24, NEO C·Aurora·Riso·Groovy 70s·Synthwave·Windows 95·Film '67·Pool 은 2026-10-31 사용자 요청으로 삭제. Livery 의 간유리(미리 흐린 사진, 꺼 두었던 것)도 같은 날 지움. Iris(CD 회절 무지개 물결 영상)는 2026-11-07 앱에서 뺌 — 셰이더 `tools/iris/water.html` 과 `node tools/make_iris_video.mjs` 는 남겨 두었고, 앱 쪽 코드는 커밋 `e5de7f9` 에 있다 (이력은 git 에)
   - 하나로 고정: `config.json` 에 `"theme": "court"` 처럼 적는다 (지우면 다시 순환. 없는 이름이면 무시하고 순환)

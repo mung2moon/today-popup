@@ -15,20 +15,24 @@ function settingsHeight() {
   return setOpen ? 24 - 16 + parseFloat(getComputedStyle(sheet).getPropertyValue('--set-h')) + 48 : 0;
 }
 
-const THEME_NAMES = [['livery', 'Livery 121'], ['court', 'Court'], ['gallery', 'Gallery'], ['viola', 'Viola'], ['frost', 'Frost'], ['loggia', 'Loggia'], ['', '돌아가며']];
+const THEME_NAMES = [['livery', 'Livery 121'], ['court', 'Court'], ['gallery', 'Gallery'], ['viola', 'Viola'], ['frost', 'Frost'], ['loggia', 'Loggia'], ['cielo', 'Cielo'], ['', '돌아가며']];
 const NAME = Object.fromEntries(THEME_NAMES);
 const ROOM = window.GALLERY_ROOM;
 const ROOM_ROWS = [['wall', '벽'], ['floor', '바닥'], ['light', '조명'], ['paint', '벽 색'], ['brush', '붓질']];
 
-// 테마마다 고유한 기능 (config.looks.<테마>). 기본값은 받아 쓰는 쪽(wall.js·court-sun.js·frost.js·loggia.js)의 기본값과 같다.
+// 테마마다 고유한 기능 (config.looks.<테마>). 기본값은 받아 쓰는 쪽(wall.js·court-sun.js·frost.js·loggia.js·cielo.js)의 기본값과 같다.
 // Gallery 전시실은 예전부터 config.gallery 에, Livery 뉴스·핀 보드는 config.news·picks 에 있다
+// Cielo 의 skies 는 랜덤으로 돌릴 날씨들 (여럿 고른다. 하나면 그 날씨로 고정). 창과 하늘만 두는 테마라 꽃잎·낙엽은 없다
+const CIELO_SKIES = ['clear', 'clouds', 'fog', 'rain', 'storm', 'snow', 'aurora', 'meteor', 'bow'];
 const LOOK0 = {
   livery: { clock: 24, date: true },
   viola: { clock: 24, date: true },
   court: { sun: 'real' },
   frost: { photo: 'cycle', hand: 'plain', motion: true },
   loggia: { time: 'real', season: 'real', sky: 'random', pace: 'often', motion: true },
+  cielo: { skies: CIELO_SKIES, time: 'real', season: 'real', pace: 'often', motion: true },
 };
+const cieloSkies = (L) => { const s = (Array.isArray(L.skies) ? L.skies : CIELO_SKIES).filter((x) => CIELO_SKIES.includes(x)); return s.length ? s : CIELO_SKIES; };
 const FROST_PHOTOS = [['twilight', '박명'], ['peaks', '설산'], ['coast', '해안'], ['lake', '호수'], ['valley', '골짜기']];   // frost.js PHOTOS 순서
 const look = (t) => ({ ...LOOK0[t], ...(cfg.looks?.[t] || {}) });
 let lookPick = null;                                       // 돌아가며 쓸 때 꾸미려고 고른 테마
@@ -74,9 +78,9 @@ function seg(label, attr, opts, cur) {
   return `<div class="s-seg" role="radiogroup" aria-label="${label}" style="--n:${opts.length};--i:${i}">${opts.map(([v, n], j) =>
     `<button role="radio" ${attr} data-v="${v}" aria-checked="${j === i}">${n}</button>`).join('')}</div>`;
 }
-// 둥근 네모 타일 (첨부 이미지의 App Icon 줄): 고른 것은 굵은 테두리와 오른쪽 위 체크 동그라미
-const tile = (cls, attrs, on, name, art = '') =>
-  `<button class="s-tile ${cls}" role="radio" ${attrs} aria-checked="${on}"><span class="art"><i>${art}</i><em class="badge">${CHECK_SVG}</em></span><span class="nm">${name}</span></button>`;
+// 둥근 네모 타일 (첨부 이미지의 App Icon 줄): 고른 것은 굵은 테두리와 오른쪽 위 체크 동그라미. 여럿 고르는 줄은 role 이 checkbox
+const tile = (cls, attrs, on, name, art = '', role = 'radio') =>
+  `<button class="s-tile ${cls}" role="${role}" ${attrs} aria-checked="${on}"><span class="art"><i>${art}</i><em class="badge">${CHECK_SVG}</em></span><span class="nm">${name}</span></button>`;
 
 // 고르는 칸 앞의 작은 견본: 벽·바닥은 실제 재질 그림, 벽 색은 조명 받은 색, 조명은 벽에 떨어진 모양
 function swatch(part, x) {
@@ -134,6 +138,23 @@ function lookBody(t) {
         ${row('움직임', '끄면 창밖이 거의 멈추고 CPU 를 덜 씁니다.', sw('data-look="motion"', L.motion, '움직임'))}
       </div>
       <small class="note">오로라·유성우를 고르면 밤이 되고, 무지개를 고르면 낮이 됩니다.</small>`;
+  }
+  if (t === 'cielo') {
+    const s = cieloSkies(L), ko = Object.fromEntries(window.LOGGIA.STATES.map((x) => [x.id, x.ko]));
+    return `<div class="s-card">
+        <div class="s-cap"><b>날씨</b><small>고른 것 중에서 몇 분마다 서서히 바뀝니다. 하나만 고르면 그 날씨로 둡니다</small></div>
+        <div class="s-tiles s-skies s-multi" role="group" aria-label="날씨">
+          ${tile('s-sky w-random', 'data-look="skies" data-v="all"', s.length === CIELO_SKIES.length, '모두', SKY_SVG.random, 'checkbox')}
+          ${CIELO_SKIES.map((id) => tile(`s-sky w-${id}`, `data-look="skies" data-v="${id}"`, s.includes(id), ko[id], SKY_SVG[id], 'checkbox')).join('')}
+        </div>
+        <div class="srow s-pace"${s.length < 2 ? ' hidden' : ''}>${lab('바뀌는 빠르기', '가끔 15분 · 자주 4분 · 아주 자주 1분 반')}${seg('바뀌는 빠르기', 'data-look="pace"', [['slow', '가끔'], ['often', '자주'], ['fast', '아주 자주']], L.pace)}</div>
+      </div>
+      <div class="s-card">
+        ${row('시간', '실제 시간이면 지금 시각의 해와 달을 따릅니다', seg('시간', 'data-look="time"', [['real', '실제 시간'], ['dawn', '새벽'], ['day', '낮'], ['dusk', '노을'], ['night', '밤']], L.time), ' stack')}
+        ${row('계절', '해의 높이와 철마다 잘 나오는 날씨가 달라집니다', seg('계절', 'data-look="season"', [['real', '실제 계절'], ['spring', '봄'], ['summer', '여름'], ['autumn', '가을'], ['winter', '겨울']], L.season), ' stack')}
+        ${row('움직임', '끄면 하늘이 거의 멈추고 CPU 를 덜 씁니다.', sw('data-look="motion"', L.motion, '움직임'))}
+      </div>
+      <small class="note">철이 아닌 날씨(여름의 눈 같은 것)도 골라 두면 가끔 나옵니다. 오로라·유성우만 고르면 밤이 되고, 무지개만 고르면 낮이 됩니다.</small>`;
   }
   // frost
   return `<div class="s-card">
@@ -246,6 +267,17 @@ $('setPage').addEventListener('click', (e) => {
     $('lookSec').querySelector('.s-head h3').textContent = `${NAME[lookPick]} 꾸미기`;
     $('lookSec').querySelector('.s-body').innerHTML = lookBody(lookPick);
     showTheme(lookPick);
+  } else if (t.dataset.look === 'skies') {                 // Cielo 날씨: 여럿 고른다. 모두는 다 고르고, 하나는 꼭 남긴다
+    const th = lookTheme(), L = look(th), v = t.dataset.v;
+    let s = cieloSkies(L);
+    if (v === 'all') s = CIELO_SKIES;
+    else if (s.includes(v)) { if (s.length > 1) s = s.filter((x) => x !== v); }
+    else s = CIELO_SKIES.filter((x) => x === v || s.includes(x));
+    t.parentElement.querySelectorAll('[data-look="skies"]').forEach((b) =>
+      b.setAttribute('aria-checked', b.dataset.v === 'all' ? s.length === CIELO_SKIES.length : s.includes(b.dataset.v)));
+    t.closest('.s-card').querySelector('.s-pace').hidden = s.length < 2;
+    cfg.looks = { ...cfg.looks, [th]: { ...L, skies: s } };
+    save();
   } else if (t.dataset.look) {
     const th = lookTheme(), k = t.dataset.look, L = look(th);
     let v;

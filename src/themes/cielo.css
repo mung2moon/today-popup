@@ -1,0 +1,30 @@
+/*
+ * CIELO: 한 점 투시의 깊은 방. 끝이 통째로 열려 하늘이 보이고, 그 위 상인방에 시각이 뚫려 있다 (배경은 wall 의 cielo.js, 날씨 표는 loggia-sky.js 를 같이 쓴다).
+ * 위젯 판 없이 배경과 시계만 쓰는 테마 (README '앞으로 테마 만드는 원칙'). 여기서는 판·날개·더 보기·숨기기 손잡이를 모두 감춘다.
+ * 설정은 화면 오른쪽 위 구석 손잡이(corner.html)로 열고, 닫으면 창이 다시 사라진다 (app.js WALL_ONLY)
+ */
+[data-theme="cielo"] {
+  --ci-ink: #f7e8e2;
+  --ci-sub: rgba(247, 232, 226, .62);
+  --ci-hair: rgba(247, 232, 226, .14);
+  --ci-solid: #22141a;
+  --ci-well: rgba(255, 226, 216, .055);   /* 설정 창(settings.css)이 쓰는 값들 */
+  background: transparent;
+}
+[data-theme="cielo"] body { background: transparent; }
+
+[data-theme="cielo"] .stage { width: 800px; }
+[data-theme="cielo"] .panel-wrap { height: 150px; transform: none !important; opacity: 1 !important; transition: none !important; }
+[data-theme="cielo"] .panel,
+[data-theme="cielo"] .wing,
+[data-theme="cielo"] .handle-row,
+[data-theme="cielo"] .totop,
+[data-theme="cielo"] .more,
+[data-theme="cielo"] .hotzone,
+[data-theme="cielo"] .tuck:not(.gear) { display: none !important; }
+[data-theme="cielo"] .tuck.gear { opacity: 0 !important; pointer-events: none; }   /* 설정 창이 펼쳐져 나오는 자리로만 쓴다 */
+[data-theme="cielo"] .settings { color-scheme: dark; }   /* 스크롤 막대도 어둡게 */
+
+/* 인사: 상인방의 시계와 같은 세리프, 하늘빛이 도는 크림색 */
+[data-theme="cielo"] .intro h1 { font: 400 84px/1.05 'Instrument Serif', 'Pretendard Variable', serif; letter-spacing: -.01em; color: #fbefe8; text-shadow: 0 2px 22px rgba(60, 18, 28, .55); }
+[data-theme="cielo"] .intro p { color: rgba(251, 239, 232, .86); letter-spacing: .04em; text-shadow: 0 2px 12px rgba(60, 18, 28, .6); }

@@ -100,23 +100,28 @@ window.LOGGIA = (() => {
   };
 
   // --- 지금 날씨 ---------------------------------------------------------------------------------
-  function rawPick(i, sw, night) {
+  // only: 이 날씨들 안에서만 고른다 (없으면 모두. Cielo 가 설정에서 고른 것). floor: 고른 것은 철이 아니어도 적어도 이만큼의 몫을 받는다
+  function rawPick(i, sw, night, only = null, floor = 0) {
     const w = STATES.map((s) => {
+      if (only && !only.includes(s.id)) return 0;
       if (s.night && !night) return 0;
       if (s.day && night) return 0;
-      return WEIGHT[s.id].reduce((acc, v, k) => acc + v * sw[k], 0);
+      return Math.max(WEIGHT[s.id].reduce((acc, v, k) => acc + v * sw[k], 0), floor);
     });
-    let x = hash(i, 1) * w.reduce((a, b) => a + b, 0);
+    const sum = w.reduce((a, b) => a + b, 0);
+    if (sum <= 0) return only?.length ? only[Math.floor(hash(i, 1) * only.length)] : 'clear';   // 고른 것이 모두 지금(낮·밤)은 못 나오는 것: env 가 낮·밤을 맞춘다
+    let x = hash(i, 1) * sum;
     for (let k = 0; k < w.length; k++) { x -= w[k]; if (x <= 0) return STATES[k].id; }
     return 'clear';
   }
   // 칸 i 의 날씨. 앞 칸과 같은 특별한 날씨가 이어지지 않게 하고, 낮에 비가 그치면 무지개가 잘 뜬다
-  function pickAt(i, sw, nightAt) {
+  function pickAt(i, sw, nightAt, only = null, floor = 0) {
     const night = nightAt(i);
-    let id = rawPick(i, sw, night);
-    const before = rawPick(i - 1, sw, nightAt(i - 1));
-    if (before === id && id !== 'clear' && id !== 'clouds') id = hash(i, 2) < .5 ? 'clouds' : 'clear';
-    if ((before === 'rain' || before === 'storm') && !night && hash(i, 3) < .42) id = 'bow';
+    let id = rawPick(i, sw, night, only, floor);
+    const before = rawPick(i - 1, sw, nightAt(i - 1), only, floor);
+    const calm = ['clouds', 'clear'].filter((x) => !only || only.includes(x));
+    if (before === id && id !== 'clear' && id !== 'clouds' && calm.length) id = calm[hash(i, 2) < .5 ? 0 : calm.length - 1];
+    if ((before === 'rain' || before === 'storm') && !night && hash(i, 3) < .42 && (!only || only.includes('bow'))) id = 'bow';
     return id;
   }
   function paramsOf(id, seed) {
@@ -139,9 +144,10 @@ window.LOGGIA = (() => {
     return out;
   };
 
-  // 지금 하늘 전체. look: { time, season, sky, pace }, now: ms, place: { lat, lon }
+  // 지금 하늘 전체. look: { time, season, sky, pace, only?, floor? }, now: ms, place: { lat, lon }
   function env(now, look, place, slotBias = 0) {
     const d = new Date(now);
+    const only = Array.isArray(look.only) && look.only.some((x) => byId[x]) ? look.only.filter((x) => byId[x]) : null, floor = look.floor || 0;
     const lat = place?.lat ?? 37.57, lon = place?.lon ?? 126.98;
     const doy = SEASONS.includes(look.season) ? FIX_DOY[look.season] : doyOf(d);
     const sw = seasonW(d, look);
@@ -163,8 +169,8 @@ window.LOGGIA = (() => {
       for (const k of ['rain', 'snow', 'petals', 'leaves', 'cover']) if (P[k] > 0 && byId[id][k]) P[k] = byId[id][k][1] * (k === 'cover' ? 1 : .8);   // 고정이면 충분히 보이게
     } else {
       const i = Math.floor(now / L) + slotBias;
-      id = pickAt(i, sw, nightAt);
-      prevId = pickAt(i - 1, sw, nightAt);
+      id = pickAt(i, sw, nightAt, only, floor);
+      prevId = pickAt(i - 1, sw, nightAt, only, floor);
       const age = (now / L + slotBias - i) * L / 1000;
       const dur = Math.min(55, L / 1000 * .25);
       tr = clamp(age / dur);
@@ -181,9 +187,10 @@ window.LOGGIA = (() => {
       [moonA, moonE] = squeeze(moonPos(d, lat, lon, doy, age));
     }
     // 밤에만 보이는 것을 고정으로 골랐는데 낮이면, 고른 것을 보여 주려고 밤으로 만든다
-    const nightOnly = byId[look.sky]?.night && sunE > -14;
+    const random = !(look.sky && look.sky !== 'random' && byId[look.sky]);
+    const nightOnly = (random ? only?.every((x) => byId[x].night) : byId[look.sky]?.night) && sunE > -14;   // 랜덤 후보가 모두 밤 것이어도
     if (nightOnly) { sunE = -34; sunA = 10; moonA = 6; moonE = 15; if (Math.abs(age - .5) > .42) age = .3; }
-    const dayOnly = byId[look.sky]?.day && sunE < 14;
+    const dayOnly = (random ? only?.every((x) => byId[x].day) : byId[look.sky]?.day) && sunE < 14;
     if (dayOnly) { sunE = 30; sunA = -12; }
 
     return {
