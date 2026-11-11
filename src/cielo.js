@@ -508,7 +508,7 @@ vec3 waveN(vec2 X, float foot, float fine) {
 `;
 
   // 4. 하늘과 바다 (하늘 텍스처, 1/div 해상도. 창·시계 사각형과 지평선 띠만 계산한다)
-  const FS_SKY = `uniform vec2 uFull, uWindC;
+  const FS_SKY = `uniform vec2 uFull, uCirrusP;
 uniform float uS, uYh, uXh, uFog, uCirrus, uAur, uBow, uFlash, uTime, uRainV, uAurHue, uDusk, uDay, uSeaH, uSeaFoam, uPixA;
 uniform vec3 uSunCol, uAmb, uFogCol, uFlashCol;
 uniform vec2 uFlashP;
@@ -551,7 +551,7 @@ vec3 skyCol(vec3 rd, vec2 q, float jit, bool aur, out float T) {   // 방향 rd 
   if (aur && uAur > 0.001) c += aurora(rd, jit) * uAur * 0.5;
   if (uCirrus > 0.001 && rd.y > 0.0) {   // 새털구름: 아주 높은 판 하나
     vec2 pc = rd.xz / max(rd.y, 0.035);
-    float s = textureLod(uWm, pc * vec2(0.022, 0.05) + uWindC * uTime, 0.0).g;
+    float s = textureLod(uWm, pc * vec2(0.022, 0.05) + uCirrusP, 0.0).g;   // uCirrusP: 바람에 흐른 자리 (JS 에서 쌓는다)
     float a = smoothstep(0.52, 0.86, s) * uCirrus * smoothstep(0.02, 0.1, rd.y);
     c = mix(c, uSunCol * 0.42 + uAmb * 0.75, a * 0.62);
   }
@@ -984,7 +984,7 @@ const float PI = 3.14159265;
 precision highp float;
 layout(location = 0) in vec4 aS;
 uniform int uKind;
-uniform float uTime, uWind, uPx;
+uniform float uTime, uWind, uWindT, uPx;   // uWindT: 바람 세기를 시간에 따라 쌓은 값
 uniform vec2 uFull;
 uniform vec4 uRect;
 out vec2 q; out float al; out vec3 tint; flat out int kind;
@@ -995,18 +995,18 @@ void main() {
   al = 1.0; tint = vec3(1.0);
   if (uKind == 0) {                      // 비
     float sp = mix(1.25, 2.6, d), y = fract(aS.y + t * sp);
-    pos = vec2(fract(aS.x - uWind * 0.05 * y + t * uWind * 0.01), y);
+    pos = vec2(fract(aS.x - uWind * 0.05 * y + uWindT * 0.01), y);
     sz = vec2(mix(0.45, 1.3, d) * uPx, mix(0.022, 0.07, d) * uRect.w);
     ay = normalize(vec2(-uWind * 0.05 * uRect.z / uRect.w, 1.0)); ax = vec2(ay.y, -ay.x);
     al = mix(0.1, 0.34, d);
   } else if (uKind == 1) {               // 눈
     float sp = mix(0.035, 0.12, d), y = fract(aS.y + t * sp);
-    pos = vec2(fract(aS.x + t * uWind * sp * 0.33 + (0.012 + 0.012 * d) * sin(t * (0.5 + h) + aS.y * 40.0)), y);
+    pos = vec2(fract(aS.x + uWindT * sp * 0.33 + (0.012 + 0.012 * d) * sin(t * (0.5 + h) + aS.y * 40.0)), y);
     sz = vec2(mix(1.1, 7.5, d * d * d) * uPx);
     al = 0.55;
   } else {                               // 꽃잎 (2)·낙엽 (3): 바람에 비스듬히, 돌며
     float sp = uKind == 2 ? mix(0.03, 0.075, d) : mix(0.05, 0.13, d), y = fract(aS.y + t * sp);
-    pos = vec2(fract(aS.x + t * uWind * sp * 0.75 + 0.03 * sin(t * (0.4 + h * 0.6) + aS.y * 30.0)), y);
+    pos = vec2(fract(aS.x + uWindT * sp * 0.75 + 0.03 * sin(t * (0.4 + h * 0.6) + aS.y * 30.0)), y);
     float s = (uKind == 2 ? mix(2.2, 6.0, d) : mix(3.0, 10.5, d)) * uPx;
     float a = t * (0.4 + h * 1.5) + h * 40.0, fl = 0.35 + 0.65 * abs(cos(t * (0.8 + h) + h * 20.0));
     ax = vec2(cos(a), sin(a)); ay = vec2(-ax.y, ax.x);
@@ -1399,6 +1399,9 @@ void main() {
 
   let ambCache = null, lastLUT = -1e9, lastCloud = -1e9, phase = 0;
   let wx = 0, wz = 0, lastT = 0, snowPile = -1, wetLv = -1;
+  // 바람에 실려 가는 것(구름 그늘·새털구름·비·눈)의 자리는 바람 세기를 시간에 따라 쌓아서 정한다 (wx 처럼).
+  //   시각 × 바람으로 하면 날씨가 바뀌거나 설정을 바꿔 바람이 조금만 변해도 자리가 장마다 크게 뛰어 깜빡인다 (시각이 17억 초라 0.0001 만 변해도 수천 칸)
+  let windT = 0, gateT = -1;
   // 번개: 치는 순간마다 밝기 펄스 몇 개 + (대개) 창으로 보이는 번개 줄기
   const flash = { next: 0, pulses: [], until: 0, segs: 0, p: [.5, .6], dir: [0, .3, -1], seen: 0 };
   function strike(tn) {
@@ -1513,8 +1516,10 @@ void main() {
     F = Math.min(F, 2.2);
     const dayK = smooth(-9, 7, vE) * twI;
     const expo = lerp(5.2, .4, dayK) * lerp(1, 1.5, overcast * dayK) * (1 + .5 * p.dark * dayK);
-    // 지나가는 구름: 구름이 많을수록 해가 자주, 오래 가린다 (바람에 따라 흐르는 잡음)
-    const tw = ms / 1000 * (.018 + .02 * p.wind);
+    // 지나가는 구름: 구름이 많을수록 해가 자주, 오래 가린다 (바람에 따라 흐르는 잡음. 처음 자리만 시각에서 잡고, 그다음은 바람만큼 흐른다)
+    if (gateT < 0) gateT = (ms / 1000 * .02) % 1e5;
+    gateT = (gateT + dtS * (.018 + .02 * p.wind)) % 1e5;
+    const tw = gateT;
     const nn = vnoise(tw, 71) * .65 + vnoise(tw * 2.7 + 13, 72) * .35;
     const gate = .18 + .82 * smooth(p.cover * 1.1 - .12, p.cover * 1.1 + .12, nn);
     // 방에 드는 해·달 (π 로 나눈 조도)
@@ -1556,6 +1561,7 @@ void main() {
     // 구름
     const wv = 42 * p.wind;
     wx = (wx + wv * dtS) % 90000; wz = (wz + wv * .35 * dtS) % 90000;
+    windT = (windT + p.wind * dtS) % 86400;                                  // 새털구름·비·눈이 옆으로 흐른 거리 (바람 × 시간을 쌓은 것)
     const kk = p.kind;
     if (force || t - lastCloud > CLOUD_MS) {
       lastCloud = t;
@@ -1572,7 +1578,7 @@ void main() {
     draw(P.sky, R.sky, {
       ...L, uLUT: R.lut.t, uCloud: R.cloudA.t, uWm: R.wm.t, uSkyR: R.skyR, uBowC: S.bow === 'anti' ? SKY.dirOf(E.sunA + 180, -Math.max(E.sunE, 2)) : SKY.dirOf(-14, -34),
       uDusk: U.duskK, uDay: U.dayK, uFog: p.fog, uCirrus: p.cirrus, uAur: p.aurora * U.nightK * .42, uAurHue: .5 + .5 * Math.sin(ms / 900000 + E.moonAge * 40),
-      uBow: p.bow * smooth(4, 12, E.sunE), uFlash: U.Fv, uFlashP: flash.p, uFlashCol: [1.1, 1.15, 1.45], uTime: tSec, uRainV: Math.max(p.rain, p.snow * .9) * .8, uSunCol: U.sunCl, uAmb: U.amb, uFogCol: U.fogC, uWindC: [.00012 * p.wind, .00003],
+      uBow: p.bow * smooth(4, 12, E.sunE), uFlash: U.Fv, uFlashP: flash.p, uFlashCol: [1.1, 1.15, 1.45], uTime: tSec, uRainV: Math.max(p.rain, p.snow * .9) * .8, uSunCol: U.sunCl, uAmb: U.amb, uFogCol: U.fogC, uCirrusP: [.00012 * windT, .00003 * tSec],
       uSeaH: S.seaH, uSeaA: U.seaA, uSeaFoam: U.seaFoam, uPixA: R.div / L.uF,
     });
     gl.bindTexture(gl.TEXTURE_2D, R.sky.t);
@@ -1611,7 +1617,7 @@ void main() {
     const fall = (kind, n, col) => {
       if (n < 1) return;
       gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-      bindU(P.fall, { ...L, uKind: { int: kind }, uTime: tSec, uWind: p.wind, uPx: px * 1.6, uRect: box, uCol: col });
+      bindU(P.fall, { ...L, uKind: { int: kind }, uTime: tSec, uWind: p.wind, uWindT: windT, uPx: px * 1.6, uRect: box, uCol: col });
       gl.bindVertexArray(R.fallV);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, Math.min(1600, Math.round(n)));
       gl.disable(gl.BLEND);
