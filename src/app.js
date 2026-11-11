@@ -321,9 +321,10 @@ async function open() {
   tellWall();
 }
 
-// 아이콘 뒤 배경 창에 테마와 패널 상태를 알린다 (패널이 숨으면 배경에 시계가 나온다)
+// 아이콘 뒤 배경 창에 테마·장면(Finestra 의 창)과 패널 상태를 알린다 (패널이 숨으면 배경에 시계가 나온다)
 const tellWall = () => window.__TAURI__.event?.emit('wall-state', {
-  theme: document.documentElement.dataset.theme, open: !stage.classList.contains('hidden') || welcoming,
+  theme: document.documentElement.dataset.theme, scene: document.documentElement.dataset.scene || null,
+  open: !stage.classList.contains('hidden') || welcoming,
 });
 window.__TAURI__.event?.listen('wall-ready', tellWall);
 
@@ -554,13 +555,35 @@ more.addEventListener('click', (e) => {
 // --- 테마 -------------------------------------------------------------------
 
 // 잠금을 풀 때마다 다음 테마로. 주소에 ?theme=이름 을 붙이면 그 테마로 고정 (미리보기용)
-const THEMES = ['livery', 'court', 'gallery', 'viola', 'frost', 'loggia', 'cielo'];
-function nextTheme() {
+// Finestra 는 창 테마 묶음이다. 설정에서 고른 창(looks.finestra.pick) 하나, 또는 돌아가며 (잠금을 풀 때마다 다음 창).
+//   Frost·Loggia 는 그 테마 그대로, Cielo·Bianca·Ocra·Marina 는 cielo 테마의 장면이다 (배경 창에 wall-state 의 scene 으로 알린다)
+const THEMES = ['livery', 'court', 'gallery', 'viola', 'finestra'];
+const WINDOWS = ['cielo', 'bianca', 'ocra', 'marina', 'frost', 'loggia'];
+const OLD_WINDOW = ['frost', 'loggia', 'cielo'];           // 묶기 전에 설정에 고정해 둔 이름도 그대로 쓴다
+const windowTheme = (w) => (w === 'frost' || w === 'loggia' ? w : 'cielo');
+function nextWindow(looks) {
+  const pick = looks?.finestra?.pick;
+  if (WINDOWS.includes(pick)) return pick;
+  let i = 0;
+  try { i = Number(localStorage.getItem('window-i') || 0); localStorage.setItem('window-i', i + 1); } catch {}
+  return WINDOWS[i % WINDOWS.length];
+}
+// 테마 이름 → 실제로 그릴 테마와 장면
+function resolveTheme(t, looks) {
+  if (t === 'finestra') { const w = nextWindow(looks); return { theme: windowTheme(w), scene: w }; }
+  return { theme: t, scene: OLD_WINDOW.includes(t) ? t : null };
+}
+function setTheme({ theme, scene }) {
+  const r = document.documentElement;
+  r.dataset.theme = theme;
+  if (scene) r.dataset.scene = scene; else delete r.dataset.scene;
+}
+function nextTheme(looks) {
   const fixed = new URLSearchParams(location.search).get('theme') || pinnedTheme;
-  if (fixed && THEMES.includes(fixed)) return fixed;      // 지운 테마 이름이 설정에 남아 있으면 무시하고 순환
+  if (fixed && (THEMES.includes(fixed) || OLD_WINDOW.includes(fixed))) return resolveTheme(fixed, looks);   // 지운 테마 이름이 설정에 남아 있으면 무시하고 순환
   let i = 0;
   try { i = Number(localStorage.getItem('theme-i') || 0); localStorage.setItem('theme-i', i + 1); } catch {}
-  return THEMES[i % THEMES.length];
+  return resolveTheme(THEMES[i % THEMES.length], looks);
 }
 
 // --- 처음 켤 때 인사 ----------------------------------------------------------
@@ -624,10 +647,10 @@ async function welcome(delay = 300) {
   resetSheet();
   stage.classList.add('hidden');
   emptySheet();
-  document.documentElement.dataset.theme = nextTheme();   // 패널이 숨어 있을 때 바꾼다
+  const cfg = await invoke('get_config').catch(() => null);
+  setTheme(nextTheme(cfg?.looks));              // 패널이 숨어 있을 때 바꾼다 (Finestra 는 설정에서 고른 창)
   tellWall();                                   // 배경도 같은 테마로. 인사 중에는 시계를 띄우지 않는다
   refresh();                                    // 자리를 비운 사이 바뀐 WORKLOG 반영
-  const cfg = await invoke('get_config').catch(() => null);
   if (cfg?.greet !== false) await intro($('name').textContent, delay);   // 설정에서 인사를 끄면 위젯만 내려온다
   if (wallOnly()) await place(1, 1);            // 배경만 쓰는 테마: 인사 뒤에 위젯을 내리지 않는다
   else await open();

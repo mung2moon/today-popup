@@ -15,8 +15,11 @@ function settingsHeight() {
   return setOpen ? 24 - 16 + parseFloat(getComputedStyle(sheet).getPropertyValue('--set-h')) + 48 : 0;
 }
 
-const THEME_NAMES = [['livery', 'Livery 121'], ['court', 'Court'], ['gallery', 'Gallery'], ['viola', 'Viola'], ['frost', 'Frost'], ['loggia', 'Loggia'], ['cielo', 'Cielo'], ['', '돌아가며']];
+const THEME_NAMES = [['livery', 'Livery 121'], ['court', 'Court'], ['gallery', 'Gallery'], ['viola', 'Viola'], ['finestra', 'Finestra'], ['', '돌아가며']];
 const NAME = Object.fromEntries(THEME_NAMES);
+// Finestra: 창 테마 묶음 (app.js 의 WINDOWS·windowTheme). 고른 창은 looks.finestra.pick ('cycle' 이면 잠금을 풀 때마다 다음 창)
+const WINDOW_NAMES = [['cielo', 'Cielo'], ['bianca', 'Bianca'], ['ocra', 'Ocra'], ['marina', 'Marina'], ['frost', 'Frost'], ['loggia', 'Loggia']];
+const isWindow = (t) => t === 'finestra' || OLD_WINDOW.includes(t);
 const ROOM = window.GALLERY_ROOM;
 const ROOM_ROWS = [['wall', '벽'], ['floor', '바닥'], ['light', '조명'], ['paint', '벽 색'], ['brush', '붓질']];
 
@@ -31,6 +34,7 @@ const LOOK0 = {
   frost: { photo: 'cycle', hand: 'plain', motion: true },
   loggia: { time: 'real', season: 'real', sky: 'random', pace: 'often', motion: true },
   cielo: { skies: CIELO_SKIES, time: 'real', season: 'real', pace: 'often', motion: true },
+  finestra: { pick: 'cycle' },
 };
 const cieloSkies = (L) => { const s = (Array.isArray(L.skies) ? L.skies : CIELO_SKIES).filter((x) => CIELO_SKIES.includes(x)); return s.length ? s : CIELO_SKIES; };
 const FROST_PHOTOS = [['twilight', '박명'], ['peaks', '설산'], ['coast', '해안'], ['lake', '호수'], ['valley', '골짜기']];   // frost.js PHOTOS 순서
@@ -38,10 +42,26 @@ const look = (t) => ({ ...LOOK0[t], ...(cfg.looks?.[t] || {}) });
 let lookPick = null;                                       // 돌아가며 쓸 때 꾸미려고 고른 테마
 function lookTheme() {
   if (THEMES.includes(cfg.theme)) return cfg.theme;
+  if (OLD_WINDOW.includes(cfg.theme)) return 'finestra';   // 묶기 전에 고정해 둔 frost·loggia·cielo
   if (lookPick) return lookPick;
   const now = document.documentElement.dataset.theme;
+  if (OLD_WINDOW.includes(now)) return 'finestra';
   return THEMES.includes(now) ? now : THEMES[0];
 }
+// Finestra 에서 고른 창. 아직 안 골랐으면 묶기 전에 고정해 둔 테마, 그것도 없으면 돌아가며
+function finPick() {
+  const p = cfg.looks?.finestra?.pick;
+  if (p === 'cycle' || WINDOWS.includes(p)) return p;
+  return OLD_WINDOW.includes(cfg.theme) ? cfg.theme : 'cycle';
+}
+// 지금 꾸미는 창: 고른 창, 돌아가며면 지금 보이는 창 (창 테마가 아니면 Cielo)
+function finShown() {
+  const p = finPick(), r = document.documentElement;
+  if (p !== 'cycle') return p;
+  return OLD_WINDOW.includes(r.dataset.theme) ? r.dataset.scene || r.dataset.theme : 'cielo';
+}
+// 꾸미기 버튼이 바꾸는 테마: Finestra 는 그 창의 테마 (Cielo·Bianca·Ocra·Marina 는 날씨 등을 같이 쓴다)
+const lookTarget = () => { const t = lookTheme(); return t === 'finestra' ? windowTheme(finShown()) : t; };
 
 // --- 그리기 -------------------------------------------------------------------
 
@@ -92,8 +112,23 @@ function swatch(part, x) {
 const roomRow = ([part, label]) => `<div class="rrow"><b>${label}</b><div class="chips c-${part}" role="radiogroup" aria-label="${label}">${ROOM[part].map((x) =>
   `<button class="chip" role="radio" data-room="${part}" data-id="${x.id}" aria-checked="${cfg.gallery[part] === x.id}">${swatch(part, x)}${x.name}</button>`).join('')}</div></div>`;
 
+// Finestra: 창 고르기 + 그 창의 꾸미기
+const finNote = (p) => (p === 'cycle' ? '잠금을 풀 때마다 다음 창' : '이 창만 나옵니다');
+function finBody() {
+  const p = finPick(), w = finShown();
+  return `<div class="s-card">
+      <div class="s-cap"><b>창</b><small>${finNote(p)}</small></div>
+      <div class="s-tiles s-fin" role="radiogroup" aria-label="창">
+        ${tile('f-cycle', 'data-fin="cycle"', p === 'cycle', '돌아가며', CYCLE_SVG)}
+        ${WINDOW_NAMES.map(([k, n]) => tile(`f-${k}`, `data-fin="${k}"`, p === k, n)).join('')}
+      </div>
+    </div>
+    <div class="s-sub">${lookBody(windowTheme(w))}</div>`;
+}
+
 // 테마마다 고유한 기능
 function lookBody(t) {
+  if (t === 'finestra') return finBody();
   const L = look(t);
   if (t === 'livery' || t === 'viola') {
     const clock = t === 'livery'
@@ -171,7 +206,8 @@ function lookBody(t) {
 }
 function lookHtml() {
   const t = lookTheme();
-  const pick = THEMES.includes(cfg.theme) ? '' : seg('꾸밀 테마', 'data-look-theme', THEMES.map((k) => [k, NAME[k].replace(' 121', '')]), t);
+  const pinned = THEMES.includes(cfg.theme) || OLD_WINDOW.includes(cfg.theme);
+  const pick = pinned ? '' : seg('꾸밀 테마', 'data-look-theme', THEMES.map((k) => [k, NAME[k].replace(' 121', '')]), t);
   return `<div class="s-head"><h3>${NAME[t]} 꾸미기</h3><small>${pick ? '돌아가며 나오는 테마마다 따로' : '이 테마에만 있는 것'}</small></div>
     ${pick}<div class="s-body">${lookBody(t)}</div>`;
 }
@@ -182,8 +218,8 @@ function renderSettings() {
     <section class="sec common">
       <div class="s-card">
         <div class="s-cap"><b>테마</b></div>
-        <div class="s-tiles" role="radiogroup" aria-label="테마">${THEME_NAMES.map(([k, n]) =>
-          tile(`t-${k || 'cycle'}`, `data-theme-pick="${k}"`, (cfg.theme || '') === k, n, k ? '' : CYCLE_SVG)).join('')}</div>
+        <div class="s-tiles s-themes" role="radiogroup" aria-label="테마">${THEME_NAMES.map(([k, n]) =>
+          tile(`t-${k || 'cycle'}`, `data-theme-pick="${k}"`, (cfg.theme || '') === k || (k === 'finestra' && isWindow(cfg.theme)), n, k ? '' : CYCLE_SVG)).join('')}</div>
       </div>
       <div class="s-card">
         <div class="srow s-greet"><span class="s-icon">${GREET_SVG}</span>${lab('처음 인사', '잠금을 풀면 화면 가운데에 인사가 잠깐 나온 뒤 위젯이 내려옵니다.')}${sw('data-toggle="greet"', cfg.greet, '처음 인사')}</div>
@@ -239,9 +275,12 @@ function radio(btn) {
 const val = (s) => (/^-?\d+$/.test(s) ? +s : s);
 
 // 위젯·배경을 이 테마로 보여 준다 (돌아가며 쓸 때 꾸미려고 고른 테마. 다음 잠금 해제부터는 다시 돌아간다)
+// Finestra 는 고른 창 (돌아가며면 지금 보이는 창, 창 테마가 아니면 Cielo)
+const shownOf = (t) => (isWindow(t) ? { theme: windowTheme(finShown()), scene: finShown() } : { theme: t, scene: null });
 function showTheme(t) {
-  if (document.documentElement.dataset.theme === t) return;
-  document.documentElement.dataset.theme = t;
+  const r = document.documentElement, s = shownOf(t);
+  if (r.dataset.theme === s.theme && (r.dataset.scene || null) === s.scene) return;
+  setTheme(s);
   tellWall();
   requestAnimationFrame(fitWindow);
   lastToday = '';
@@ -256,11 +295,22 @@ $('setPage').addEventListener('click', (e) => {
     t.setAttribute('aria-checked', cfg[t.dataset.toggle]);
     commit();
   } else if ('themePick' in t.dataset) {
-    cfg.theme = t.dataset.themePick || null;
+    const k = t.dataset.themePick;
+    if (k === 'finestra' && !cfg.looks.finestra?.pick) cfg.looks = { ...cfg.looks, finestra: { pick: finPick() } };   // 묶기 전에 고정해 둔 창은 그 창으로
+    cfg.theme = k || null;
     lookPick = null;
     radio(t);
     renderLook();
     save();                                               // 테마는 기다리지 않고 바로 바꾼다
+  } else if (t.dataset.fin) {                             // Finestra 창 고르기: 고른 창을 바로 보여 준다 (돌아가며는 지금 창 그대로)
+    const w = t.dataset.fin;
+    cfg.looks = { ...cfg.looks, finestra: { ...look('finestra'), pick: w } };
+    if (OLD_WINDOW.includes(cfg.theme)) cfg.theme = 'finestra';
+    radio(t);
+    t.closest('.s-card').querySelector('.s-cap small').textContent = finNote(w);
+    showTheme('finestra');
+    $('lookSec').querySelector('.s-sub').innerHTML = lookBody(windowTheme(finShown()));
+    save();
   } else if ('lookTheme' in t.dataset) {
     lookPick = t.dataset.v;
     radio(t);
@@ -268,7 +318,7 @@ $('setPage').addEventListener('click', (e) => {
     $('lookSec').querySelector('.s-body').innerHTML = lookBody(lookPick);
     showTheme(lookPick);
   } else if (t.dataset.look === 'skies') {                 // Cielo 날씨: 여럿 고른다. 모두는 다 고르고, 하나는 꼭 남긴다
-    const th = lookTheme(), L = look(th), v = t.dataset.v;
+    const th = lookTarget(), L = look(th), v = t.dataset.v;
     let s = cieloSkies(L);
     if (v === 'all') s = CIELO_SKIES;
     else if (s.includes(v)) { if (s.length > 1) s = s.filter((x) => x !== v); }
@@ -279,7 +329,7 @@ $('setPage').addEventListener('click', (e) => {
     cfg.looks = { ...cfg.looks, [th]: { ...L, skies: s } };
     save();
   } else if (t.dataset.look) {
-    const th = lookTheme(), k = t.dataset.look, L = look(th);
+    const th = lookTarget(), k = t.dataset.look, L = look(th);
     let v;
     if (t.getAttribute('role') === 'switch') { v = !L[k]; t.setAttribute('aria-checked', v); }
     else { v = val(t.dataset.v); radio(t); }
@@ -387,7 +437,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 function applyConfig(prev, next) {
   if (prev.theme !== next.theme) {
     pinnedTheme = next.theme;
-    if (next.theme) document.documentElement.dataset.theme = next.theme;   // 고르면 바로 그 테마로
+    if (next.theme) setTheme(shownOf(next.theme));         // 고르면 바로 그 테마로 (Finestra 는 고른 창)
     tellWall();
     requestAnimationFrame(fitWindow);                     // 테마마다 무대 폭이 달라 창을 다시 맞춘다 (안 맞추면 잘린다)
   }

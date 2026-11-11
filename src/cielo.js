@@ -1,19 +1,22 @@
-// Cielo: 한 점 투시의 깊은 방. 끝 벽이 통째로 열려 하늘이 보이고, 그 위 상인방에 시각이 뚫려 있다 (글자 사이로도 하늘이 보인다).
+// Cielo: 창 너머로 하늘과 바다가 보이는 방. 장면 넷을 같은 그림으로 그린다 (설정 Finestra 에서 고른 창이 wall-state 의 scene 으로 온다)
+//   cielo  좁고 깊은 산호빛 통로. 끝이 통째로 열려 있고, 그 위 상인방에 시각이 뚫려 있다 (레퍼런스 사진 3)
+//   bianca 흰 회벽의 나무 내리닫이 창 (사진 1),  ocra 그늘진 녹빛 벽의 깊은 사각 창 (사진 2),  marina 등 뒤에서 해가 드는 붉은 벽의 아치 창 (사진 4)
 // 하늘(대기·구름·별·달·오로라·무지개·비·눈·번개)은 loggia.js 와 같은 방식이고, 날씨표·해와 달의 자리는 loggia-sky.js 를 같이 쓴다.
-// 방의 빛은 하늘을 따른다: 열린 끝으로 드는 하늘빛(면광원), 해·달이 벽과 바닥에 떨어뜨리는 열린 끝·글자 모양의 빛,
-// 그 빛이 되비친 색, 공기 속 빛줄기, 번개. 비가 오면 문턱 쪽 바닥이 젖어 하늘을 비추고, 눈이 오면 쌓인다.
+// 지평선 아래는 바다: 물결이 하늘·해·달을 비추고(프레넬·미세면 반짝임), 바람·비를 따라 거칠어진다.
+// 방의 빛: 창으로 드는 하늘·바다빛(면광원, 형태 계수), 해·달이 떨어뜨리는 창·글자 모양의 빛, 벽끼리 되비치는 빛(패치 1008개 radiosity),
+// 공기 속 빛줄기, 번개. cielo 는 비가 오면 문턱 쪽 바닥이 젖어 하늘을 비추고, 눈이 오면 쌓인다.
 //
-// 세상 좌표는 미터. 눈 = (0, eye, 0) 에서 -z 쪽(열린 끝)을 본다. loggia-sky.js 의 dirOf 와 같은 방향이다 (밖이 -z)
-//   방: x -W/2..W/2 (왼쪽·오른쪽 벽), y 0..H (바닥·천장), 끝 벽 면 z = -L. 그 면의 0..open 은 열려 있고 open..H 는 상인방 (두께 thick)
+// 세상 좌표는 미터. 눈 = (cam.x, cam.y, 0) 에서 -z 쪽(창)을 본다. loggia-sky.js 의 dirOf 와 같은 방향이다 (밖이 -z)
+//   방: x -W/2..W/2, y 0..H, 끝 벽 면 z = -L, 눈 뒤로 z = back 까지. 끝 벽에 창(op: 사각 또는 아치)이 두께 thick 로 뚫려 있고, 그 위에 시계 글자가 뚫려 있다
+//   상자(boxes): 창틀·턱·문틀 같은 작은 덩이 (재료별 [x0, y0, dz0, x1, y1, dz1], dz 는 끝 벽 면에서 방 쪽으로 잰 거리)
 // 그리는 차례 (WebGL2)
-//   1. 굽기 (켤 때·크기가 바뀔 때 한 번, 반 해상도): 각 점이 열린 끝의 네 구역(아래·위 × 왼쪽·오른쪽)을 보는 몫 (형태 계수)
-//   2. 대기 표 (수 초에 한 번), 3. 구름 (끝 벽 사각형 안만, 초당 10번), 4. 하늘 (매 프레임): loggia.js 와 같다. 지평선 아래는 옅은 안개 바다
-//   5. 하늘빛 평균 (매 프레임, 4 픽셀): 네 구역의 하늘 밝기. 방은 이 넷과 형태 계수로 하늘빛을 받는다
-//   6. 합성 (화면 해상도): 방(Gallery 와 같은 미장 질감) + 하늘 + 해·달 조각 + 되비침 + 빛줄기 + 젖은 바닥·쌓인 눈 + 시계 글자
-//   7. 내리는 것 (인스턴스): 비·눈·유성·번개. 열린 끝 사각형 안에만 그린다 (가위 시험)
+//   1. 굽기 (장면·화면 크기가 바뀔 때): 화면의 각 점이 창의 네 구역(하늘·바다 × 왼쪽·오른쪽)을 보는 몫, 되비침 패치의 자리
+//   2. 대기 표 (수 초에 한 번), 3. 구름 (초당 10번), 4. 하늘과 바다 (매 프레임, 창·시계 사각형 둘레만): loggia.js 와 같다
+//   5. 하늘·바다빛 평균 (4 픽셀), 6. 되비침: 패치마다 받는 빛 → 서로 모으기 (프레임마다 한 번 되풀이해 차츰 맞아 간다)
+//   7. 합성 (화면 해상도), 8. 내리는 것 (비·눈·유성·번개, 창 너머로 보이는 곳에만)
 // 테마가 cielo 일 때만 돌고, 바탕화면이 덮이면 멈춘다. 다른 테마로 가면 GPU 자원을 돌려준다.
-// 미리보기: wall.html?theme=cielo&time=dusk&season=winter&sky=rain&at=17:30&date=2026-11-09
-//   time: real|dawn|day|dusk|night, season: real|spring|summer|autumn|winter, sky: 하나 고정 (loggia-sky.js 의 id),
+// 미리보기: wall.html?theme=cielo&scene=marina&time=dusk&season=winter&sky=rain&at=17:30&date=2026-11-09
+//   scene: cielo|bianca|ocra|marina, time: real|dawn|day|dusk|night, season: real|spring|summer|autumn|winter, sky: 하나 고정 (loggia-sky.js 의 id),
 //   skies: 쉼표로 이은 랜덤 후보 (예 skies=rain,storm,snow), pace: slow|often|fast, motion=0, slot=N (랜덤 칸 건너뛰기)
 (() => {
   const root = document.documentElement;
@@ -33,18 +36,81 @@
   }
   const now = () => Date.now() + clockOffset;
 
+  // 장면. W·H·L 방 폭·높이·깊이, back 눈 뒤로 이어지는 길이, backOpen 뒤쪽 면이 열려 있다 (등 뒤에서 해가 든다), backTop 열린 뒤쪽의 높이 (그 위는 막혀 끝 벽 위쪽이 그늘진다),
+  //   backK 열린 뒤쪽으로 드는 하늘·땅빛의 배 (뒤쪽 지붕이 깊어 하늘이 덜 보이면 작게)
+  //   바깥 벽 (bianca): 방을 아주 크게 하고 뒤를 열면 해가 벽을 바로 비추는 마당이 된다
+  //   cam 눈 [x, y], aim 화면 가운데(sx, sy)에 올 끝 벽의 점, fit·fitH 끝 벽의 fitH 높이가 화면 높이의 fit 배 (초점 거리. 건축 사진의 시프트 렌즈처럼 소실점을 옮긴다)
+  //   op 창 [x0, x1, y0, y1] (arch > 0 이면 위쪽이 반지름 arch 의 반원), thick 벽 두께, clk 시계 자리 [x0, y0, x1, y1], clockT 글자 구멍 깊이 (두꺼우면 올려다볼 때 글자가 막힌다)
+  //   clock: digit 숫자 높이, timeY 숫자 바닥선, dateH 날짜 글자 크기, dateY 날짜 바닥선 (시계 자리 위 끝에서 잰 m)
+  //   paint 칠 (sRGB, walls 는 좌우·뒤 벽, 나머지는 end 를 따른다), tex 재료별 [미장 결 배, 굴곡 배, 종류 0 미장 1 돌 2 나무 3 매끈]
+  //   gain 방 밝기 배, gi 되비침 배, wet 비에 젖고 눈이 쌓이는 바닥, seaH 바다 위 눈높이 (m), bow 'anti' 무지개를 해 반대쪽에
+  //   sunYaw·moonYaw 해·달을 돌려 놓는 각, mirror 해의 좌우를 뒤집는다 (yaw 180 과 같이 쓰면 노을빛이 등 뒤 오른쪽에서 든다)
+  const SCENES = {
+    cielo: {
+      W: 2.6, H: 4.4, L: 14, back: 2, cam: [0, 1.5], fit: .48, fitH: 4.4, aim: [0, 2.2],
+      op: [-1.3, 1.3, 0, 3.1], arch: 0, thick: .55, clk: [-1.3, 3.1, 1.3, 4.4], clockT: .18,
+      clock: { digit: .5, timeY: .75, dateH: .105, dateY: 1.01 },
+      paint: { left: '#e3967e', right: '#c98e99', ceil: '#8c4a50', floor: '#6c5361', end: '#8c4a50', back: '#8c4a50', jl: '#e3967e', jr: '#c98e99', head: '#8c4a50', sill: '#6c5361' },
+      gain: 1, gi: 1, wet: true, seaH: 16,
+    },
+    bianca: {
+      // 사진 1: 해가 비치는 흰 바깥 벽. 눈이 창턱보다 낮아 창으로는 하늘만 보인다
+      W: 40, H: 30, L: 3.6, back: 2.5, backOpen: true, cam: [0, .35], fit: .5, fitH: 1.96, aim: [0, 2.3],
+      op: [-.56, .56, 1, 2.96], arch: 0, thick: .16, clk: [-.95, 3.22, .95, 3.98], clockT: .012,
+      clock: { digit: .34, timeY: .45, dateH: .095, dateY: .67 },
+      paint: { walls: '#e9e7e1', ceil: '#efeeea', floor: '#cfc8bd', end: '#edebe6', jl: '#e6e4de', jr: '#e6e4de', head: '#e6e4de', sill: '#e6e4de', ledge: '#f1f0ec', trim: '#f3f2ee', frame: '#6e3519', sash: '#5e2b13' },
+      tex: { end: [.55, .7, 0], trim: [.3, .4, 3], ledge: [.35, .5, 3], frame: [.9, .6, 2], sash: [.9, .6, 2] },
+      boxes: {
+        trim: [[-.69, .96, 0, -.56, 3.09, .025], [.56, .96, 0, .69, 3.09, .025], [-.69, 2.96, 0, .69, 3.09, .025]],
+        ledge: [[-.77, .88, 0, .77, .98, .08]],
+        frame: [[-.56, 1, -.11, -.48, 2.96, -.03], [.48, 1, -.11, .56, 2.96, -.03], [-.56, 2.88, -.11, .56, 2.96, -.03], [-.56, 1, -.11, .56, 1.08, -.03]],
+        sash: [[-.48, 1.92, -.085, .48, 2, -.015]],
+      },
+      gain: .42, gi: 1, wet: false, seaH: 16, sunYaw: 180, mirror: true, moonYaw: 0,
+    },
+    ocra: {
+      // 사진 2: 그늘진 녹빛 벽의 깊은 사각 창. 눈 뒤쪽 낮은 곳이 열려 벽이 까맣지 않다
+      W: 7, H: 5.2, L: 4.4, back: 3, backOpen: true, backTop: 2.4, cam: [-.32, 1.45], fit: .42, fitH: 1.62, aim: [0, 2.7],
+      op: [-.65, .65, 1.62, 3.24], arch: 0, thick: .6, clk: [-.95, 3.5, .95, 4.3], clockT: .05,
+      clock: { digit: .36, timeY: .48, dateH: .075, dateY: .67 },
+      paint: { walls: '#a8643a', ceil: '#8c5030', floor: '#7a4a30', end: '#b46a3a', jl: '#c86a2a', jr: '#c86a2a', head: '#c0642a', sill: '#e2c39a', ledge: '#d0a47a', trim: '#b8683a' },
+      tex: { ledge: [.5, .6, 3], trim: [.6, .6, 0] },
+      boxes: {
+        trim: [[-.73, 1.62, 0, -.65, 3.32, .018], [.65, 1.62, 0, .73, 3.32, .018], [-.73, 3.24, 0, .73, 3.32, .018]],
+        ledge: [[-.82, 1.53, 0, .82, 1.62, .1]],
+      },
+      gain: 1.2, gi: 1.6, wet: false, seaH: 16,
+    },
+    marina: {
+      // 사진 4: 오른쪽 뒤에서 낮은 해가 벽을 비스듬히 스쳐 아치 왼쪽 안쪽 면이 빛난다. 뒤쪽은 6.2m 까지만 열려 있어 벽 위쪽은 그늘.
+      //   방을 아주 넓게 해 옆 벽이 비스듬한 해를 가리지 않게 했다
+      W: 70, H: 7, L: 4.4, back: 1.2, backOpen: true, backTop: 6.2, backK: .5, cam: [-.2, 1.55], fit: .52, fitH: 2.82, aim: [-.4, 2.3],
+      op: [-.72, .72, .6, 3.42], arch: .72, thick: .5, clk: [-1.2, 3.7, 1.2, 4.6], clockT: .05,
+      clock: { digit: .4, timeY: .52, dateH: .08, dateY: .74 },
+      paint: { walls: '#a05244', ceil: '#5a2418', floor: '#9a8a78', end: '#a85a48', jl: '#b46450', jr: '#b46450', head: '#a85a48', sill: '#b46450' },
+      tex: { floor: [.8, 1, 1], end: [1.5, 1.9, 0], jl: [1.3, 1.6, 0], jr: [1.3, 1.6, 0], head: [1.3, 1.6, 0], sill: [1.3, 1.6, 0] },
+      gain: .23, gi: 1.8, wet: false, seaH: 22, sunYaw: 125, mirror: true, moonYaw: 0, bow: 'anti',
+    },
+  };
+  // 재료 번호 (셰이더의 uAlb·uMatK 칸). 0~5 는 방의 면, 6~9 는 창 안쪽 면 (왼쪽·오른쪽 문설주, 윗면·아치, 문턱), 10~ 상자
+  const MAT = ['left', 'right', 'ceil', 'floor', 'end', 'back', 'jl', 'jr', 'head', 'sill', 'ledge', 'frame', 'trim', 'sash'];
+  const PAINT_UP = { left: 'walls', right: 'walls', back: 'walls', walls: 'end', ceil: 'end', floor: 'end', jl: 'end', jr: 'end', head: 'end', sill: 'end', ledge: 'end', trim: 'end', frame: 'end', sash: 'frame' };
+
   // 설정의 Cielo 꾸미기 (looks.cielo). 기본값은 settings.js 의 LOOK0 과 같다
   //   skies: 랜덤으로 돌릴 날씨들 (하나면 그 날씨로 고정). 꽃잎·낙엽은 창과 하늘만 두는 테마라 뺐다
   const SKIES = ['clear', 'clouds', 'fog', 'rain', 'storm', 'snow', 'aurora', 'meteor', 'bow'];
-  const LOOK0 = { skies: SKIES, time: 'real', season: 'real', pace: 'often', motion: true };
+  const LOOK0 = { scene: 'cielo', skies: SKIES, time: 'real', season: 'real', pace: 'often', motion: true };
   const fromQuery = (l) => {
-    for (const k of ['time', 'season', 'pace']) if (q.get(k)) l[k] = q.get(k);
+    for (const k of ['scene', 'time', 'season', 'pace']) if (q.get(k)) l[k] = q.get(k);
     if (q.get('sky')) l.skies = [q.get('sky')];
     if (q.get('skies')) l.skies = q.get('skies').split(',');
     if (q.get('motion') === '0') l.motion = false;
     return l;
   };
   let look = fromQuery({ ...LOOK0 }), place = null;
+  // 장면: 앱이 wall-state 로 보낸 창 (설정 Finestra 에서 고른 것, 또는 돌아가며 고른 것)이 먼저. 미리보기는 ?scene=
+  let wallScene = null;
+  const sceneId = () => (SCENES[wallScene] ? wallScene : SCENES[look.scene] ? look.scene : 'cielo');
   // loggia-sky.js 의 env 가 받는 모양으로: 하나면 고정, 여럿이면 그 안에서 랜덤. 일부만 골랐으면 철이 아닌 날씨도 가끔 나오게 (floor)
   function skyLook(l) {
     let s = (Array.isArray(l.skies) ? l.skies : SKIES).filter((x) => SKIES.includes(x));
@@ -53,19 +119,14 @@
   }
   const slotBias = +(q.get('slot') || 0);
 
-  // 조절 값. 미리보기 콘솔에서 cieloTune.x = …; 로 움직여 보고 (방 치수를 바꿨으면 cieloRebuild()) 정한 값을 여기로 옮긴다
+  // 조절 값. 미리보기 콘솔에서 cieloTune.x = …; 로 움직여 보고 (장면 치수를 바꿨으면 cieloRebuild()) 정한 값을 여기로 옮긴다
   const T = window.cieloTune = Object.assign({
-    W: 3.6, H: 4.1, L: 8.6, eye: 1.12, open: 3.0, thick: .45, back: 2,   // 방 폭·높이·깊이, 눈높이, 열린 끝 높이, 상인방 두께, 눈 뒤로 이어지는 길이 (m)
-    fit: .6,                                       // 끝 벽(열린 끝 + 상인방) 높이가 화면 높이의 몇 배인가
-    // 칠 (sRGB). 왼쪽 벽 산호, 오른쪽 벽 장밋빛, 천장 옥스블러드, 바닥 자두빛, 상인방은 천장과 같은 색
-    left: '#e3967e', right: '#c98e99', ceil: '#8c4a50', floor: '#6c5361', lintel: '#8c4a50',
     plaster: .32, bump: .24, tile: [3.2, 1.9],     // Gallery '미장' 벽과 같은 그림, 결·굴곡 세기
-    // 시계: 상인방 위 끝에서부터 잰 자리 (m). digit 숫자 높이, timeY 숫자 바닥선, dateH 날짜 글자 크기, dateY 날짜 바닥선, reveal 글자 구멍 윗면이 보이는 폭
-    digit: .5, timeY: .68, dateH: .115, dateY: .92, reveal: .014,
-    wb: .55, gain: 12, night: .2, fill: 6, fillSat: .5, sun: .05, shaft: .012, bounce: 1, grain: .1, vignette: .26,
-    // wb 화이트 밸런스(밤에는 덜 해서 푸른 기를 남긴다), gain 방 밝기, night 밤의 방 밝기 배 (밤에는 열린 끝이 방보다 밝아야 밤 같다),
-    // fill 되비침 세기(물리값의 배), fillSat 되비친 빛의 채도 (붉은 방은 되비칠수록 붉어지는데 그대로면 너무 짙다), sun 해 조각, shaft 빛줄기, bounce 해 조각의 되비침
+    wb: .55, gain: 12, night: .2, gi: 1.5, giSat: .75, sun: .05, shaft: .012, grain: .1, vignette: .26, font: 600,
+    // wb 화이트 밸런스(밤에는 덜 해서 푸른 기를 남긴다), gain 방 밝기, night 밤의 방 밝기 배 (밤에는 창이 방보다 밝아야 밤 같다),
+    // gi 되비침 세기, giSat 되비친 빛의 채도 (붉은 방은 되비칠수록 붉어지는데 그대로면 너무 짙다), sun 해 조각, shaft 빛줄기, font 시계 글자 굵기
   }, window.CIELO_TUNE || {});
+  T.scenes = SCENES;
 
   const FPS_CALM = 15, FPS_BUSY = 30, SKY_K = 1.8;
   const CLOUD_MS = 100, LUT_MS = 1500;
@@ -91,79 +152,191 @@ vec3 lin(vec3 c) { return pow(max(c, 0.0), vec3(2.2)); }
 float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 `;
 
-  // 방의 모양: 눈에서 나간 선이 처음 닿는 면. 굽기와 합성이 같이 쓴다
+  // 방의 모양: 눈에서 나간 선이 처음 닿는 면. 굽기·되비침·합성·내리는 것이 같이 쓴다
   const GEOM = `
 uniform vec2 uFull, uVP;
-uniform float uF, uEye, uOpen, uLin;
-uniform vec3 uBox;          // W, H, L
+uniform float uF, uBack, uBackTop, uThick, uArch, uPerim;
+uniform int uBackOpen, uNB;
+uniform vec3 uBox, uCam;          // 방 W·H·L, 눈
+uniform vec4 uOp, uClk;           // 창 x0·x1·y0·y1, 시계 자리 x0·y0·x1·y1
+uniform vec3 uBmin[10], uBmax[10];
+uniform int uBmat[10];
+const int GT = 12;                // 되비침 패치: 면 하나를 12×12 로 (지도는 7면 × 12 = 84×12)
 vec3 rayOf(vec2 fr) { return normalize(vec3((fr.x - uVP.x) / uF, (uVP.y - fr.y) / uF, -1.0)); }
-// id: 0 왼쪽 벽, 1 오른쪽 벽, 2 천장, 3 바닥, 4 상인방 앞면, 5 상인방 밑면, 6 하늘 (열린 끝). t: 닿는 거리
-int hitRoom(vec3 ro, vec3 rd, out float t) {
-  float hw = 0.5 * uBox.x;
+float opSd(vec2 p) {              // 끝 벽 면에서 창 가장자리까지 거리 (창 안쪽이 +)
+  float d = min(min(p.x - uOp.x, uOp.y - p.x), p.y - uOp.z);
+  if (uArch > 0.0) { float ys = uOp.w - uArch; if (p.y > ys) d = min(d, uArch - length(p - vec2(0.5 * (uOp.x + uOp.y), ys))); }
+  else d = min(d, uOp.w - p.y);
+  return d;
+}
+float boxT(vec3 ro, vec3 rd, float tMax, out int bi, out vec3 bn) {   // 상자 중 tMax 보다 먼저 닿는 것
+  float best = tMax;
+  bi = -1; bn = vec3(0.0);
+  vec3 sg = vec3(rd.x >= 0.0 ? 1.0 : -1.0, rd.y >= 0.0 ? 1.0 : -1.0, rd.z >= 0.0 ? 1.0 : -1.0), inv = sg / max(abs(rd), vec3(1e-7));
+  for (int i = 0; i < 10; i++) {
+    if (i >= uNB) break;
+    vec3 a = (uBmin[i] - ro) * inv, b = (uBmax[i] - ro) * inv, tn = min(a, b), tf = max(a, b);
+    float t0 = max(max(tn.x, tn.y), tn.z), t1 = min(min(tf.x, tf.y), tf.z);
+    if (t0 < t1 && t0 > 1e-4 && t0 < best) {
+      best = t0; bi = i;
+      bn = t0 == tn.x ? vec3(-sg.x, 0.0, 0.0) : t0 == tn.y ? vec3(0.0, -sg.y, 0.0) : vec3(0.0, 0.0, -sg.z);
+    }
+  }
+  return best;
+}
+struct Hit { int id; int mat; float t; vec3 P; vec3 N; };
+// id: 0 왼쪽 벽, 1 오른쪽 벽, 2 천장, 3 바닥, 4 끝 벽 앞면, 5 뒤 벽, 6 창 안쪽 면 (mat 6 왼쪽 문설주 7 오른쪽 8 윗면·아치 9 문턱), 7 바깥 (하늘·바다), 8 상자
+Hit hitRoom(vec3 ro, vec3 rd) {
+  Hit h;
+  float hw = 0.5 * uBox.x, L = uBox.z;
   float tx = rd.x > 0.0 ? (hw - ro.x) / rd.x : rd.x < 0.0 ? (-hw - ro.x) / rd.x : 1e9;
   float ty = rd.y > 0.0 ? (uBox.y - ro.y) / rd.y : rd.y < 0.0 ? -ro.y / rd.y : 1e9;
-  float tz = (uBox.z + ro.z) / max(-rd.z, 1e-6);
-  t = min(min(tx, ty), tz);
-  if (t == tz) {
-    if (ro.y + rd.y * tz >= uOpen) return 4;
-    if (rd.y > 0.0) { float ts = (uOpen - ro.y) / rd.y; if (ts < (uBox.z + uLin + ro.z) / -rd.z) { t = ts; return 5; } }
-    return 6;
+  float tz = rd.z < 0.0 ? (-L - ro.z) / rd.z : rd.z > 0.0 ? (uBack - ro.z) / rd.z : 1e9;
+  float t = min(min(tx, ty), tz);
+  h.t = t; h.P = ro + rd * t;
+  if (t == tz && rd.z < 0.0) {
+    if (opSd(h.P.xy) <= 0.0) { h.id = 4; h.mat = 4; h.N = vec3(0.0, 0.0, 1.0); }
+    else {                        // 창 구멍 안: 안쪽 면에 닿거나 바깥으로 나간다
+      float te = 1e9;
+      vec3 n = vec3(0.0, 0.0, 1.0);
+      int m = 8;
+      if (rd.x < 0.0) { float s = (uOp.x - ro.x) / rd.x; if (s < te) { te = s; n = vec3(1.0, 0.0, 0.0); m = 6; } }
+      if (rd.x > 0.0) { float s = (uOp.y - ro.x) / rd.x; if (s < te) { te = s; n = vec3(-1.0, 0.0, 0.0); m = 7; } }
+      if (rd.y < 0.0) { float s = (uOp.z - ro.y) / rd.y; if (s < te) { te = s; n = vec3(0.0, 1.0, 0.0); m = 9; } }
+      if (uArch <= 0.0) { if (rd.y > 0.0) { float s = (uOp.w - ro.y) / rd.y; if (s < te) { te = s; n = vec3(0.0, -1.0, 0.0); m = 8; } } }
+      else {                      // 아치: 축이 z 인 원기둥. 안에서 나가는 근만, 받침선 위에서만
+        vec2 c = vec2(0.5 * (uOp.x + uOp.y), uOp.w - uArch), o2 = ro.xy - c;
+        float a = dot(rd.xy, rd.xy), b = dot(o2, rd.xy), D = b * b - a * (dot(o2, o2) - uArch * uArch);
+        if (a > 1e-9 && D > 0.0) {
+          float s = (-b + sqrt(D)) / a;
+          vec2 X = o2 + rd.xy * s;
+          if (X.y >= 0.0 && s < te) { te = s; n = vec3(-X / uArch, 0.0); m = 8; }
+        }
+      }
+      float tb = (-L - uThick - ro.z) / rd.z;
+      if (te < tb) { h.id = 6; h.mat = m; h.t = te; h.P = ro + rd * te; h.N = n; }
+      else { h.id = 7; h.mat = 4; h.t = tb; h.P = ro + rd * tb; h.N = vec3(0.0, 0.0, 1.0); }
+    }
+  } else if (t == tz) { h.id = 5; h.mat = 5; h.N = vec3(0.0, 0.0, -1.0); }
+  else if (t == tx) { h.id = rd.x > 0.0 ? 1 : 0; h.mat = h.id; h.N = vec3(rd.x > 0.0 ? -1.0 : 1.0, 0.0, 0.0); }
+  else { h.id = rd.y > 0.0 ? 2 : 3; h.mat = h.id; h.N = vec3(0.0, rd.y > 0.0 ? -1.0 : 1.0, 0.0); }
+  if (uNB > 0) {
+    int bi;
+    vec3 bn;
+    float tb = boxT(ro, rd, h.t, bi, bn);
+    if (bi >= 0) { h.id = 8; h.mat = uBmat[bi]; h.t = tb; h.P = ro + rd * tb; h.N = bn; }
   }
-  return t == tx ? (rd.x > 0.0 ? 1 : 0) : (rd.y > 0.0 ? 2 : 3);
+  return h;
 }
-vec3 normalOf(int id) { return id == 0 ? vec3(1.0, 0.0, 0.0) : id == 1 ? vec3(-1.0, 0.0, 0.0) : id == 3 ? vec3(0.0, 1.0, 0.0) : id == 4 || id == 6 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, -1.0, 0.0); }
-// 면 위의 2D 좌표와 그 축 (미장 그림·굴곡을 붙이는 방향). 열: 그림 가로축, 세로축, 면의 법선
-vec2 coordOf(int id, vec3 P) { return id == 0 ? vec2(-P.z, P.y) : id == 1 ? vec2(P.z, P.y) : id == 3 ? vec2(P.x, -P.z) : id == 4 || id == 6 ? P.xy : P.xz; }
-mat3 frameOf(int id) {
-  if (id == 0) return mat3(vec3(0.0, 0.0, -1.0), vec3(0.0, 1.0, 0.0), vec3(1.0, 0.0, 0.0));
-  if (id == 1) return mat3(vec3(0.0, 0.0, 1.0), vec3(0.0, 1.0, 0.0), vec3(-1.0, 0.0, 0.0));
-  if (id == 3) return mat3(vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, -1.0), vec3(0.0, 1.0, 0.0));
-  if (id == 4 || id == 6) return mat3(vec3(1.0, 0.0, 0.0), vec3(0.0, 1.0, 0.0), vec3(0.0, 0.0, 1.0));
-  return mat3(vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, 1.0), vec3(0.0, -1.0, 0.0));
+// 창 둘레를 따라 잰 거리 s 의 점: 왼쪽 문설주(아래→위) → 윗면·아치(왼쪽→오른쪽) → 오른쪽 문설주(위→아래) → 문턱(오른쪽→왼쪽)
+void perimPt(float s, out vec2 p, out vec2 n, out int mat) {
+  float x0 = uOp.x, x1 = uOp.y, y0 = uOp.z, ys = uArch > 0.0 ? uOp.w - uArch : uOp.w, hs = ys - y0, arc = uArch > 0.0 ? PI * uArch : x1 - x0;
+  if (s < hs) { p = vec2(x0, y0 + s); n = vec2(1.0, 0.0); mat = 6; return; }
+  s -= hs;
+  if (s < arc) {
+    mat = 8;
+    if (uArch > 0.0) { float th = PI - s / uArch; vec2 d = vec2(cos(th), sin(th)); p = vec2(0.5 * (x0 + x1), ys) + uArch * d; n = -d; }
+    else { p = vec2(x0 + s, uOp.w); n = vec2(0.0, -1.0); }
+    return;
+  }
+  s -= arc;
+  if (s < hs) { p = vec2(x1, ys - s); n = vec2(-1.0, 0.0); mat = 7; return; }
+  s -= hs;
+  p = vec2(x1 - s, y0); n = vec2(0.0, 1.0); mat = 9;
+}
+float perimOf(vec3 P, int mat) {
+  float x0 = uOp.x, x1 = uOp.y, y0 = uOp.z, ys = uArch > 0.0 ? uOp.w - uArch : uOp.w, hs = ys - y0, arc = uArch > 0.0 ? PI * uArch : x1 - x0;
+  if (mat == 6) return P.y - y0;
+  if (mat == 7) return hs + arc + (ys - P.y);
+  if (mat == 9) return 2.0 * hs + arc + (x1 - P.x);
+  if (uArch > 0.0) return hs + uArch * (PI - atan(max(P.y - ys, 0.0), P.x - 0.5 * (x0 + x1)));
+  return hs + P.x - x0;
+}
+vec2 atlasUV(Hit h) {             // 되비침 지도에서 이 점의 자리 (패치 사이는 겹선형으로 잇는다). 상자는 끝 벽 칸을 쓴다
+  float D = uBox.z + uBack;
+  int tile = h.id == 6 ? 6 : h.id == 5 ? 5 : h.id >= 4 ? 4 : h.id;
+  vec2 uv = h.id <= 1 ? vec2((h.P.z + uBox.z) / D, h.P.y / uBox.y)
+          : h.id <= 3 ? vec2(h.P.x / uBox.x + 0.5, (h.P.z + uBox.z) / D)
+          : h.id == 6 ? vec2(perimOf(h.P, h.mat) / uPerim, (-uBox.z - h.P.z) / uThick)
+          : vec2(h.P.x / uBox.x + 0.5, h.P.y / uBox.y);
+  uv = clamp(uv, vec2(0.5 / float(GT)), vec2(1.0 - 0.5 / float(GT)));
+  return vec2((float(tile) + uv.x) / 7.0, uv.y);
 }
 `;
 
-  // 1. 굽기: 끝 벽 면의 사각형이 점 P(법선 N)에서 보이는 몫 (다각형 형태 계수, Lambert). 방 안은 볼록해서 가리는 것이 없다
-  //    r 아래 왼쪽, g 아래 오른쪽, b 위 왼쪽, a 위 오른쪽 (열린 끝을 가로세로 반으로)
-  const FS_FF = `uniform vec2 uRes;
-float ffRect(vec3 P, vec3 N, vec2 x, vec2 y) {
-  float zz = -uBox.z;
-  vec3 c[4];
-  c[0] = vec3(x.x, y.x, zz); c[1] = vec3(x.y, y.x, zz); c[2] = vec3(x.y, y.y, zz); c[3] = vec3(x.x, y.y, zz);
+  // 형태 계수: 면 z 위의 다각형(창 구멍, 또는 열린 뒤쪽 면)이 점 P(법선 N)에서 보이는 몫 (Lambert). 반평면 셋으로 잘라서 잰다
+  const FFF = `
+uniform vec2 uPoly[16];           // 창 구멍의 꼭짓점 (끝 벽 면 x·y)
+uniform int uPolyN;
+const int MV = 20;
+int clipH(vec2 a[MV], int n, vec3 h, out vec2 b[MV]) {   // h.x·x + h.y·y + h.z >= 0 쪽만 남긴다
+  int m = 0;
+  for (int i = 0; i < MV; i++) {
+    if (i >= n) break;
+    vec2 p = a[i], q = a[i + 1 < n ? i + 1 : 0];
+    float dp = dot(h.xy, p) + h.z, dq = dot(h.xy, q) + h.z;
+    if (dp >= 0.0 && m < MV) { b[m] = p; m++; }
+    if (dp * dq < 0.0 && m < MV) { b[m] = mix(p, q, dp / (dp - dq)); m++; }
+  }
+  return m;
+}
+float ffOf(vec3 P, vec3 N, float z, bool back, vec3 h1, vec3 h2) {
+  vec2 a[MV], b[MV];
+  int n;
+  if (back) { float hw = 0.5 * uBox.x; a[0] = vec2(-hw, 0.0); a[1] = vec2(hw, 0.0); a[2] = vec2(hw, uBackTop); a[3] = vec2(-hw, uBackTop); n = 4; }
+  else { for (int i = 0; i < 16; i++) a[i] = uPoly[i]; n = uPolyN; }
+  n = clipH(a, n, h1, b);
+  n = clipH(b, n, h2, a);
+  n = clipH(a, n, vec3(N.xy, N.z * (z - P.z) - dot(N.xy, P.xy) - 1e-4), b);   // 받는 면 뒤쪽은 버린다
   float s = 0.0;
-  for (int i = 0; i < 4; i++) {
-    vec3 a = normalize(c[i] - P), b = normalize(c[(i + 1) & 3] - P), cr = cross(a, b);
+  for (int i = 0; i < MV; i++) {
+    if (i >= n) break;
+    vec3 u = normalize(vec3(b[i], z) - P), w = normalize(vec3(b[i + 1 < n ? i + 1 : 0], z) - P), cr = cross(u, w);
     float l = length(cr);
-    if (l > 1e-7) s += acos(clamp(dot(a, b), -1.0, 1.0)) * dot(N, cr / l);
+    if (l > 1e-7) s += acos(clamp(dot(u, w), -1.0, 1.0)) * dot(N, cr / l);
   }
   return abs(s) / (2.0 * PI);
 }
+float ffK(vec3 P, vec3 N, bool front, float sx, float sy) {   // 창의 한 구역: sx 왼쪽(-)·오른쪽(+) 반, sy P 높이 위(+, 하늘)·아래(-, 바다)
+  float cx = 0.5 * (uOp.x + uOp.y);
+  vec3 h1 = vec3(sx, 0.0, -sx * cx), h2 = vec3(0.0, sy, -sy * P.y);
+  float f = ffOf(P, N, -uBox.z - uThick, false, h1, h2);          // 바깥 면의 구멍
+  if (front) f = min(f, ffOf(P, N, -uBox.z, false, h1, h2));       // 방 안의 점은 안쪽 면의 구멍도 지나야 한다 (둘 중 작은 쪽으로 어림)
+  return f;
+}
+vec4 openFF(vec3 P, vec3 N, bool tun) {   // x 하늘 왼쪽, y 하늘 오른쪽, z 바다 왼쪽, w 바다 오른쪽
+  bool front = !tun && P.z > -uBox.z;
+  return vec4(ffK(P, N, front, -1.0, 1.0), ffK(P, N, front, 1.0, 1.0), ffK(P, N, front, -1.0, -1.0), ffK(P, N, front, 1.0, -1.0));
+}
+vec2 backFF(vec3 P, vec3 N) {     // 열린 뒤쪽 면: x 하늘 (P 높이 위), y 땅 (아래)
+  return vec2(ffOf(P, N, uBack, true, vec3(0.0, 1.0, -P.y), vec3(0.0)), ffOf(P, N, uBack, true, vec3(0.0, -1.0, P.y), vec3(0.0)));
+}
+`;
+
+  // 1. 굽기 (반 해상도): 화면의 각 점이 창의 네 구역을 보는 몫 (uMode 0), 열린 뒤쪽 면의 하늘·땅을 보는 몫 (uMode 1)
+  const FS_FF = `uniform vec2 uRes;
+uniform int uMode;
 void main() {
   vec2 fr = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) * (uFull / uRes);
-  vec3 ro = vec3(0.0, uEye, 0.0), rd = rayOf(fr);
-  float t;
-  int id = hitRoom(ro, rd, t);
-  if (id >= 4) { o = vec4(0.0); return; }
-  vec3 P = ro + rd * min(t, 60.0), N = normalOf(id);
-  P.z = max(P.z, -uBox.z + 0.002);
-  float hw = 0.5 * uBox.x, hm = 0.5 * uOpen;
-  o = vec4(ffRect(P, N, vec2(-hw, 0.0), vec2(0.0, hm)), ffRect(P, N, vec2(0.0, hw), vec2(0.0, hm)),
-           ffRect(P, N, vec2(-hw, 0.0), vec2(hm, uOpen)), ffRect(P, N, vec2(0.0, hw), vec2(hm, uOpen)));
+  Hit h = hitRoom(uCam, rayOf(fr));
+  if (h.id == 7 || (uMode == 0 && h.id == 4)) { o = vec4(0.0); return; }
+  vec3 P = h.P + h.N * 0.002;
+  if (uMode == 0) o = openFF(P, h.N, h.id == 6 || P.z < -uBox.z);
+  else o = vec4(backFF(P, h.N), 0.0, 0.0);
 }`;
 
-  // 5. 하늘빛 평균: 픽셀 k 가 구역 k 의 하늘 밝기 (0 아래 왼쪽, 1 아래 오른쪽, 2 위 왼쪽, 3 위 오른쪽).
-  //    눈높이에서 본 지평선 아래 안개는 방 안 대부분의 자리에서는 하늘로 보이므로, 지평선 위만 잰다
+  // 5. 하늘·바다빛 평균: 픽셀 0·1 하늘 왼쪽·오른쪽, 2·3 바다 왼쪽·오른쪽. 창으로 보이는 하늘(지평선 위)과 지평선 바로 아래 띠를 잰다
   const FS_AVG = `uniform sampler2D uSky;
-uniform vec4 uOpenUV;   // 열린 끝의 하늘: 왼쪽 u, 오른쪽 u, 지평선 v, 위 끝 v (v 는 아래가 0)
+uniform vec4 uSkyB, uSeaB;   // u0, v0, u1, v1 (v 는 아래가 0)
 void main() {
   int k = int(gl_FragCoord.x);
-  float xm = 0.5 * (uOpenUV.x + uOpenUV.y), vm = mix(uOpenUV.z, uOpenUV.w, 0.45);
-  vec2 x = (k & 1) == 0 ? vec2(uOpenUV.x, xm) : vec2(xm, uOpenUV.y);
-  vec2 y = k < 2 ? vec2(uOpenUV.z, vm) : vec2(vm, uOpenUV.w);
+  vec4 B = k < 2 ? uSkyB : uSeaB;
+  float um = 0.5 * (B.x + B.z);
+  vec2 x = (k & 1) == 0 ? vec2(B.x, um) : vec2(um, B.z);
   vec3 s = vec3(0.0);
   for (int j = 0; j < 4; j++) for (int i = 0; i < 6; i++) {
     vec2 f = (vec2(float(i), float(j)) + 0.5) / vec2(6.0, 4.0);
-    s += textureLod(uSky, vec2(mix(x.x, x.y, f.x), mix(y.x, y.y, f.y)), 2.0).rgb;
+    s += textureLod(uSky, vec2(mix(x.x, x.y, f.x), mix(B.y, B.w, f.y)), 2.0).rgb;
   }
   o = vec4(s / 24.0, 1.0);
 }`;
@@ -239,7 +412,7 @@ void main() {
 
   // 3. 구름: R 해를 받는 몫, G 하늘빛을 받는 몫, A 뒤가 비치는 몫
   const FS_CLOUD = `uniform vec2 uFull;
-uniform float uS, uYh, uEye, uDist, uCover, uKind, uBase, uTop, uSigma, uScale, uMS;
+uniform float uS, uYh, uXh, uEye, uDist, uCover, uKind, uBase, uTop, uSigma, uScale, uMS;
 uniform int uPhase;
 uniform vec3 uL, uWindP;
 uniform sampler2D uPrev, uWm;
@@ -287,7 +460,7 @@ void main() {
   if ((ip.x & 1) + 2 * (ip.y & 1) != uPhase) { o = texelFetch(uPrev, ip, 0); return; }
   if (any(lessThan(v, uSkyR.xy)) || any(greaterThan(v, uSkyR.zw))) { o = vec4(0.0, 0.0, 0.0, 1.0); return; }
   vec2 fr = vec2(v.x * uFull.x, (1.0 - v.y) * uFull.y);
-  vec3 rd = normalize(vec3((fr.x - 0.5 * uFull.x) / uS, (uYh - fr.y) / uS, -uDist));
+  vec3 rd = normalize(vec3((fr.x - uXh) / uS, (uYh - fr.y) / uS, -uDist));
   vec3 ro = vec3(0.0, Rg + 100.0, 0.0);
   vec2 a = sph(ro, rd, Rg + uBase), b = sph(ro, rd, Rg + uTop);
   float t0 = max(a.y, 0.0), t1 = min(b.y, t0 + 52000.0);
@@ -316,15 +489,34 @@ void main() {
   o = vec4(rS * fade, rA * fade, 0.0, mix(1.0, T, fade));
 }`;
 
-  // 4. 하늘
+  // 바다 물결: 잡음(uWm.b)의 기울기를 세 배율로 겹친다. foot 은 픽셀 하나가 바다 위에서 덮는 길이 (m) — 그보다 잔 물결은 밉맵으로 흐린다
+  const SEA = `
+uniform float uSeaA;
+vec2 wg(vec2 p, float lod) {
+  float e = exp2(lod) / 256.0, c = textureLod(uWm, p, lod).b;
+  return vec2(textureLod(uWm, p + vec2(e, 0.0), lod).b - c, textureLod(uWm, p + vec2(0.0, e), lod).b - c) / e;
+}
+vec3 waveN(vec2 X, float foot, float fine) {
+  const vec2 k1 = vec2(0.0042, 0.0075), k2 = vec2(0.019, 0.031), k3 = vec2(0.07, 0.1);   // 너울은 가로로 길게 (멀리서 보면 줄무늬로)
+  float t = uTime;
+  vec2 g = wg(X * k1 + vec2(0.13, t * 0.0019), max(log2(foot * k1.y * 256.0), 0.0)) * k1 * 0.7
+         + wg(X * k2 + vec2(t * 0.0035, 0.4 + t * 0.0062), max(log2(foot * k2.y * 256.0), 0.0)) * k2 * 0.42;
+  if (fine > 0.0) g += wg(X * k3 + vec2(-t * 0.006, t * 0.011), max(log2(foot * k3.y * 256.0), 0.0)) * k3 * 0.22 * fine;
+  g *= uSeaA * 12.0;
+  return normalize(vec3(-g.x, 1.0, -g.y));
+}
+`;
+
+  // 4. 하늘과 바다 (하늘 텍스처, 1/div 해상도. 창·시계 사각형과 지평선 띠만 계산한다)
   const FS_SKY = `uniform vec2 uFull, uWindC;
-uniform float uS, uYh, uEye, uDist, uFog, uCirrus, uAur, uBow, uFlash, uTime, uRainV, uAurHue, uDusk, uDay;
+uniform float uS, uYh, uXh, uFog, uCirrus, uAur, uBow, uFlash, uTime, uRainV, uAurHue, uDusk, uDay, uSeaH, uSeaFoam, uPixA;
 uniform vec3 uSunCol, uAmb, uFogCol, uFlashCol;
 uniform vec2 uFlashP;
 uniform sampler2D uLUT, uCloud, uWm;
 uniform vec4 uSkyR;
 uniform vec3 uBowC;   // 무지개 가운데 (해 반대쪽)
 ${LUT_RANGE}
+${SEA}
 vec2 lutUV(vec3 d) { float az = atan(d.x, -d.z), el = asin(clamp(d.y, -1.0, 1.0)) * SKY_K; return vec2(0.5 + az / (2.0 * AZM), sqrt(sat((el - EL0) / (EL1 - EL0)))); }
 float tri(float x) { return abs(fract(x) - 0.5) * 2.0; }
 vec3 aurora(vec3 rd, float jit) {        // 커튼: 90~200km 높이의 얇은 판들을 지나며, 띠 무늬의 밝기를 모은다. 아래는 초록, 위는 보라
@@ -348,73 +540,256 @@ vec3 bowCol(float x) {                   // x: 활 안쪽(-1, 보라) ~ 바깥�
   vec3 c = vec3(exp(-pow((x - 0.62) / 0.34, 2.0)), exp(-pow((x + 0.05) / 0.36, 2.0)), exp(-pow((x + 0.68) / 0.34, 2.0)));
   return c;
 }
-void main() {
-  if (any(lessThan(v, uSkyR.xy)) || any(greaterThan(v, uSkyR.zw))) { o = vec4(0.0); return; }
-  vec2 fr = vec2(v.x * uFull.x, (1.0 - v.y) * uFull.y);
-  vec3 rd = normalize(vec3((fr.x - 0.5 * uFull.x) / uS, (uYh - fr.y) / uS, -uDist));
-  vec3 c = textureLod(uLUT, lutUV(rd.y < 0.012 ? normalize(vec3(rd.x, 0.012, rd.z)) : rd), 0.0).rgb;   // 지평선 아래는 지평선 빛이 안개로 이어진다 (표의 아래 줄은 땅에 막힌 어두운 빛)
+vec3 skyCol(vec3 rd, vec2 q, float jit, bool aur, out float T) {   // 방향 rd 의 하늘. q 는 구름 텍스처에서 그 방향의 자리, T 는 구름 뒤가 비치는 몫
+  vec3 c = textureLod(uLUT, lutUV(rd.y < 0.012 ? normalize(vec3(rd.x, 0.012, rd.z)) : rd), 0.0).rgb;
   c *= mix(vec3(1.0), vec3(0.5, 0.68, 1.45), uDusk * smoothstep(0.03, 0.3, rd.y));
   c += uDusk * vec3(0.012, 0.022, 0.06) * smoothstep(0.0, 0.3, rd.y);
   c = mix(c, mix(vec3(luma(c)), c, 0.75) * vec3(1.07, 0.88, 0.98), uDusk * exp(-abs(rd.y) / 0.09));   // 노을 띠: 레몬빛을 살구빛으로 (한 번 산란한 표는 노랑이 짙다)
-  c = mix(c, vec3(luma(c)) * vec3(0.93, 0.98, 1.08), uDay * (1.0 - uDusk) * 0.6 * exp(-max(rd.y, 0.0) / 0.07));   // 낮의 지평선: 여러 번 산란해 희고 푸르다 (한 번 산란한 표만으로는 누렇다. Loggia 에서는 산이 가렸다)
-  c = mix(c, vec3(luma(c)) * vec3(0.72, 0.86, 1.3), (1.0 - uDay) * 0.65);   // 밤: 달빛 하늘도 푸르게 (사람 눈의 밤 시각처럼. 달 둘레 지평선이 누렇게 뜨지 않게)
-  c += (1.0 - uDay) * vec3(0.0016, 0.0024, 0.005) * (0.6 + 0.8 * exp(-max(rd.y, 0.0) / 0.12));   // 밤하늘의 바탕빛 (대기광·먼 불빛, 지평선 쪽이 밝다). 그믐밤에도 열린 끝이 까맣지 않게
-  float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-  if (uAur > 0.001) c += aurora(rd, jit) * uAur * 0.5;
+  c = mix(c, vec3(luma(c)) * vec3(0.93, 0.98, 1.08), uDay * (1.0 - uDusk) * 0.6 * exp(-max(rd.y, 0.0) / 0.07));   // 낮의 지평선: 여러 번 산란해 희고 푸르다
+  c = mix(c, vec3(luma(c)) * vec3(0.72, 0.86, 1.3), (1.0 - uDay) * 0.65);   // 밤: 달빛 하늘도 푸르게 (사람 눈의 밤 시각처럼)
+  c += (1.0 - uDay) * vec3(0.0016, 0.0024, 0.005) * (0.6 + 0.8 * exp(-max(rd.y, 0.0) / 0.12));   // 밤하늘의 바탕빛 (대기광·먼 불빛). 그믐밤에도 창이 까맣지 않게
+  if (aur && uAur > 0.001) c += aurora(rd, jit) * uAur * 0.5;
   if (uCirrus > 0.001 && rd.y > 0.0) {   // 새털구름: 아주 높은 판 하나
     vec2 pc = rd.xz / max(rd.y, 0.035);
     float s = textureLod(uWm, pc * vec2(0.022, 0.05) + uWindC * uTime, 0.0).g;
     float a = smoothstep(0.52, 0.86, s) * uCirrus * smoothstep(0.02, 0.1, rd.y);
     c = mix(c, uSunCol * 0.42 + uAmb * 0.75, a * 0.62);
   }
-  vec2 cpx = 0.75 / vec2(textureSize(uCloud, 0)), vq = v;
-  if (rd.y < 0.02) vq.y = max(v.y, 1.0 - (uYh - 0.02 * uS) / uFull.y);   // 지평선 아래 안개 바다는 지평선 바로 위 구름의 빛을 이어 받는다 (흐린 날 아래만 환하지 않게)
-  vec4 cl = 0.25 * (texture(uCloud, vq + cpx) + texture(uCloud, vq - cpx) + texture(uCloud, vq + vec2(cpx.x, -cpx.y)) + texture(uCloud, vq + vec2(-cpx.x, cpx.y)));
+  vec2 cpx = 0.5 / vec2(textureSize(uCloud, 0));    // 반 칸씩 네 번: 2×2 칸을 고르게 섞어 구름을 번갈아 그린 격자(uPhase)를 지운다 (0.75 면 절반만 지워져 6px 격자가 남았다)
+  vec4 cl = 0.25 * (textureLod(uCloud, q + cpx, 0.0) + textureLod(uCloud, q - cpx, 0.0) + textureLod(uCloud, q + vec2(cpx.x, -cpx.y), 0.0) + textureLod(uCloud, q + vec2(-cpx.x, cpx.y), 0.0));
   c = c * cl.a + uSunCol * cl.r + uAmb * cl.g;
   if (uFlash > 0.001) {
-    vec2 e = (v - uFlashP) * vec2(uFull.x / uFull.y, 1.0);
+    vec2 e = (q - uFlashP) * vec2(uFull.x / uFull.y, 1.0);
     c += uFlashCol * uFlash * (cl.g * 1.5 + 0.12) * exp(-dot(e, e) / 0.09);
   }
-  if (uBow > 0.001) {                    // 무지개: 해가 등 뒤라 등 뒤 해의 반대쪽을 중심으로 반지름 42도
-    vec3 B = uBowC;
-    float th = acos(clamp(dot(rd, B), -1.0, 1.0)) * 180.0 / PI;
-    float x = (th - 41.4) / 1.55;
-    vec3 bow = bowCol(x) * smoothstep(1.9, 1.0, abs(x));
-    float y2 = (th - 51.2) / 2.3;
-    vec3 sec = bowCol(-y2) * smoothstep(1.9, 1.0, abs(y2)) * 0.28;
-    float inside = smoothstep(41.0, 30.0, th) * 0.1;
-    float fade = smoothstep(-0.02, 0.05, rd.y) * (0.45 + 0.55 * cl.a);
-    c += (bow + sec) * uBow * fade * (0.95 * luma(uAmb) + 0.25) + vec3(inside) * uBow * luma(uAmb) * 0.5;
+  T = cl.a;
+  return c;
+}
+vec2 qOf(vec3 r) { return clamp(vec2((uXh + uS * r.x / -r.z) / uFull.x, 1.0 - (uYh - uS * r.y / -r.z) / uFull.y), uSkyR.xy, uSkyR.zw); }
+void main() {
+  if (any(lessThan(v, uSkyR.xy)) || any(greaterThan(v, uSkyR.zw))) { o = vec4(0.0); return; }
+  vec2 fr = vec2(v.x * uFull.x, (1.0 - v.y) * uFull.y);
+  vec3 rd = normalize(vec3((fr.x - uXh) / uS, (uYh - fr.y) / uS, -1.0));
+  float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), T;
+  vec3 c;
+  if (rd.y >= 0.0) {
+    c = skyCol(rd, v, jit, true, T);
+    if (uBow > 0.001) {                  // 무지개: 해 반대쪽을 중심으로 반지름 42도
+      float th = acos(clamp(dot(rd, uBowC), -1.0, 1.0)) * 180.0 / PI;
+      float x = (th - 41.4) / 1.55;
+      vec3 bow = bowCol(x) * smoothstep(1.9, 1.0, abs(x));
+      float y2 = (th - 51.2) / 2.3;
+      vec3 sec = bowCol(-y2) * smoothstep(1.9, 1.0, abs(y2)) * 0.28;
+      float inside = smoothstep(41.0, 30.0, th) * 0.1;
+      float fade = smoothstep(-0.02, 0.05, rd.y) * (0.45 + 0.55 * T);
+      c += (bow + sec) * uBow * fade * (0.95 * luma(uAmb) + 0.25) + vec3(inside) * uBow * luma(uAmb) * 0.5;
+    }
+  } else {                               // 바다: 물결 면이 하늘을 비추고(프레넬), 나머지는 물빛. 먼 바다는 지평선 빛에 묻힌다
+    float dep = -rd.y, t = uSeaH / dep, Tr, Th;
+    vec2 X = rd.xz * t;
+    vec3 n = waveN(X, t * uPixA / max(dep, 0.012), 0.0), r = reflect(rd, n);
+    r = normalize(vec3(r.x, max(r.y, 0.002), r.z));
+    float F = 0.02 + 0.98 * pow(1.0 - max(dot(-rd, n), 0.0), 5.0);
+    vec3 refl = skyCol(r, qOf(r), jit, true, Tr);
+    vec3 body = vec3(0.03, 0.085, 0.1) * luma(uAmb) + vec3(0.004, 0.012, 0.013) * luma(uSunCol);
+    c = mix(body, refl, F);
+    if (uSeaFoam > 0.001) {              // 센 바람: 흰 물마루
+      float fm = smoothstep(0.66, 0.92, textureLod(uWm, X * 0.017 + vec2(uTime * 0.004, 0.0), 0.0).a);
+      c = mix(c, uAmb * 0.9 + uSunCol * 0.25, fm * uSeaFoam * 0.45);
+    }
+    vec3 hz = normalize(vec3(rd.x, 0.003, rd.z));
+    c = mix(c, skyCol(hz, qOf(hz), jit, false, Th), exp(-dep / 0.0045) * 0.9);
   }
   if (uRainV > 0.001) {                  // 멀리 내리는 비: 세로 결이 있는 옅은 막
     float n = textureLod(uWm, vec2(rd.x * 2.4, rd.y * 0.16 + uTime * 0.09), 0.0).b;
     c = mix(c, uFogCol, uRainV * (0.35 + 0.65 * smoothstep(0.35, 0.7, n)) * exp(-max(rd.y, 0.0) * 7.0) * 0.55);
   }
   if (uFog > 0.001) c = mix(c, uFogCol, uFog * (0.5 + 0.5 * exp(-max(rd.y, 0.0) * 16.0)) * mix(0.82, 1.0, textureLod(uWm, rd.xy * 0.5 + uTime * 0.002, 0.0).r));
-  if (rd.y < 0.0) {                      // 지평선 아래: 끝없는 안개 바다. 아래로 갈수록 조금 짙고, 느리게 흐르는 결이 있다
-    float k = smoothstep(0.0, -0.13, rd.y), m = textureLod(uWm, rd.xz / max(-rd.y, 0.02) * 0.012 + vec2(uTime * 0.0011, 0.0), 0.0).r;
-    c = mix(c, mix(vec3(luma(c)), c, 0.55) * vec3(0.86, 0.8, 0.9) * (0.93 + 0.14 * m), k);
-  }
   o = vec4(c, 1.0);
 }`;
 
-  // 6. 합성 (화면 해상도). 방의 색 = 알베도 × 받는 빛(π 로 나눈 조도) × uGain.
+  // 6. 되비침 (radiosity). 패치 = 면 하나를 12×12 로 나눈 칸. 지도 84×12: 왼쪽 벽, 오른쪽 벽, 천장, 바닥, 끝 벽, 뒤 벽, 창 안쪽 면 (둘레 × 깊이)
+  //    굽기 때 패치의 자리·법선을 지도에 적고, 프레임마다 (1) 패치가 직접 받는 빛 × 알베도 = 내보내는 빛, (2) 다른 패치들이 내보낸 빛을 모은다.
+  //    (2) 의 결과가 다음 프레임의 (1) 에 더해지므로 프레임마다 한 번씩 더 되비친 빛이 쌓인다. 방은 볼록해서 가리는 것은 창 구멍 하나뿐이다 (상자는 뺐다)
+  const PATCH = `
+void patchOf(ivec2 ip, out vec3 P, out vec3 N, out vec3 du, out vec3 dv, out int mat, out float A) {   // 패치 하나: 가운데, 법선, 두 변, 재료, 넓이
+  int tile = ip.x / GT;
+  vec2 uv = (vec2(float(ip.x - tile * GT), float(ip.y)) + 0.5) / float(GT);
+  float W = uBox.x, H = uBox.y, L = uBox.z, D = L + uBack, g = float(GT);
+  du = vec3(W / g, 0.0, 0.0); dv = vec3(0.0, H / g, 0.0); mat = tile;
+  if (tile <= 1) { P = vec3(tile == 0 ? -0.5 * W : 0.5 * W, uv.y * H, -L + uv.x * D); N = vec3(tile == 0 ? 1.0 : -1.0, 0.0, 0.0); du = vec3(0.0, 0.0, D / g); }
+  else if (tile <= 3) { P = vec3((uv.x - 0.5) * W, tile == 2 ? H : 0.0, -L + uv.y * D); N = vec3(0.0, tile == 2 ? -1.0 : 1.0, 0.0); dv = vec3(0.0, 0.0, D / g); }
+  else if (tile <= 5) { P = vec3((uv.x - 0.5) * W, uv.y * H, tile == 4 ? -L : uBack); N = vec3(0.0, 0.0, tile == 4 ? 1.0 : -1.0); }
+  else {
+    vec2 p, n;
+    perimPt(uv.x * uPerim, p, n, mat);
+    P = vec3(p, -L - uv.y * uThick); N = vec3(n, 0.0);
+    du = vec3(-n.y, n.x, 0.0) * (uPerim / g); dv = vec3(0.0, 0.0, -uThick / g);
+  }
+  A = length(du) * length(dv);
+  if (tile == 4) {                // 끝 벽: 창 자리는 뺀다 (넓이와 가운데를 남은 곳으로)
+    vec3 c = vec3(0.0);
+    float k = 0.0;
+    for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) {
+      vec3 q = P + du * ((float(i) + 0.5) / 4.0 - 0.5) + dv * ((float(j) + 0.5) / 4.0 - 0.5);
+      if (opSd(q.xy) < 0.0) { c += q; k += 1.0; }
+    }
+    if (k > 0.0) P = c / k;
+    A *= k / 16.0;
+  }
+  if (tile == 5 && uBackOpen > 0 && P.y < uBackTop) A = 0.0;   // 열린 뒤쪽 (그 위 막힌 곳은 벽)
+}
+`;
+  const FS_GIG = `uniform int uOut;
+void main() {
+  vec3 P, N, du, dv;
+  int mat;
+  float A;
+  patchOf(ivec2(gl_FragCoord.xy), P, N, du, dv, mat, A);
+  o = uOut == 0 ? vec4(P, A) : vec4(N, float(mat));
+}`;
+
+  // 해·달이 드는 몫: 창(또는 열린 뒤쪽 면)과 시계 글자 구멍을 지나고, 상자에 가리지 않는 몫
+  const LIGHT = `
+uniform sampler2D uClock;
+uniform float uClockK, uClkT;
+float clockAt(vec2 p, float w) {  // 시계 글자 구멍 (0..1). w 는 번질 폭 (m)
+  vec2 cu = (p - uClk.xy) / (uClk.zw - uClk.xy);
+  if (any(lessThan(cu, vec2(0.0))) || any(greaterThan(cu, vec2(1.0)))) return 0.0;
+  return textureLod(uClock, cu, log2(max(1.0, w * uClockK))).r;
+}
+float boxShade(vec3 P, vec3 L, float soft0) {   // 빛 쪽으로 가는 선이 상자(턱·틀)를 지나는 몫. 상자에서 멀수록 그림자가 번진다
+  float sh = 0.0;
+  vec3 sg = vec3(L.x >= 0.0 ? 1.0 : -1.0, L.y >= 0.0 ? 1.0 : -1.0, L.z >= 0.0 ? 1.0 : -1.0), inv = sg / max(abs(L), vec3(1e-7));
+  for (int i = 0; i < 10; i++) {
+    if (i >= uNB) break;
+    vec3 a = (uBmin[i] - P) * inv, b = (uBmax[i] - P) * inv, tn = min(a, b), tf = max(a, b);
+    float t0 = max(max(max(tn.x, tn.y), tn.z), 0.0), t1 = min(min(tf.x, tf.y), tf.z);
+    if (t1 > t0) sh = max(sh, sat((t1 - t0) / (soft0 * t0 * 3.0 + 0.01)));
+  }
+  return sh;
+}
+float through(vec3 P, vec3 L, float soft0) {    // 가장자리는 지나는 곳까지 거리만큼 번진다 (soft0: 빛의 겉보기 반지름, rad)
+  float a = 0.0;
+  if (L.z < -0.02) {              // 끝 벽의 창으로 드는 빛
+    float zf = -uBox.z, sb = (zf - uThick - P.z) / L.z;
+    if (sb <= 0.0) return 0.0;
+    vec3 Qb = P + sb * L;
+    float wb = soft0 * sb + 0.004;
+    a = smoothstep(-wb, wb, opSd(Qb.xy));
+    float sf = (zf - P.z) / L.z;
+    if (sf > 0.0) {               // 방 안의 점: 안쪽 면의 구멍도 지나야 한다. 시계 글자 구멍으로도 든다
+      vec3 Qf = P + sf * L, Qc = P + ((zf - uClkT - P.z) / L.z) * L;
+      float wf = soft0 * sf + 0.004;
+      a = min(a, smoothstep(-wf, wf, opSd(Qf.xy)));
+      a = max(a, min(clockAt(Qf.xy, wf), clockAt(Qc.xy, wf)));
+    }
+  } else if (uBackOpen > 0 && L.z > 0.02) {   // 뒤가 열린 방: 등 뒤에서 드는 빛 (천장 끝·옆 벽에 가린다)
+    float s = (uBack - P.z) / L.z;
+    if (s <= 0.0) return 0.0;
+    vec3 Q = P + s * L;
+    float w = soft0 * s + 0.004, hw = 0.5 * uBox.x;
+    a = smoothstep(-w, w, hw - abs(Q.x)) * smoothstep(-w, w, uBackTop - Q.y) * smoothstep(-w, w, Q.y);
+  }
+  if (a > 0.001 && uNB > 0) a *= 1.0 - boxShade(P, L, soft0);
+  return a;
+}
+`;
+  // 6-1. 패치마다 직접 받는 빛 (창의 하늘·바다빛, 열린 뒤쪽, 해 3×3, 달) + 지난번에 모은 되비침 → × 알베도 = 내보내는 빛
+  const FS_GID = `uniform sampler2D uAvg, uGI;
+uniform vec3 uSunE, uMoonE, uSunDir, uMoonDir, uBackSky, uBackGnd;
+uniform vec3 uAlb[16];
+void main() {
+  ivec2 ip = ivec2(gl_FragCoord.xy);
+  vec3 P, N, du, dv;
+  int mat;
+  float A;
+  patchOf(ip, P, N, du, dv, mat, A);
+  int tile = ip.x / GT;
+  vec3 Po = P + N * 0.005, E = vec3(0.0);
+  if (tile < 4 || tile == 6) {
+    vec4 ff = openFF(Po, N, tile == 6);
+    E += ff.x * texelFetch(uAvg, ivec2(0, 0), 0).rgb + ff.y * texelFetch(uAvg, ivec2(1, 0), 0).rgb + ff.z * texelFetch(uAvg, ivec2(2, 0), 0).rgb + ff.w * texelFetch(uAvg, ivec2(3, 0), 0).rgb;
+  }
+  if (uBackOpen > 0 && tile != 5) { vec2 b = backFF(Po, N); E += b.x * uBackSky + b.y * uBackGnd; }
+  float cs = dot(N, uSunDir);
+  if (cs > 0.0 && dot(uSunE, uSunE) > 1e-12) {
+    float a = 0.0;
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) a += through(Po + du * (float(i) / 3.0) + dv * (float(j) / 3.0), uSunDir, 0.0047);
+    E += uSunE * cs * a / 9.0;
+  }
+  float cm = dot(N, uMoonDir);
+  if (cm > 0.0 && dot(uMoonE, uMoonE) > 1e-14) E += uMoonE * cm * through(Po, uMoonDir, 0.0047);
+  o = vec4(uAlb[mat] * (E + texelFetch(uGI, ip, 0).rgb), 1.0);
+}`;
+  // 6-2. 모으기: 패치 i 가 받는 되비침 = Σ 내보내는 빛_j × cos_i × cos_j × 넓이_j / (π r² + 넓이_j)
+  //      패치가 1008개뿐이라 한 패치가 1008개를 혼자 돌면 GPU 가 놀면서 기다린다. 보내는 쪽을 GK 조각으로 나눠 따로 모으고 (지도 GK 장), 6-3 에서 더한다
+  const GK = 8;
+  const FS_GIB = `uniform sampler2D uGP, uGN, uGS;
+void main() {
+  ivec2 q = ivec2(gl_FragCoord.xy), ip = ivec2(q.x, q.y % GT);
+  int n = 7 * GT * GT, per = (n + ${GK} - 1) / ${GK}, j0 = (q.y / GT) * per, j1 = min(j0 + per, n);
+  vec3 Pi = texelFetch(uGP, ip, 0).xyz, Ni = texelFetch(uGN, ip, 0).xyz;
+  bool ti = Pi.z < -uBox.z - 1e-3;
+  vec3 sum = vec3(0.0);
+  for (int j = j0; j < j1; j++) {
+    ivec2 jp = ivec2(j % (7 * GT), j / (7 * GT));
+    vec4 pj = texelFetch(uGP, jp, 0);
+    vec3 d = pj.xyz - Pi;
+    float r2 = dot(d, d);
+    if (pj.w <= 0.0 || r2 < 1e-5) continue;
+    vec3 w = d * inversesqrt(r2), Nj = texelFetch(uGN, jp, 0).xyz;
+    float ci = dot(Ni, w), cj = -dot(Nj, w);
+    if (ci <= 0.0 || cj <= 0.0) continue;
+    if (ti != (pj.z < -uBox.z - 1e-3) && opSd(Pi.xy + d.xy * ((-uBox.z - Pi.z) / d.z)) < 0.0) continue;   // 방과 창 안쪽 면 사이는 창 구멍으로만 보인다
+    sum += texelFetch(uGS, jp, 0).rgb * ci * cj * pj.w / (PI * r2 + pj.w);
+  }
+  o = vec4(sum, 1.0);
+}`;
+  // 6-3. 조각마다 모은 것을 더한다
+  const FS_GISUM = `uniform sampler2D uPart;
+void main() {
+  ivec2 ip = ivec2(gl_FragCoord.xy);
+  vec3 s = vec3(0.0);
+  for (int k = 0; k < ${GK}; k++) s += texelFetch(uPart, ivec2(ip.x, ip.y + k * GT), 0).rgb;
+  o = vec4(s, 1.0);
+}`;
+
+  // 벽 그림 묶기 (켤 때 한 번): Gallery 의 미장 굴곡(RG 기울기)과 결(B)을 한 장에. 합성에서 한 번 읽어 둘 다 얻는다
+  const FS_PACK = `uniform sampler2D uW, uN;
+void main() { o = vec4(textureLod(uN, v, 0.0).rg, textureLod(uW, v, 0.0).r, 1.0); }`;
+
+  // 7. 합성 (화면 해상도). 방의 색 = 알베도 × 받는 빛(π 로 나눈 조도) × uGain.
   //    uGain: 사진가가 방 안에 노출을 맞추듯 방을 하늘보다 밝게 보여 준다 (하늘은 그대로라 날아가지 않는다)
-  const FS_COMP = `uniform vec4 uSkyPx, uWallTile;
+  const FS_COMP = `uniform vec4 uSkyPx, uWallTile, uOpenPx;
 uniform vec2 uFlashP;
-uniform float uNight, uWB, uExpo, uGain, uGrain, uVig, uSunV, uMoonR, uAge, uStars, uTime, uWet, uPile, uFlash, uBloom, uBounceA, uClockK, uPlaster, uBump;
-uniform vec3 uSunDir, uMoonDir, uSunE, uMoonE, uSunCol, uMoonCol, uFlashCol, uFlashDir, uBounceP, uBounceN, uBounceC, uFill, uRhoK, uShaftC, uMShaftC;
-uniform vec3 uPaintL, uPaintR, uPaintC, uPaintF, uPaintT;
-uniform sampler2D uFF, uAvg, uSky, uCloud, uWm, uWall, uWallN, uClock;
-vec3 paintOf(int id) { return id == 0 ? uPaintL : id == 1 ? uPaintR : id == 3 ? uPaintF : id >= 4 ? uPaintT : uPaintC; }
-vec3 plaster(vec2 p, vec3 col, out vec3 n) {          // gallery.js·loggia.js 의 벽과 같은 미장: 두 배율·각도를 섞어 반복을 숨긴다
+uniform float uNight, uWB, uExpo, uGain, uGrain, uVig, uSunV, uMoonR, uAge, uStars, uTime, uWet, uPile, uFlash, uBloom, uClockLod, uPlaster, uBump, uGIk, uGISat, uSeaH, uSeaS, uGlit, uGlitM;
+uniform int uWetOn;
+uniform vec3 uSunDir, uMoonDir, uSunE, uMoonE, uSunCol, uMoonCol, uFlashCol, uFlashDir, uShaftC, uMShaftC, uBackSky, uBackGnd;
+uniform vec3 uAlb[16];
+uniform vec4 uMatK[16];           // 재료마다 미장 결 배, 굴곡 배, 종류 (0 미장 1 돌 2 나무 3 매끈)
+uniform sampler2D uFF, uFFB, uAvg, uSky, uCloud, uWm, uWallP, uGIt;
+${SEA}
+vec3 surface(vec2 p, vec3 col, vec4 mk, out vec3 n) {   // gallery.js·loggia.js 의 벽과 같은 미장 (두 배율·각도를 섞어 반복을 숨긴다) + 재료별 무늬
   vec2 tu = p / uWallTile.x, tv = mat2(0.8, 0.6, -0.6, 0.8) * p / uWallTile.y + 0.37;
-  float d1 = texture(uWall, tu).r;
-  vec3 n1 = texture(uWallN, tu).xyz * 2.0 - 1.0;
-  float det = 0.6 * d1 + 0.4 * texture(uWall, tv).r;
-  n = 0.6 * n1 + 0.4 * (texture(uWallN, tv).xyz * 2.0 - 1.0);
-  n = normalize(vec3(n.xy * uBump, max(n.z, 0.2)));
-  return col * (1.0 + (det - 0.5) * 2.4 * uPlaster);
+  vec4 A = texture(uWallP, tu), B = texture(uWallP, tv);
+  float det = 0.6 * A.b + 0.4 * B.b;
+  vec2 nx = 0.6 * (A.rg * 2.0 - 1.0) + 0.4 * (B.rg * 2.0 - 1.0);
+  n = vec3(nx, sqrt(max(1.0 - dot(nx, nx), 0.0)));
+  float bk = uBump * mk.y;
+  vec3 c = col * (1.0 + (det - 0.5) * 2.4 * uPlaster * mk.x);
+  if (mk.z > 0.5 && mk.z < 1.5) {        // 돌: 줄눈 있는 판석 (어긋나게 깔았다)
+    vec2 g = p / vec2(0.62, 0.41);
+    g.x += 0.5 * floor(g.y);
+    vec2 id = floor(g), f = fract(g);
+    float e = min(min(f.x, 1.0 - f.x) * 0.62, min(f.y, 1.0 - f.y) * 0.41);
+    c *= mix(0.5, 1.0, smoothstep(0.003, 0.011, e)) * (0.84 + 0.3 * hash21(id + 7.1));
+    bk *= mix(1.6, 1.0, smoothstep(0.0, 0.03, e));
+  } else if (mk.z > 1.5 && mk.z < 2.5) { // 나무: 결
+    c *= 0.82 + 0.34 * textureLod(uWm, p * vec2(2.3, 0.6), 0.0).a;
+  }
+  n = normalize(vec3(n.xy * bk, max(n.z, 0.2)));
+  return c;
 }
 vec3 starL(vec2 p, float cell, float r, float pw) {
   vec2 g = p * cell, id = floor(g), f = fract(g);
@@ -454,95 +829,129 @@ vec3 skyAt(vec2 uv, vec3 rd) {           // 열린 끝·글자로 보이는 하�
   }
   return c + moon(rd) * T;
 }
-float through(vec3 P, vec3 L, float soft0) {    // P 에서 빛 쪽으로 간 선이 열린 끝이나 글자 구멍을 지나는 몫. 가장자리는 끝 벽까지 거리만큼 번진다
-  if (L.z > -0.02) return 0.0;
-  float s = (-uBox.z - P.z) / L.z;
-  if (s <= 0.0) return 0.0;
-  vec3 Q = P + s * L;
-  float w = soft0 * s + 0.004, hw = 0.5 * uBox.x;
-  float top = uOpen - uLin * L.y / -L.z;        // 상인방 두께만큼 위쪽이 가려진다
-  float a = smoothstep(-w, w, hw - abs(Q.x)) * smoothstep(-w, w, top - Q.y) * smoothstep(-w, w, Q.y);
-  if (Q.y > uOpen - w && Q.y < uBox.y + w) {
-    vec2 cu = vec2((Q.x + hw) / uBox.x, (Q.y - uOpen) / (uBox.y - uOpen));
-    a = max(a, textureLod(uClock, cu, log2(max(1.0, w * uClockK))).r);
-  }
-  return a;
+float glint(vec3 n, vec3 v, vec3 l, float s2) {   // 물결 면의 반짝임 (Beckmann 미세면, s2 = 기울기 분산)
+  if (l.y <= 0.0) return 0.0;
+  vec3 hv = normalize(v + l);
+  float c = max(dot(n, hv), 1e-3), c2 = c * c, F = 0.02 + 0.98 * pow(1.0 - max(dot(v, hv), 0.0), 5.0);
+  return F * exp(-(1.0 - c2) / (c2 * s2)) / (PI * s2 * c2 * c2) / (4.0 * max(dot(n, v), 0.06));
+}
+vec3 seaAt(vec2 uv, vec3 rd) {           // 창으로 보이는 바다: 하늘 텍스처의 바다 + 화면 해상도의 잔물결 + 해·달의 반짝임
+  vec3 c = textureLod(uSky, uv, 0.0).rgb;
+  float dep = max(-rd.y, 1e-4), t = uSeaH / dep, foot = t / uF / max(dep, 0.012);
+  vec2 X = rd.xz * t;
+  vec3 n = waveN(X, foot, 1.0), n0 = waveN(X, foot * 3.0, 0.0), vv = -rd;
+  c *= max(1.0 + 2.5 * dot(n.xz - n0.xz, rd.xz), 0.3);
+  float s2 = uSeaS + foot * 0.0015, sp = 0.35 + 2.4 * pow(textureLod(uWm, X * 0.19 + vec2(0.0, uTime * 0.05), 0.0).a, 3.0);
+  if (uGlit > 0.001) c += uSunCol * (uSunV * 0.0416 * uGlit * sp * glint(n, vv, uSunDir, s2));
+  if (uGlitM > 0.001) c += uMoonCol * (PI * uMoonR * uMoonR * uGlitM * 0.6 * sp * glint(n, vv, uMoonDir, s2));
+  return c;
 }
 void slab(float A, float B, float lo, float hi, inout vec2 r) {
   if (abs(B) < 1e-6) { if (A < lo || A > hi) r.y = -1.0; return; }
   float a = (lo - A) / B, b = (hi - A) / B;
   r = vec2(max(r.x, min(a, b)), min(r.y, max(a, b)));
 }
-float beam(vec3 ro, vec3 rd, float tMax, vec3 L) {     // 시선 중 열린 끝으로 든 빛다발 안을 지나는 길이 (m)
+float beam(vec3 ro, vec3 rd, float tMax, vec3 L) {     // 시선 중 창으로 든 빛다발 안을 지나는 길이 (m). 아치는 바깥 사각형으로 어림
   if (L.z > -0.02 || L.y < 0.0) return 0.0;
-  vec2 k = L.xy / L.z, A = ro.xy + (-uBox.z - ro.z) * k, B = rd.xy - rd.z * k, r = vec2(0.0, tMax);
-  slab(A.x, B.x, -0.5 * uBox.x, 0.5 * uBox.x, r);
-  slab(A.y, B.y, 0.0, uOpen - uLin * L.y / -L.z, r);
+  vec2 k = L.xy / L.z, B = rd.xy - rd.z * k, r = vec2(0.0, tMax);
+  vec2 Af = ro.xy + (-uBox.z - ro.z) * k, Ab = ro.xy + (-uBox.z - uThick - ro.z) * k;
+  slab(Af.x, B.x, uOp.x, uOp.y, r); slab(Af.y, B.y, uOp.z, uOp.w, r);
+  slab(Ab.x, B.x, uOp.x, uOp.y, r); slab(Ab.y, B.y, uOp.z, uOp.w, r);
   return max(r.y - r.x, 0.0);
 }
 float hg(float c, float g) { return (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * c, 1.5); }
 vec3 aces(vec3 x) { return clamp(x * (2.51 * x + 0.03) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
+vec3 giAt(Hit h) { vec3 g = textureLod(uGIt, atlasUV(h), 0.0).rgb; return mix(vec3(luma(g)), g, uGISat) * uGIk; }
 void main() {
   vec2 fr = vec2(gl_FragCoord.x, uFull.y - gl_FragCoord.y), uv = gl_FragCoord.xy / uFull;
-  vec3 ro = vec3(0.0, uEye, 0.0), rd = rayOf(fr);
-  float t;
-  int id = hitRoom(ro, rd, t);
-  vec3 P = ro + rd * t, N = normalOf(id);
-  float hw = 0.5 * uBox.x;
-  vec3 nb, alb = plaster(coordOf(id, P) + vec2(1.37, 0.71) * float(id), paintOf(id), nb);    // 하늘 픽셀도 계산한다 (텍스처 미분이 고르게)
-  nb = normalize(frameOf(id) * nb);
-  vec4 ck = texture(uClock, vec2((P.x + hw) / uBox.x, (P.y - uOpen) / (uBox.y - uOpen)));
+  vec3 ro = uCam, rd = rayOf(fr);
+  Hit h = hitRoom(ro, rd);
+  vec3 P = h.P, N = h.N;
+  vec3 Tu = h.id == 6 || abs(N.x) > 0.5 ? vec3(0.0, 0.0, -1.0) : vec3(1.0, 0.0, 0.0), Tv = cross(N, Tu);
+  vec2 tc = h.id == 6 ? vec2(-uBox.z - P.z, perimOf(P, h.mat)) : vec2(dot(P, Tu), dot(P, Tv));
+  vec3 nt, alb = surface(tc + vec2(1.37, 0.71) * float(h.mat), uAlb[h.mat], uMatK[h.mat], nt);    // 바깥 픽셀도 계산한다 (텍스처 미분이 고르게)
+  vec3 nb = normalize(mat3(Tu, Tv, N) * nt);
   vec3 s0 = texelFetch(uAvg, ivec2(0, 0), 0).rgb, s1 = texelFetch(uAvg, ivec2(1, 0), 0).rgb, s2 = texelFetch(uAvg, ivec2(2, 0), 0).rgb, s3 = texelFetch(uAvg, ivec2(3, 0), 0).rgb;
   vec3 skyAll = 0.25 * (s0 + s1 + s2 + s3);
-  vec3 ill = skyAll + 0.6 * (uSunE + uMoonE) + 1e-5;                          // 방을 비추는 빛의 색. 사진기의 화이트 밸런스처럼 그 색을 uWB 만큼 덜어 낸다
+  vec3 ill = skyAll + 0.6 * (uSunE + uMoonE) + (uBackOpen > 0 ? 0.5 * uBackSky : vec3(0.0)) + 1e-5;   // 방을 비추는 빛의 색. 사진기의 화이트 밸런스처럼 그 색을 uWB 만큼 덜어 낸다
   vec3 wb = clamp(mix(vec3(1.0), vec3(luma(ill)) / ill, uWB), 0.4, 2.5);
-  float tIn = id == 6 ? (uBox.z + ro.z) / -rd.z : t;     // 방 안을 지나는 길이 (빛줄기)
+  vec3 gi = giAt(h);
+  float tIn = h.id == 7 ? (-uBox.z - ro.z) / rd.z : h.t;     // 방 안을 지나는 길이 (빛줄기)
   vec3 c;
-  if (id == 6) c = skyAt(uv, rd);
+  if (h.id == 7) c = rd.y >= 0.0 ? skyAt(uv, rd) : seaAt(uv, rd);
   else {
     vec3 E = vec3(0.0);
-    if (id < 4) {
-      vec4 ff = texture(uFF, uv);
-      E = ff.r * s0 + ff.g * s1 + ff.b * s2 + ff.a * s3;
-      vec3 toO = normalize(vec3(0.0, 0.5 * uOpen, -uBox.z) - P);
+    if (h.id != 4) {                                                          // 창으로 드는 하늘·바다빛 (굽기 텍스처의 형태 계수 × 네 구역의 밝기)
+      vec4 ff = textureLod(uFF, uv, 0.0);
+      E = ff.x * s0 + ff.y * s1 + ff.z * s2 + ff.w * s3;
+      vec3 toO = normalize(vec3(0.5 * (uOp.x + uOp.y), 0.5 * (uOp.z + uOp.w), -uBox.z - uThick) - P);
       E *= clamp((dot(nb, toO) + 0.3) / (dot(N, toO) + 0.3), 0.65, 1.35);    // 미장 굴곡이 하늘빛에도 드러난다
-    } else if (id == 5) E = 0.5 * (s0 + s1);                                  // 상인방 밑면은 바깥 아래쪽을 바로 본다
-    float near = exp(-max(P.z + uBox.z, 0.0) / (0.55 * uBox.z));
-    E += (skyAll * uRhoK + uFill) * (0.55 + 0.75 * near);                    // 여러 번 되비친 빛
-    if (dot(uSunE, uSunE) > 1e-9) E += uSunE * max(dot(nb, uSunDir), 0.0) * through(P, uSunDir, 0.0047);
-    if (dot(uMoonE, uMoonE) > 1e-12) E += uMoonE * max(dot(nb, uMoonDir), 0.0) * through(P, uMoonDir, 0.0047);
-    vec3 d = uBounceP - P;                                                    // 해 조각이 되비친 빛
-    float d2 = dot(d, d);
-    vec3 dn = d * inversesqrt(d2 + 1e-4);
-    E += uBounceC * max(dot(N, dn), 0.0) * max(-dot(uBounceN, dn), 0.0) / (d2 + uBounceA);
-    if (uFlash > 0.001) E += uFlashCol * uFlash * 0.12 * through(P, uFlashDir, 0.03) * max(dot(nb, uFlashDir), 0.0);
-    float dc = id <= 1 ? min(P.y, uBox.y - P.y) : id == 4 ? min(hw - abs(P.x), uBox.y - P.y) : hw - abs(P.x);
-    E *= 1.0 - 0.32 * exp(-dc / 0.32);                                        // 모서리 어둠
+    }
+    if (uBackOpen > 0) {                                                      // 열린 뒤쪽으로 드는 하늘·땅빛
+      vec2 fb = textureLod(uFFB, uv, 0.0).xy;
+      vec3 toB = normalize(vec3(0.0, 0.5 * uBackTop, uBack) - P);
+      E += (fb.x * uBackSky + fb.y * uBackGnd) * clamp((dot(nb, toB) + 0.3) / (dot(N, toB) + 0.3), 0.65, 1.35);
+    }
+    E += gi;                                                                  // 벽끼리 되비친 빛
+    vec3 Po = P + N * 0.003;
+    float cs = dot(N, uSunDir), cm = dot(N, uMoonDir), cf = dot(N, uFlashDir);     // 빛을 등진 면은 가림을 재지 않는다
+    if (cs > 0.0 && dot(uSunE, uSunE) > 1e-12) E += uSunE * max(dot(nb, uSunDir), 0.0) * sat(cs * 30.0) * through(Po, uSunDir, 0.0047);
+    if (cm > 0.0 && dot(uMoonE, uMoonE) > 1e-14) E += uMoonE * max(dot(nb, uMoonDir), 0.0) * sat(cm * 30.0) * through(Po, uMoonDir, 0.0047);
+    if (cf > -0.2 && uFlash > 0.001) E += uFlashCol * uFlash * 0.12 * through(Po, uFlashDir, 0.03) * max(dot(nb, uFlashDir), 0.0);
+    // 모서리 어둠: 안으로 꺾인 모서리 둘레 (끝 벽과 만나는 곳은 그 자리에 끝 벽이 있을 때만)
+    float hw = 0.5 * uBox.x, dz = P.z + uBox.z, dc = 1e3;
+    float dE = opSd(vec2(clamp(P.x, -hw + 0.01, hw - 0.01), clamp(P.y, 0.01, uBox.y - 0.01))) < 0.0 ? dz : 1e3;
+    if (h.id <= 1) dc = min(min(P.y, uBox.y - P.y), dE);
+    else if (h.id <= 3) dc = min(hw - abs(P.x), dE);
+    else if (h.id == 4) dc = min(min(hw - abs(P.x), uBox.y - P.y), P.y);
+    else if (h.id == 6) {
+      float a = P.x - uOp.x, b = uOp.y - P.x, cc = P.y - uOp.z, d = uArch > 0.0 ? 1e3 : uOp.w - P.y;
+      dc = h.mat <= 7 ? min(cc, d) : (h.mat == 8 && uArch > 0.0) ? 1e3 : min(a, b);
+    }
+    E *= 1.0 - 0.3 * exp(-dc / 0.3);
+    if (h.id == 4) for (int i = 0; i < 10; i++) {                             // 끝 벽에서 튀어나온 상자(턱·문틀) 둘레
+      if (i >= uNB) break;
+      float pz = uBmax[i].z + uBox.z;
+      if (pz < 0.004) continue;
+      float d = length(max(max(uBmin[i].xy - P.xy, P.xy - uBmax[i].xy), 0.0));
+      E *= 1.0 - 0.3 * exp(-d / (0.7 * pz + 0.008));
+    }
     float wet = 0.0;
-    if (id == 3) {                                                            // 문턱 쪽 바닥이 비에 젖고 눈이 쌓인다
-      float dz = P.z + uBox.z, nz = textureLod(uWm, P.xz * 0.21 + 0.3, 0.0).r;
-      wet = uWet * (1.0 - smoothstep(0.4, 2.7, dz + (nz - 0.5) * 1.8));
-      float sn = uPile * (1.0 - smoothstep(0.1, 1.6, dz + (nz - 0.5) * 1.3 - (textureLod(uWm, P.xz * 0.8, 0.0).b - 0.5) * 0.6));
+    if (uWetOn > 0 && (h.id == 3 || (h.id == 6 && h.mat == 9))) {          // 문턱 쪽 바닥이 비에 젖고 눈이 쌓인다
+      float nz = textureLod(uWm, P.xz * 0.21 + 0.3, 0.0).r, ex = max(max(uOp.x - P.x, P.x - uOp.y), 0.0) * 1.5;
+      wet = uWet * (1.0 - smoothstep(0.4, 2.7, dz + ex + (nz - 0.5) * 1.8));
+      float sn = uPile * (1.0 - smoothstep(0.1, 1.6, dz + ex + (nz - 0.5) * 1.3 - (textureLod(uWm, P.xz * 0.8, 0.0).b - 0.5) * 0.6));
       alb = mix(alb * (1.0 - 0.45 * wet), vec3(0.86, 0.88, 0.93), sn);
       wet *= 1.0 - sn;
     }
     c = alb * E * uGain * wb;
-    if (wet > 0.01) {                                                         // 젖은 바닥에 열린 끝 너머 하늘이 비친다
+    if (wet > 0.01) {                                                         // 젖은 바닥에 창 너머 하늘과 끝 벽이 비친다
       vec3 r = vec3(rd.x, -rd.y, rd.z), Q = P + r * ((-uBox.z - P.z) / r.z);
-      float inO = smoothstep(-0.05, 0.05, hw - abs(Q.x)) * smoothstep(-0.05, 0.05, uOpen - Q.y);
+      float inO = smoothstep(-0.05, 0.05, opSd(Q.xy));
       vec2 su = clamp(vec2(uVP.x + uF * r.x / -r.z, uVP.y - uF * r.y / -r.z), uSkyPx.xy, uSkyPx.zw);
-      vec3 rc = textureLod(uSky, vec2(su.x, uFull.y - su.y) / uFull, 2.5).rgb * inO + (1.0 - inO) * skyAll * uRhoK * uGain * 2.0;
+      Hit hq;
+      hq.id = 4; hq.mat = 4; hq.t = 0.0; hq.P = Q; hq.N = vec3(0.0, 0.0, 1.0);
+      vec3 rc = textureLod(uSky, vec2(su.x, uFull.y - su.y) / uFull, 2.5).rgb * inO + (1.0 - inO) * uAlb[4] * giAt(hq) * uGain * wb;
       c = mix(c, rc, (0.04 + 0.96 * pow(1.0 - max(-rd.y, 0.0), 5.0)) * wet * 0.85);
     }
-    if (id == 4) {                                                            // 상인방: 뚫린 글자로 하늘이 보인다. 구멍 윗면은 바깥 아래쪽 하늘빛을 받는다
-      c = mix(c, alb * 0.5 * (s0 + s1) * uGain, sat(ck.g));
-      float see = sat(ck.r - ck.g);
-      if (see > 0.0) c = mix(c, skyAt(uv, rd), see);
+    if (h.id == 4) {                                                          // 시계: 끝 벽에 뚫린 글자. 앞·뒤 구멍이 겹치는 곳으로만 바깥이 보이고, 나머지는 구멍의 안쪽 면
+      vec2 sz = uClk.zw - uClk.xy, cf = (P.xy - uClk.xy) / sz;
+      if (all(greaterThan(cf, vec2(0.0))) && all(lessThan(cf, vec2(1.0)))) {
+        float mf = textureLod(uClock, cf, uClockLod).r;
+        if (mf > 0.002) {
+          float mb = textureLod(uClock, (P.xy + rd.xy * (uClkT / -rd.z) - uClk.xy) / sz, uClockLod).r;
+          float see = min(mf, mb), side = max(mf - see, 0.0);
+          vec3 Ein = 0.25 * (s0 + s1) + 0.4 * (s2 + s3) + 0.9 * gi + (uBackOpen > 0 ? 0.3 * uBackGnd : vec3(0.0));
+          c = mix(c, alb * Ein * uGain * wb, side);
+          if (see > 0.0) c = mix(c, rd.y >= 0.0 ? skyAt(uv, rd) : seaAt(uv, rd), see);
+        }
+      }
     }
   }
   if (dot(uShaftC, uShaftC) > 1e-12) c += wb * uShaftC * beam(ro, rd, tIn, uSunDir) * hg(dot(rd, uSunDir), 0.6);     // 빛줄기
   if (dot(uMShaftC, uMShaftC) > 1e-14) c += wb * uMShaftC * beam(ro, rd, tIn, uMoonDir) * hg(dot(rd, uMoonDir), 0.6);
-  c += uBloom * textureLod(uSky, uv, 5.0).rgb;
+  vec2 dq = max(max(uOpenPx.xy - fr, fr - uOpenPx.zw), 0.0);                // 창 둘레가 번진다 (창 사각형에서 멀어질수록 옅게. 하늘 텍스처는 창·시계 둘레만 그려서 그대로 읽으면 네모난 띠가 진다)
+  c += uBloom * (1.0 - 0.85 * uNight) * skyAll * exp(-length(dq) / (0.06 * uFull.y));   // 밤에는 노출을 올리니(ae) 번짐은 줄인다 (안 그러면 창 둘레가 안개처럼 뿌옇다)
   vec2 e = (fr / uFull - 0.5) * vec2(uFull.x / uFull.y, 1.0);
   c *= max(0.0, 1.0 - uVig * dot(e, e));
   float ae = mix(1.0, clamp(0.05 / max(luma(skyAll) * uExpo, 1e-6), 1.0, 5.0), uNight);   // 밤: 사진기처럼 노출을 하늘에 맞춘다 (그믐밤에도 방이 까맣지 않고 시계가 읽히게)
@@ -552,14 +961,32 @@ void main() {
   o = vec4(c, 1.0);
 }`;
 
-  // 6. 내리는 것: 사각형을 인스턴스로. 위치는 시각에서 바로 계산하므로 JS 는 씨앗만 올린다. 열린 끝 사각형 밖은 가위 시험으로 자른다 (step)
+  // 창 너머(바깥)가 보이는 픽셀인가: 비·눈·유성·번개는 거기에만 그린다 (창틀·아치 모서리·벽 두께에 가린 곳은 뺀다)
+  const SEE = `
+bool outside(vec2 fr) {
+  vec3 ro = uCam, rd = rayOf(fr);
+  if (rd.z >= 0.0) return false;
+  float sf = (-uBox.z - ro.z) / rd.z, sb = (-uBox.z - uThick - ro.z) / rd.z;
+  if (opSd((ro + rd * sf).xy) <= 0.0 || opSd((ro + rd * sb).xy) <= 0.0) return false;
+  int bi;
+  vec3 bn;
+  boxT(ro, rd, sb, bi, bn);
+  return bi < 0;
+}
+`;
+  const FS_HEAD = `#version 300 es
+precision highp float;
+precision highp int;
+const float PI = 3.14159265;
+`;
+  // 8. 내리는 것: 사각형을 인스턴스로. 위치는 시각에서 바로 계산하므로 JS 는 씨앗만 올린다. 창 사각형 밖은 가위 시험으로 (step), 창틀·벽 두께에 가린 곳은 FS 에서 버린다
   const VS_FALL = `#version 300 es
 precision highp float;
 layout(location = 0) in vec4 aS;
 uniform int uKind;
 uniform float uTime, uWind, uPx;
 uniform vec2 uFull;
-uniform vec4 uBox;
+uniform vec4 uRect;
 out vec2 q; out float al; out vec3 tint; flat out int kind;
 void main() {
   vec2 c = vec2(float(gl_VertexID & 1), float((gl_VertexID >> 1) & 1)) * 2.0 - 1.0;
@@ -569,8 +996,8 @@ void main() {
   if (uKind == 0) {                      // 비
     float sp = mix(1.25, 2.6, d), y = fract(aS.y + t * sp);
     pos = vec2(fract(aS.x - uWind * 0.05 * y + t * uWind * 0.01), y);
-    sz = vec2(mix(0.45, 1.3, d) * uPx, mix(0.022, 0.07, d) * uBox.w);
-    ay = normalize(vec2(-uWind * 0.05 * uBox.z / uBox.w, 1.0)); ax = vec2(ay.y, -ay.x);
+    sz = vec2(mix(0.45, 1.3, d) * uPx, mix(0.022, 0.07, d) * uRect.w);
+    ay = normalize(vec2(-uWind * 0.05 * uRect.z / uRect.w, 1.0)); ax = vec2(ay.y, -ay.x);
     al = mix(0.1, 0.34, d);
   } else if (uKind == 1) {               // 눈
     float sp = mix(0.035, 0.12, d), y = fract(aS.y + t * sp);
@@ -589,20 +1016,19 @@ void main() {
     if (uKind == 2) tint = mix(vec3(1.0, 0.76, 0.83), vec3(1.0, 0.9, 0.93), pick);
     else tint = pick < 0.4 ? vec3(0.82, 0.36, 0.1) : pick < 0.72 ? vec3(0.9, 0.62, 0.14) : vec3(0.56, 0.22, 0.1);
   }
-  vec2 fr = uBox.xy + pos * uBox.zw + ax * c.x * sz.x + ay * c.y * sz.y;
+  vec2 fr = uRect.xy + pos * uRect.zw + ax * c.x * sz.x + ay * c.y * sz.y;
   q = c; kind = uKind;
   gl_Position = vec4(fr.x / uFull.x * 2.0 - 1.0, 1.0 - fr.y / uFull.y * 2.0, 0.0, 1.0);
 }`;
-  const FS_FALL = `#version 300 es
-precision highp float;
-precision highp int;
-in vec2 q; in float al; in vec3 tint; flat in int kind;
+  const FS_FALL = FS_HEAD + `in vec2 q; in float al; in vec3 tint; flat in int kind;
 out vec4 o;
-uniform sampler2D uT0;
 uniform vec3 uCol;
+${GEOM}
+${SEE}
 void main() {
-  float m = 1.0;
-  float a; vec3 c = uCol * tint;
+  if (!outside(vec2(gl_FragCoord.x, uFull.y - gl_FragCoord.y))) discard;
+  float a;
+  vec3 c = uCol * tint;
   if (kind == 0) { a = pow(1.0 - abs(q.x), 1.5) * (1.0 - abs(q.y)); }
   else if (kind == 1) { a = smoothstep(1.0, 0.25, length(q)); }
   else {
@@ -612,7 +1038,7 @@ void main() {
     if (kind == 3) c *= 1.0 - 0.34 * smoothstep(0.08, 0.0, abs(q.x));                          // 잎맥
     c *= 0.8 + 0.25 * y;
   }
-  o = vec4(c, a * al * m);
+  o = vec4(c, a * al);
 }`;
   // 유성·번개: 양 끝점과 굵기를 인스턴스로
   const VS_LINE = `#version 300 es
@@ -628,18 +1054,17 @@ void main() {
   q = vec2(c.y * 2.0 - 1.0, c.x); b = aW.y;
   gl_Position = vec4(fr.x / uFull.x * 2.0 - 1.0, 1.0 - fr.y / uFull.y * 2.0, 0.0, 1.0);
 }`;
-  const FS_LINE = `#version 300 es
-precision highp float;
-in vec2 q; in float b;
+  const FS_LINE = FS_HEAD + `in vec2 q; in float b;
 out vec4 o;
-uniform sampler2D uT0;
 uniform vec3 uCol;
 uniform float uTail, uCore;
+${GEOM}
+${SEE}
 void main() {
-  float m = 1.0;
+  if (!outside(vec2(gl_FragCoord.x, uFull.y - gl_FragCoord.y))) discard;
   float x = abs(q.x), a = exp(-x * x * 9.0) * 0.55 + uCore * exp(-x * x * 90.0);
   if (uTail > 0.5) a *= pow(q.y, 2.4);
-  o = vec4(uCol * a * b * m, 1.0);
+  o = vec4(uCol * a * b, 1.0);
 }`;
 
   // ---------------------------------------------------------------------------
@@ -660,18 +1085,23 @@ void main() {
     gl.linkProgram(p);
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(`링크 ${name}: ${gl.getProgramInfoLog(p)}`);
     const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
-    for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name] = gl.getUniformLocation(p, a.name); }
+    for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name.replace(/\[0\]$/, '')] = gl.getUniformLocation(p, a.name); }   // 배열은 첫 칸 자리로 통째로 올린다
     return { p, u };
   }
+  // 값의 모양: 숫자 float, [2·3·4] vec, {int} int, {i1} int 배열, {v2·v3·v4} vec 배열 (Float32Array), {t3} 3D 텍스처, WebGLTexture
   function bindU(pr, u) {
     gl.useProgram(pr.p);
     let unit = 0;
     for (const k in u) {
       const loc = pr.u[k], v = u[k];
-      if (loc == null) continue;
+      if (loc == null || v == null) continue;
       if (v instanceof WebGLTexture) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, v); gl.uniform1i(loc, unit++); }
-      else if (v?.t3) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_3D, v.t3); gl.uniform1i(loc, unit++); }
-      else if (v?.int != null) gl.uniform1i(loc, v.int);
+      else if (v.t3) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_3D, v.t3); gl.uniform1i(loc, unit++); }
+      else if (v.int != null) gl.uniform1i(loc, v.int);
+      else if (v.i1) gl.uniform1iv(loc, v.i1);
+      else if (v.v2) gl.uniform2fv(loc, v.v2);
+      else if (v.v3) gl.uniform3fv(loc, v.v3);
+      else if (v.v4) gl.uniform4fv(loc, v.v4);
       else if (typeof v === 'number') gl.uniform1f(loc, v);
       else if (v.length === 2) gl.uniform2fv(loc, v);
       else if (v.length === 3) gl.uniform3fv(loc, v);
@@ -685,18 +1115,19 @@ void main() {
     gl.bindVertexArray(vaoEmpty);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
-  function target(w, h, fmt, { mips = false, wrap = gl.CLAMP_TO_EDGE } = {}) {
+  function target(w, h, fmt, { mips = false, wrap = gl.CLAMP_TO_EDGE, near = false } = {}) {
     const t = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, t);
     gl.texStorage2D(gl.TEXTURE_2D, mips ? Math.floor(Math.log2(Math.max(w, h))) + 1 : 1, fmt, w, h);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mips ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mips ? gl.LINEAR_MIPMAP_LINEAR : near ? gl.NEAREST : gl.LINEAR);   // RGBA32F 는 NEAREST 라야 완전한 텍스처다
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, near ? gl.NEAREST : gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
     const f = gl.createFramebuffer();
     gl.bindFramebuffer(gl.FRAMEBUFFER, f);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
     return { t, f, w, h };
   }
+  function clearT(...ts) { for (const [x, a] of ts) { gl.bindFramebuffer(gl.FRAMEBUFFER, x.f); gl.clearColor(0, 0, 0, a); gl.clear(gl.COLOR_BUFFER_BIT); } }
   function imgTex(img, aniso = 0) {
     const t = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, t);
@@ -711,21 +1142,58 @@ void main() {
   }
 
   // ---------------------------------------------------------------------------
-  // 준비 (켤 때 한 번)
+  // 장면 배치
   // ---------------------------------------------------------------------------
-  // 화면 배치: 끝 벽(열린 끝 + 상인방)이 화면 높이의 fit 배가 되게 초점 거리를 잡고, 끝 벽이 화면 가운데 오게 소실점을 내린다 (건축 사진의 시프트 렌즈처럼)
-  const lay = (Wp, Hp) => {
-    const f = T.fit * Hp * T.L / T.H, up = (T.H - T.eye) / T.L * f, dn = T.eye / T.L * f;
-    const vpX = Wp / 2, vpY = Hp / 2 + (up - dn) / 2, hw = T.W / 2 / T.L * f;
-    const ySoff = vpY - (T.open - T.eye) / (T.L + T.thick) * f;           // 상인방 밑면 아래 끝: 하늘이 실제로 보이는 위 끝
+  // 끝 벽의 fitH 높이가 화면 높이의 fit 배가 되게 초점 거리를 잡고, aim 이 화면의 (sx, sy) 에 오게 소실점을 옮긴다 (시프트 렌즈)
+  function lay(S, Wp, Hp) {
+    const [cx, cy] = S.cam, [ax, ay] = S.aim, L = S.L, th = S.thick;
+    const f = S.fit * Hp * L / S.fitH;
+    const vpX = (S.sx ?? .5) * Wp - f * (ax - cx) / L, vpY = (S.sy ?? .5) * Hp + f * (ay - cy) / L;
+    const X = (x, z) => vpX + f * (x - cx) / z, Y = (y, z) => vpY - f * (y - cy) / z;
+    const [ox0, ox1, oy0, oy1] = S.op, [kx0, ky0, kx1, ky1] = S.clk;
+    const clip = (r) => [clamp(r[0], 0, Wp), clamp(r[1], 0, Hp), clamp(r[2], 0, Wp), clamp(r[3], 0, Hp)];
+    const rectAt = (z) => [X(ox0, z), Y(oy1, z), X(ox1, z), Y(oy0, z)];
+    const fr = rectAt(L), bk = rectAt(L + th);
+    const open = clip([Math.max(fr[0], bk[0]), Math.max(fr[1], bk[1]), Math.min(fr[2], bk[2]), Math.min(fr[3], bk[3])]);   // 바깥이 보이는 곳 (안·바깥 면 구멍이 겹치는 곳)
+    const clock = clip([X(kx0, L), Y(ky1, L), X(kx1, L), Y(ky0, L)]);
+    const band = .09 * f;                                                     // 지평선 띠: 방에 드는 하늘·바다빛을 재는 곳 (눈에 안 보여도 계산한다)
+    const sky = clip([Math.min(fr[0], clock[0]), Math.min(fr[1], clock[1], vpY - band), Math.max(fr[2], clock[2]), Math.max(fr[3], clock[3], vpY + band)]);
+    const poly = [];
+    if (S.arch > 0) {
+      const r = S.arch, ys = oy1 - r, mx = (ox0 + ox1) / 2;
+      poly.push([ox0, oy0], [ox1, oy0]);
+      for (let i = 0; i <= 12; i++) { const a = Math.PI * i / 12; poly.push([mx + r * Math.cos(a), ys + r * Math.sin(a)]); }
+    } else poly.push([ox0, oy0], [ox1, oy0], [ox1, oy1], [ox0, oy1]);
+    const perim = S.arch > 0 ? 2 * (oy1 - S.arch - oy0) + Math.PI * S.arch + (ox1 - ox0) : 2 * (ox1 - ox0 + oy1 - oy0);
+    const bmin = new Float32Array(30), bmax = new Float32Array(30), bmat = new Int32Array(10);
+    let nb = 0;
+    for (const [m, list] of Object.entries(S.boxes || {})) for (const b of list) {
+      if (nb >= 10) break;
+      bmin.set([b[0], b[1], -L + b[2]], nb * 3); bmax.set([b[3], b[4], -L + b[5]], nb * 3); bmat[nb++] = MAT.indexOf(m);
+    }
     return {
-      uFull: [Wp, Hp], uVP: [vpX, vpY], uF: f, uEye: T.eye, uOpen: T.open, uLin: T.thick, uBox: [T.W, T.H, T.L],
-      uS: f, uYh: vpY, uDist: 1,                                              // loggia 의 구름·하늘 셰이더가 쓰는 카메라 (같은 바늘구멍)
-      far: [vpX - hw, vpY - up, vpX + hw, vpY + dn],                           // 끝 벽 사각형 (px, 위가 0)
-      open: [vpX - hw, ySoff, vpX + hw, vpY + dn],                             // 하늘이 보이는 열린 끝
+      uFull: [Wp, Hp], uVP: [vpX, vpY], uF: f, uCam: [cx, cy, 0], uBox: [S.W, S.H, L], uBack: S.back, uBackTop: S.backTop ?? S.H, uBackOpen: { int: S.backOpen ? 1 : 0 },
+      uOp: [ox0, ox1, oy0, oy1], uArch: S.arch || 0, uThick: th, uClk: [kx0, ky0, kx1, ky1], uPerim: perim,
+      uNB: { int: nb }, uBmin: { v3: bmin }, uBmax: { v3: bmax }, uBmat: { i1: bmat }, uPoly: { v2: new Float32Array(poly.flat().concat(Array(32).fill(0)).slice(0, 32)) }, uPolyN: { int: poly.length },
+      uS: f, uYh: vpY, uXh: vpX, uDist: 1,                                    // loggia 의 구름·하늘 셰이더가 쓰는 카메라 (같은 바늘구멍)
+      open, front: clip(fr), clock, sky, band,
     };
-  };
+  }
+  // 재료: 알베도 (선형), [미장 결 배, 굴곡 배, 종류]
+  function matsOf(S) {
+    const alb = new Float32Array(48), k = new Float32Array(64);
+    MAT.forEach((m, i) => {
+      let key = m;
+      while (key && !S.paint[key]) key = PAINT_UP[key];
+      alb.set(srgb(S.paint[key] || '#888888'), i * 3);
+      k.set([...(S.tex?.[m] || [1, 1, 0]), 0], i * 4);
+    });
+    return { alb, k };
+  }
 
+  // ---------------------------------------------------------------------------
+  // 준비 (켤 때 한 번) · 장면 바꾸기
+  // ---------------------------------------------------------------------------
   async function setup() {
     const my = ++gen;
     cv = document.createElement('canvas');
@@ -735,12 +1203,14 @@ void main() {
     gl = cv.getContext('webgl2', { antialias: false, alpha: false, depth: false, stencil: false, preserveDrawingBuffer: false, powerPreference: 'low-power' });
     if (!gl || !gl.getExtension('EXT_color_buffer_float')) throw new Error('webgl2 없음');
     vaoEmpty = gl.createVertexArray();
+    const G = HEAD + GEOM;
     P = {
-      n3: program(HEAD + NOISE3D, VS, 'n3'), n2: program(HEAD + NOISE2D, VS, 'n2'), ff: program(HEAD + GEOM + FS_FF, VS, 'ff'), avg: program(HEAD + FS_AVG, VS, 'avg'),
-      lut: program(HEAD + FS_LUT, VS, 'lut'), cloud: program(HEAD + FS_CLOUD, VS, 'cloud'), sky: program(HEAD + FS_SKY, VS, 'sky'), comp: program(HEAD + GEOM + FS_COMP, VS, 'comp'),
-      fall: program(FS_FALL, VS_FALL, 'fall'), line: program(FS_LINE, VS_LINE, 'line'),
+      n3: program(HEAD + NOISE3D, VS, 'n3'), n2: program(HEAD + NOISE2D, VS, 'n2'), ff: program(G + FFF + FS_FF, VS, 'ff'), avg: program(HEAD + FS_AVG, VS, 'avg'),
+      gig: program(G + PATCH + FS_GIG, VS, 'gig'), gid: program(G + FFF + PATCH + LIGHT + FS_GID, VS, 'gid'), gib: program(G + FS_GIB, VS, 'gib'), gisum: program(G + FS_GISUM, VS, 'gisum'),
+      lut: program(HEAD + FS_LUT, VS, 'lut'), cloud: program(HEAD + FS_CLOUD, VS, 'cloud'), sky: program(HEAD + FS_SKY, VS, 'sky'), comp: program(G + LIGHT + FS_COMP, VS, 'comp'),
+      fall: program(FS_FALL, VS_FALL, 'fall'), line: program(FS_LINE, VS_LINE, 'line'), pack: program(HEAD + FS_PACK, VS, 'pack'),
     };
-    R = { W, H, L: lay(W, H) };
+    R = { W, H };
     R.div = H > 1300 ? 3 : 2;
     const SW = Math.ceil(W / R.div), SH = Math.ceil(H / R.div);
 
@@ -768,23 +1238,27 @@ void main() {
     draw(P.n2, R.wm, {});
     gl.bindTexture(gl.TEXTURE_2D, R.wm.t); gl.generateMipmap(gl.TEXTURE_2D);
 
-    // 벽: Gallery 의 '미장' 그림과 굴곡 (매 프레임 쓰므로 놓아주지 않는다)
+    // 벽: Gallery 의 '미장' 그림과 굴곡을 한 장으로 묶는다 (매 프레임 쓰므로 놓아주지 않는다). 비스듬한 벽이 뭉개지지 않게 이방성 4× (8× 는 0.4ms 더 들고 차이가 거의 없다)
     const [iw, iwn] = await Promise.all([load('textures/gallery/wall.jpg'), load('textures/gallery/wall_n.jpg')]);
     if (my !== gen || !gl) throw new Error('stale');
-    R.wall = imgTex(iw, 8); R.wallN = imgTex(iwn, 8);
+    const tw = imgTex(iw), tn = imgTex(iwn);
+    R.wallP = target(iw.width, iw.height, gl.RGBA8, { mips: true, wrap: gl.REPEAT });
+    draw(P.pack, R.wallP, { uW: tw, uN: tn });
+    gl.bindTexture(gl.TEXTURE_2D, R.wallP.t);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    const ani = gl.getExtension('EXT_texture_filter_anisotropic');
+    if (ani) gl.texParameterf(gl.TEXTURE_2D, ani.TEXTURE_MAX_ANISOTROPY_EXT, 4);
+    gl.deleteTexture(tw); gl.deleteTexture(tn);
 
-    // 형태 계수 (반 해상도)
-    R.ff = target(Math.ceil(W / 2), Math.ceil(H / 2), gl.RGBA16F);
-    draw(P.ff, R.ff, { ...R.L, uRes: [R.ff.w, R.ff.h] });
+    R.ff = target(Math.ceil(W / 2), Math.ceil(H / 2), gl.RGBA16F);              // 형태 계수 (반 해상도). 열린 뒤쪽 면용 R.ffB 는 그런 장면에서만 만든다
     R.avg = target(4, 1, gl.RGBA16F);
-
+    const GW = 7 * 12, GH = 12;                                                // 되비침 지도 (GLSL 의 GT 와 같게)
+    R.gP = target(GW, GH, gl.RGBA32F, { near: true }); R.gN = target(GW, GH, gl.RGBA32F, { near: true });
+    R.gS = target(GW, GH, gl.RGBA16F, { near: true }); R.gI = target(GW, GH, gl.RGBA16F);
+    R.gPart = target(GW, GH * GK, gl.RGBA16F, { near: true });                // 조각마다 모은 되비침 (6-2)
     R.lut = target(96, 72, gl.RGBA16F);
     R.cloudA = target(SW, SH, gl.RGBA16F); R.cloudB = target(SW, SH, gl.RGBA16F);
-    for (const c of [R.cloudA, R.cloudB]) { gl.bindFramebuffer(gl.FRAMEBUFFER, c.f); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); }
     R.sky = target(SW, SH, gl.RGBA16F, { mips: true });
-    // 구름·하늘을 계산하는 곳: 끝 벽 사각형 (v 좌표, 아래가 0) + 하늘 텍스처 몇 칸의 여유
-    const [fx0, fy0, fx1, fy1] = R.L.far, m = 4 * R.div;
-    R.skyR = [(fx0 - m) / W, 1 - (fy1 + m) / H, (fx1 + m) / W, 1 - (fy0 - m) / H];
 
     // 내리는 것의 씨앗
     const MAXF = 1600, seeds = new Float32Array(MAXF * 4);
@@ -812,12 +1286,33 @@ void main() {
     gl.bindTexture(gl.TEXTURE_2D, R.clock);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    R.clockK = Math.min(2048 / T.W, 1.6 * R.L.uF / T.L);                       // 캔버스 px / m
-    await document.fonts.load('400 100px "Instrument Serif"').catch(() => {});
+    await document.fonts.load(`${T.font} 100px Outfit`).catch(() => {});
     if (my !== gen || !gl) throw new Error('stale');
-    R.clockKey = '';
+    applyScene();
     R.ready = true;
-    lastLUT = lastCloud = -1e9;
+  }
+
+  // 장면을 놓는다: 배치·재료, 형태 계수 굽기, 되비침 패치 자리, 하늘을 계산할 곳, 시계 캔버스 크기
+  function applyScene() {
+    const S = R.S = SCENES[sceneId()], L = R.L = lay(S, R.W, R.H);
+    R.sceneId = sceneId();
+    const M = matsOf(S);
+    R.alb = M.alb; R.matK = M.k;
+    draw(P.ff, R.ff, { ...L, uRes: [R.ff.w, R.ff.h], uMode: { int: 0 } });
+    if (S.backOpen) {
+      R.ffB = R.ffB || target(R.ff.w, R.ff.h, gl.RGBA16F);
+      draw(P.ff, R.ffB, { ...L, uRes: [R.ff.w, R.ff.h], uMode: { int: 1 } });
+    }
+    draw(P.gig, R.gP, { ...L, uOut: { int: 0 } });
+    draw(P.gig, R.gN, { ...L, uOut: { int: 1 } });
+    clearT([R.gS, 0], [R.gI, 0], [R.cloudA, 1], [R.cloudB, 1]);
+    R.giN = 0;
+    const [sx0, sy0, sx1, sy1] = L.sky, m = 4 * R.div;                       // 구름·하늘을 계산하는 곳 (v 좌표, 아래가 0) + 하늘 텍스처 몇 칸의 여유
+    R.skyR = [(sx0 - m) / R.W, 1 - (sy1 + m) / R.H, (sx1 + m) / R.W, 1 - (sy0 - m) / R.H];
+    R.clockK = Math.min(2048 / (S.clk[2] - S.clk[0]), 1.6 * L.uF / S.L);      // 캔버스 px / m
+    R.clockLod = Math.max(0, Math.log2(R.clockK * S.L / L.uF));               // 화면 한 픽셀이 덮는 캔버스 칸
+    R.clockKey = '';
+    lastLUT = lastCloud = -1e9; snowPile = wetLv = -1; ambCache = null;
   }
 
   function teardown() {
@@ -829,29 +1324,22 @@ void main() {
   }
 
   // ---------------------------------------------------------------------------
-  // 시계: 상인방에 뚫은 글자. R 뚫린 곳, G 그중 글자 구멍의 윗면이 보이는 곳 (아래에서 올려다보므로)
+  // 시계: 끝 벽에 뚫은 글자 (R = 뚫린 곳). 구멍의 깊이(clockT)는 합성에서 앞·뒤 면을 따로 읽어 낸다
   // ---------------------------------------------------------------------------
   const pad = (n) => String(n).padStart(2, '0');
   function updateClock(ms) {
     const d = new Date(ms), text = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
     const date = d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase().replace(',', '');
-    const key = `${text}|${date}|${R.W}`;
+    const key = `${text}|${date}|${R.W}|${R.sceneId}|${T.font}`;
     if (R.clockKey === key) return;
     R.clockKey = key;
-    const k = R.clockK, cw = Math.round(T.W * k), ch = Math.round((T.H - T.open) * k);
-    const put = (x, t, y, font, ls = '0px') => { x.font = font; x.letterSpacing = ls; x.textAlign = 'center'; x.fillText(t, cw / 2, y); };
-    const big = `400 ${Math.round(T.digit / .7 * k)}px "Instrument Serif"`, small = `400 ${Math.round(T.dateH * k)}px "Instrument Serif"`;
-    const yT = T.timeY * k, yD = T.dateY * k, sp = `${Math.round(T.dateH * k * .34)}px`;
+    const S = R.S, C = S.clock, k = R.clockK, cw = Math.round((S.clk[2] - S.clk[0]) * k), ch = Math.round((S.clk[3] - S.clk[1]) * k);
     const c = document.createElement('canvas'); c.width = cw; c.height = ch;
     const x = c.getContext('2d');
-    x.globalCompositeOperation = 'lighter';
+    const put = (t, y, size, ls) => { x.font = `${T.font} ${Math.round(size)}px Outfit`; x.letterSpacing = `${Math.round(ls)}px`; x.textAlign = 'center'; x.fillText(t, cw / 2 + ls / 2, y); };   // 글자 사이 띄움은 끝에도 붙으므로 반만큼 되민다
     x.fillStyle = 'rgb(255,0,0)';
-    put(x, text, yT, big); put(x, date, yD, small, sp);
-    const e = document.createElement('canvas'); e.width = cw; e.height = ch;
-    const y = e.getContext('2d');
-    y.fillStyle = 'rgb(0,255,0)'; put(y, text, yT, big);
-    y.globalCompositeOperation = 'destination-out'; put(y, text, yT + Math.max(1, T.reveal * k), big);
-    x.drawImage(e, 0, 0);
+    put(text, C.timeY * k, C.digit / .7 * k, C.digit * k * .03);
+    put(date, C.dateY * k, C.dateH * k, C.dateH * k * .3);
     gl.bindTexture(gl.TEXTURE_2D, R.clock);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);   // 캔버스는 알파를 곱해 저장한다 (loggia.js 와 같은 까닭)
@@ -911,7 +1399,7 @@ void main() {
 
   let ambCache = null, lastLUT = -1e9, lastCloud = -1e9, phase = 0;
   let wx = 0, wz = 0, lastT = 0, snowPile = -1, wetLv = -1;
-  // 번개: 치는 순간마다 밝기 펄스 몇 개 + (대개) 열린 끝으로 보이는 번개 줄기
+  // 번개: 치는 순간마다 밝기 펄스 몇 개 + (대개) 창으로 보이는 번개 줄기
   const flash = { next: 0, pulses: [], until: 0, segs: 0, p: [.5, .6], dir: [0, .3, -1], seen: 0 };
   function strike(tn) {
     const n = 2 + Math.floor(Math.random() * 3);
@@ -921,14 +1409,14 @@ void main() {
     flash.until = t + 500;
     flash.seen++;
     const L = R.L, [x0, y0, x1, y1] = L.open, vy = L.uVP[1];
-    const cx = lerp(x0, x1, .12 + .76 * Math.random()), cy = y0 + (vy - y0) * (.12 + .3 * Math.random());
+    const cx = lerp(x0, x1, .12 + .76 * Math.random()), cy = y0 + Math.max(vy - y0, 20) * (.12 + .3 * Math.random());
     flash.p = [cx / L.uFull[0], 1 - cy / L.uFull[1]];
     const dx = (cx - L.uVP[0]) / L.uF, dy = (vy - cy) / L.uF, dl = Math.hypot(dx, dy, 1);
     flash.dir = [dx / dl, dy / dl, -1 / dl];
     flash.segs = 0;
     if (Math.random() < .35) return;                                   // 번개 줄기 없이 구름 속만 번쩍일 때도 있다
-    // 줄기: 상인방 뒤에서 내려와 지평선 아래 안개 속으로 사라진다
-    const ground = vy + (y1 - vy) * (.08 + .5 * Math.random()), s = L.uFull[1] / 1800;
+    // 줄기: 창 위 끝 너머에서 내려와 수평선 아래로 사라진다 (창 밖은 FS 에서 자른다)
+    const ground = vy + Math.max(y1 - vy, 20) * (.08 + .5 * Math.random()), s = L.uFull[1] / 1800;
     const out = new Float32Array(4096 * 6);
     let o = 0;
     const seg1 = (a, b, w, br) => { if (o < out.length) { out.set([a[0], a[1], b[0], b[1], w, br * (1 - .65 * smooth(vy, ground, b[1]))], o); o += 6; } };
@@ -943,19 +1431,20 @@ void main() {
         if (depth < 3 && Math.random() < .055) walk(p, ang + (Math.random() < .5 ? -1 : 1) * (.5 + Math.random() * .6), len * (.14 + Math.random() * .22), wid * .62, br * .55, depth + 1);
       }
     };
-    walk([cx, L.far[1]], (Math.random() - .5) * .5, 9999, 4.5 * s, 1, 0);
+    walk([cx, L.sky[1]], (Math.random() - .5) * .5, 9999, 4.5 * s, 1, 0);
     flash.segs = o / 6;
     gl.bindBuffer(gl.ARRAY_BUFFER, R.lineB);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, out, 0, o);
   }
 
-  // 설정을 바꾸면 하늘이 몇 초 동안 새 값으로 흐른다
+  // 설정을 바꾸면 하늘이 몇 초 동안 새 값으로 흐른다. 장면이 바뀌면 바로 새로 놓는다
   let fade = null, lastE = null;
   function setLook(l) {
-    const a = skyLook(look);
+    const a = skyLook(look), was = sceneId();
     look = fromQuery({ ...LOOK0, ...(l || {}) });
     const b = skyLook(look);
     if (lastE && (a.time !== b.time || a.season !== b.season || a.sky !== b.sky || String(a.only) !== String(b.only))) fade = { from: lastE, t0: performance.now(), dur: 4500 };
+    if (R?.ready && sceneId() !== was) applyScene();
     if (running && !raf) { clearTimeout(timer); timer = 0; raf = requestAnimationFrame(loop); }
   }
   function envNow(ms, t) {
@@ -972,33 +1461,19 @@ void main() {
     lastE = E;
     return E;
   }
+  // 장면에 따라 해·달을 돌려 놓는다 (marina·bianca: 해가 등 뒤에서 들고, 달은 창 너머에 뜬다)
+  function turn(E, S) {
+    if (!S.sunYaw && !S.moonYaw && !S.mirror) return E;
+    const sunA = (S.mirror ? -E.sunA : E.sunA) + (S.sunYaw || 0), moonA = E.moonA + (S.moonYaw || 0);
+    return { ...E, sunA, moonA, sunDir: SKY.dirOf(sunA, E.sunE), moonDir: SKY.dirOf(moonA, E.moonE) };
+  }
 
   const TWILIGHT = 3.2;
   const skyElev = (e) => e <= 0 ? e : e * lerp(.45, SKY_K, smooth(6, 30, e));
   const colorElev = (e) => Math.min(e, skyElev(e));
 
-  // 방의 칠과 넓이 (되비침의 세기를 정한다)
-  function paintOf() {
-    const pl = srgb(T.left), pr = srgb(T.right), pc = srgb(T.ceil), pf = srgb(T.floor), pt = srgb(T.lintel), D = T.L + T.back;
-    const aS = T.H * D, aC = T.W * D, aB = T.W * T.H, aT = T.W * (T.H - T.open), S = 2 * aS + 2 * aC + aB + aT;
-    const rho = [0, 1, 2].map((k) => (aS * (pl[k] + pr[k]) + aC * (pc[k] + pf[k]) + aB * (pl[k] + pr[k]) / 2 + aT * pt[k]) / S);
-    const k0 = rho.map((v) => T.W * T.open * v / (1 - v) / S), kl = lum(k0);
-    return { l: pl, r: pr, c: pc, f: pf, t: pt, S, rhoK: k0.map((v) => lerp(kl, v, T.fillSat)), rho2: rho.map((v) => v * v / (1 - v) / S) };
-  }
-  // 열린 끝으로 든 해가 처음 닿는 곳 (빛다발 가운데 한 점으로 어림). 그 색으로 방을 되비춘다
-  function bounceOf(S, Es, pt) {
-    if (S[2] > -.02 || S[1] <= 0 || Es[0] + Es[1] + Es[2] < 1e-6) return { P: [0, -50, 0], N: [0, 1, 0], C: [0, 0, 0] };
-    const d = [-S[0], -S[1], -S[2]], O = [0, T.open / 2, -T.L], hw = T.W / 2, cand = [[(T.back - O[2]) / d[2], [0, 0, -1], pt.l]];
-    if (d[1] < 0) cand.push([-O[1] / d[1], [0, 1, 0], pt.f]);
-    if (d[0] > 0) cand.push([(hw - O[0]) / d[0], [-1, 0, 0], pt.r]);
-    if (d[0] < 0) cand.push([(-hw - O[0]) / d[0], [1, 0, 0], pt.l]);
-    const [t, n, a] = cand.reduce((x, y) => (y[0] < x[0] ? y : x));
-    const k = T.W * T.open * Math.abs(S[2]) / Math.PI * T.bounce;
-    return { P: [O[0] + d[0] * t, O[1] + d[1] * t, O[2] + d[2] * t], N: n, C: [0, 1, 2].map((i) => Es[i] * a[i] * k) };
-  }
-
-  function shade(E, dtS, ms) {
-    const p = E.P, sw = E.season, sinS = E.sunDir[1], Sdeg = E.sunE;
+  function shade(E, dtS, ms, S) {
+    const p = E.P, sw = E.season, Sdeg = E.sunE;
     const mie = season1(MIE, sw) + p.fog * .9;
     const fullness = fullnessOf(E);
     const moonUp = smooth(-3, 4, E.moonE), nightK = 1 - smooth(-11, -3, Sdeg);
@@ -1045,19 +1520,20 @@ void main() {
     // 방에 드는 해·달 (π 로 나눈 조도)
     const sunE = mul3(lightG, sunThru * gate * smooth(.5, 3, Sdeg) * T.sun);
     const moonE = mul3([.8, .86, 1], .03 * (.35 + .65 * fullness) * moonUp * nightK * (1 - smooth(.3, .9, p.cover)) * (1 - p.fog * .85));
-    const pt = R.paint, aS = T.W * T.open * Math.max(-E.sunDir[2], 0), aM = T.W * T.open * Math.max(-E.moonDir[2], 0) * +(E.moonDir[1] > 0);
-    const fill = [0, 1, 2].map((k) => (sunE[k] * aS + moonE[k] * aM) * pt.rho2[k] * T.W * T.open / (T.W * T.open));
     // 공기 속 빛줄기: 맑으면 먼지만큼 옅게, 안개·비·눈이면 짙게
     const dens = .3 + 2.2 * p.fog + .5 * Math.max(p.rain, p.snow);
     // 비에 젖고 눈이 쌓인다 (마르고 녹는 데는 시간이 더 걸린다). 처음 켤 때는 이미 그 날씨였던 것처럼
-    const wetGoal = smooth(.12, .6, p.rain), pileGoal = p.snow > .2 ? smooth(.2, .7, p.snow) : 0;
+    const wetGoal = S.wet ? smooth(.12, .6, p.rain) : 0, pileGoal = S.wet && p.snow > .2 ? smooth(.2, .7, p.snow) : 0;
     if (wetLv < 0) { wetLv = wetGoal; snowPile = pileGoal; }
     wetLv += (wetGoal - wetLv) * clamp(dtS / (wetGoal > wetLv ? 25 : 150));
     snowPile += (pileGoal - snowPile) * clamp(dtS / (pileGoal > snowPile ? 45 : 90));
     return {
       twI, Fv: F * Math.min(1, 1.1 / expo), F, duskK, amb: ambC, sunCl, sunG: mul3(lightG, sunThru), ambG, fogC, expo, moonI, mie, nightK, useMoon, sunThru, fullness,
-      gain: T.gain * lerp(T.night, 1, dayK), dayK, sunE, moonE, fill, shaft: mul3(sunE, T.shaft * dens), mshaft: mul3(moonE, T.shaft * dens * 3), wet: wetLv, pile: snowPile,
-      bounce: bounceOf(E.sunDir, sunE, pt), sinS,
+      gain: T.gain * lerp(T.night, 1, dayK) * (S.gain ?? 1), dayK, sunE, moonE, shaft: mul3(sunE, T.shaft * dens), mshaft: mul3(moonE, T.shaft * dens), wet: wetLv, pile: snowPile,
+      backSky: mul3(ambG, S.backK ?? 1), backGnd: mul3(add3(mul3(sunE, Math.max(E.sunDir[1], 0)), ambG), .3 * (S.backK ?? 1)),   // 열린 뒤쪽: 등 뒤의 하늘, 해·하늘을 받는 땅 (backK: 뒤쪽 지붕이 깊어 덜 보이는 몫)
+      // 바다: 물결 높이(바람·비·폭풍), 거칠기, 흰 물마루, 해·달이 물결에 반짝이는 몫
+      seaA: .05 + .035 * p.wind + .08 * Math.max(p.rain, p.snow * .5) + .06 * p.bolt, seaS: .002 + .003 * p.wind, seaFoam: smooth(1.4, 2.3, p.wind) * .7,
+      glit: sunThru * gate * smooth(-1, 1, Sdeg), glitM: (1 - smooth(.3, .9, p.cover)) * (1 - p.fog * .85) * moonUp,
     };
   }
 
@@ -1066,12 +1542,10 @@ void main() {
     frames++;
     const t = performance.now(), ms = now(), dtS = Math.min(.5, (t - lastT) / 1000 || .05);
     lastT = t;
-    R.paint = R.paint || paintOf();
-    const E = envNow(ms, t), p = E.P, U = shade(E, dtS, ms);
+    const S = R.S, L = R.L;
+    const E = turn(envNow(ms, t), S), p = E.P, U = shade(E, dtS, ms, S);
     lastU = U;
-    R.paint = paintOf();                  // 칠은 cieloTune 으로 바로 바꿔 볼 수 있게 매번
     const tSec = (ms / 1000) % 86400;
-    const L = R.L;
     updateClock(ms);
 
     // 대기 표
@@ -1094,28 +1568,40 @@ void main() {
       const s = R.cloudA; R.cloudA = R.cloudB; R.cloudB = s;
       phase = (phase + 1) & 3;
     }
-    // 하늘 (무지개 가운데는 해 반대쪽 아래. 활이 열린 끝을 비스듬히 지나게 왼쪽 아래로 잡았다)
+    // 하늘과 바다 (무지개 가운데는 해 반대쪽. 해가 앞에 있는 장면은 활이 창을 비스듬히 지나게 왼쪽 아래로 잡았다)
     draw(P.sky, R.sky, {
-      ...L, uLUT: R.lut.t, uCloud: R.cloudA.t, uWm: R.wm.t, uSkyR: R.skyR, uBowC: SKY.dirOf(-14, -34), uDusk: U.duskK, uDay: U.dayK, uFog: p.fog, uCirrus: p.cirrus, uAur: p.aurora * U.nightK * .42, uAurHue: .5 + .5 * Math.sin(ms / 900000 + E.moonAge * 40),
+      ...L, uLUT: R.lut.t, uCloud: R.cloudA.t, uWm: R.wm.t, uSkyR: R.skyR, uBowC: S.bow === 'anti' ? SKY.dirOf(E.sunA + 180, -Math.max(E.sunE, 2)) : SKY.dirOf(-14, -34),
+      uDusk: U.duskK, uDay: U.dayK, uFog: p.fog, uCirrus: p.cirrus, uAur: p.aurora * U.nightK * .42, uAurHue: .5 + .5 * Math.sin(ms / 900000 + E.moonAge * 40),
       uBow: p.bow * smooth(4, 12, E.sunE), uFlash: U.Fv, uFlashP: flash.p, uFlashCol: [1.1, 1.15, 1.45], uTime: tSec, uRainV: Math.max(p.rain, p.snow * .9) * .8, uSunCol: U.sunCl, uAmb: U.amb, uFogCol: U.fogC, uWindC: [.00012 * p.wind, .00003],
+      uSeaH: S.seaH, uSeaA: U.seaA, uSeaFoam: U.seaFoam, uPixA: R.div / L.uF,
     });
     gl.bindTexture(gl.TEXTURE_2D, R.sky.t);
     gl.generateMipmap(gl.TEXTURE_2D);
-    // 하늘빛 평균 (네 구역)
-    const [ox0, oy0, ox1, oy1] = L.open, vy = L.uVP[1];
-    draw(P.avg, R.avg, { uSky: R.sky.t, uOpenUV: [ox0 / R.W, ox1 / R.W, 1 - vy / R.H, 1 - oy0 / R.H] });
-    // 합성
-    const B = U.bounce, pt = R.paint;
-    draw(P.comp, null, {
-      ...L, uFF: R.ff.t, uAvg: R.avg.t, uSky: R.sky.t, uCloud: R.cloudA.t, uWm: R.wm.t, uWall: R.wall, uWallN: R.wallN, uClock: R.clock,
-      uSkyPx: [ox0, oy0, ox1, vy], uWallTile: [T.tile[0], T.tile[1], 0, 0], uPlaster: T.plaster, uBump: T.bump, uClockK: R.clockK,
+    // 하늘·바다빛 평균 (네 구역)
+    const [ox0, oy0, ox1, oy1] = L.open, vy = L.uVP[1], V = (y) => 1 - y / R.H;
+    draw(P.avg, R.avg, { uSky: R.sky.t, uSkyB: [ox0 / R.W, V(vy - 2 * R.div), ox1 / R.W, V(Math.min(oy0, vy - L.band))], uSeaB: [ox0 / R.W, V(vy + L.band), ox1 / R.W, V(vy + 2 * R.div)] });
+    // 되비침: 처음에는 여러 번 돌려 바로 맞추고, 그다음은 프레임마다 한 번 (패치마다 받는 빛 → 조각별로 모으기 → 더하기)
+    const giU = { ...L, uAvg: R.avg.t, uGI: R.gI.t, uClock: R.clock, uClockK: R.clockK, uClkT: S.clockT, uSunE: U.sunE, uMoonE: U.moonE, uSunDir: E.sunDir, uMoonDir: E.moonDir, uBackSky: U.backSky, uBackGnd: U.backGnd, uAlb: { v3: R.alb } };
+    const giB = { ...L, uGP: R.gP.t, uGN: R.gN.t, uGS: R.gS.t };
+    const nIt = R.giN === 0 ? 12 : R.giN < 24 ? 4 : 1;
+    for (let i = 0; i < nIt; i++) {
+      draw(P.gid, R.gS, giU);
+      draw(P.gib, R.gPart, giB);
+      draw(P.gisum, R.gI, { uPart: R.gPart.t });
+    }
+    R.giN += nIt;
+    // 합성 (uniform 묶음은 R.uComp 에 남겨 측정 때 다시 쓴다)
+    draw(P.comp, null, R.uComp = {
+      ...L, uFF: R.ff.t, uFFB: (R.ffB || R.ff).t, uAvg: R.avg.t, uSky: R.sky.t, uCloud: R.cloudA.t, uWm: R.wm.t, uWallP: R.wallP.t, uClock: R.clock, uGIt: R.gI.t,
+      uAlb: { v3: R.alb }, uMatK: { v4: R.matK }, uGIk: T.gi * (S.gi ?? 1), uGISat: T.giSat, uWetOn: { int: S.wet ? 1 : 0 },
+      uSkyPx: [ox0, oy0, ox1, Math.min(oy1, vy)], uOpenPx: L.open, uWallTile: [T.tile[0], T.tile[1], 0, 0], uPlaster: T.plaster, uBump: T.bump, uClockK: R.clockK, uClockLod: R.clockLod, uClkT: S.clockT,
       uNight: U.nightK, uWB: T.wb * lerp(.25, 1, U.dayK), uExpo: U.expo, uGain: U.gain, uGrain: T.grain, uVig: T.vignette, uSunV: smooth(-1.2, .4, E.sunE) * (1 - p.bow) * (1 - p.fog * .8), uMoonR: .0158, uAge: E.moonAge,
       uStars: U.nightK * (1 - p.fog * .9) * .016 / (U.expo * .17 + .001), uTime: tSec, uWet: U.wet, uPile: U.pile, uFlash: U.Fv, uFlashCol: [1.4, 1.5, 1.9], uFlashDir: flash.dir, uBloom: .022,
       uSunDir: E.sunDir, uMoonDir: E.moonDir, uSunE: U.sunE, uMoonE: U.moonE, uSunCol: U.useMoon ? [0, 0, 0] : U.sunG, uMoonCol: mul3([.95, .96, 1], .02 * (.5 + .5 * U.fullness)),
-      uBounceP: B.P, uBounceN: B.N, uBounceC: B.C, uBounceA: T.W * T.open * .5, uFill: mul3(U.fill, T.fill), uRhoK: mul3(pt.rhoK, T.fill), uShaftC: U.shaft, uMShaftC: U.mshaft,
-      uPaintL: pt.l, uPaintR: pt.r, uPaintC: pt.c, uPaintF: pt.f, uPaintT: pt.t,
+      uShaftC: U.shaft, uMShaftC: U.mshaft, uBackSky: U.backSky, uBackGnd: U.backGnd,
+      uSeaH: S.seaH, uSeaA: U.seaA, uSeaS: U.seaS, uGlit: U.glit, uGlitM: U.glitM,
     });
-    // 내리는 것: 열린 끝 안에만 (가위 시험)
+    // 내리는 것: 창 사각형 안에만 (가위 시험). 창틀·아치 모서리에 가린 곳은 FS 가 버린다
     gl.enable(gl.SCISSOR_TEST);
     gl.scissor(Math.floor(ox0), Math.floor(R.H - oy1), Math.ceil(ox1 - ox0), Math.ceil(oy1 - oy0));
     const box = [ox0, oy0, ox1 - ox0, oy1 - oy0];
@@ -1125,7 +1611,7 @@ void main() {
     const fall = (kind, n, col) => {
       if (n < 1) return;
       gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-      bindU(P.fall, { uKind: { int: kind }, uTime: tSec, uWind: p.wind, uPx: px * 1.6, uFull: L.uFull, uBox: box, uCol: col });
+      bindU(P.fall, { ...L, uKind: { int: kind }, uTime: tSec, uWind: p.wind, uPx: px * 1.6, uRect: box, uCol: col });
       gl.bindVertexArray(R.fallV);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, Math.min(1600, Math.round(n)));
       gl.disable(gl.BLEND);
@@ -1139,7 +1625,7 @@ void main() {
       for (let i = 0; i < 6; i++) {
         const b = b0 - i, age = tSec - b * per, life = .55 + hash(b, 11) * .7;
         if (age > life || hash(b, 10) > .55 * p.meteor) continue;
-        const x0 = box[0] + box[2] * hash(b, 12), y0 = box[1] + (vy - box[1]) * (.02 + .6 * hash(b, 13)), a = 2.1 + hash(b, 14) * 1.0, len = (200 + 280 * hash(b, 15)) * px, k = age / life;
+        const x0 = box[0] + box[2] * hash(b, 12), y0 = box[1] + Math.max(vy - box[1], 20) * (.02 + .6 * hash(b, 13)), a = 2.1 + hash(b, 14) * 1.0, len = (200 + 280 * hash(b, 15)) * px, k = age / life;
         const hx = x0 + Math.cos(a) * len * k, hy = y0 + Math.sin(a) * len * k, tailK = Math.max(0, k - .5);
         const tx = x0 + Math.cos(a) * len * tailK, ty = y0 + Math.sin(a) * len * tailK;
         o.set([tx, ty, hx, hy, 2.2 * px, Math.sin(Math.PI * clamp(k * 1.05)) * (.6 + hash(b, 16) * .4)], n * 6); n++;
@@ -1148,7 +1634,7 @@ void main() {
         gl.bindBuffer(gl.ARRAY_BUFFER, R.lineB);
         gl.bufferSubData(gl.ARRAY_BUFFER, 0, o, 0, n * 6);
         gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
-        bindU(P.line, { uFull: L.uFull, uCol: [.96, .98, 1], uTail: 1, uCore: 1.6 });
+        bindU(P.line, { ...L, uCol: [.96, .98, 1], uTail: 1, uCore: 1.6 });
         gl.bindVertexArray(R.lineV);
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
         gl.disable(gl.BLEND);
@@ -1158,7 +1644,7 @@ void main() {
     if (flash.segs && U.F > .03) {
       gl.bindBuffer(gl.ARRAY_BUFFER, R.lineB);
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
-      bindU(P.line, { uFull: L.uFull, uCol: mul3([.86, .9, 1.1], Math.min(1, U.F * 1.5)), uTail: 0, uCore: 1.2 });
+      bindU(P.line, { ...L, uCol: mul3([.86, .9, 1.1], Math.min(1, U.F * 1.5)), uTail: 0, uCore: 1.2 });
       gl.bindVertexArray(R.lineV);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, flash.segs);
       gl.disable(gl.BLEND);
@@ -1183,7 +1669,7 @@ void main() {
     if (gl && R?.ready) { loop(); return; }
     if (building) return;
     building = setup()
-      .then(() => { R.paint = paintOf(); building = null; if (running) loop(); })
+      .then(() => { building = null; if (running) loop(); })
       .catch((e) => { building = null; if (e?.message !== 'stale') console.error('cielo:', e); running = false; teardown(); });
   }
   function stop() {
@@ -1209,18 +1695,46 @@ void main() {
   const inv = window.__TAURI__?.core?.invoke;
   inv?.('get_config').then((c) => { place = c?.weather || null; setLook(c?.looks?.cielo); }).catch(() => {});
   window.__TAURI__?.event?.listen('theme-look', (e) => setLook(e.payload?.cielo));
+  window.__TAURI__?.event?.listen('wall-state', (e) => {      // 위젯 창이 고른 창 (Cielo·Bianca·Ocra·Marina). 만드는 중이면 setup 끝의 applyScene 이 읽는다
+    const s = e.payload?.scene;
+    if (!SCENES[s] || s === wallScene) return;
+    const was = sceneId();
+    wallScene = s;
+    if (R?.ready && sceneId() !== was) applyScene();
+  });
   sync();
 
+  // 미리보기·측정용
   window.__cielo = {
     ready: () => !!R?.ready,
     frame: () => { step(false); return 0; },
     frames: () => frames,
     settle: (n = 6) => { for (let i = 0; i < n; i++) step(true); return 0; },
-    look: (l) => setLook(l),
+    look: (l) => setLook({ ...look, ...l }),
+    scene: (id) => setLook({ ...look, scene: id }),
     strike: () => strike(performance.now()),
     env: () => lastE,
-    probe: () => { gl.bindFramebuffer(gl.FRAMEBUFFER, R.avg.f); const a = new Float32Array(16); gl.readPixels(0, 0, 4, 1, gl.RGBA, gl.FLOAT, a); const r3 = (v) => v.map((x) => +x.toFixed(4)); return { avg: [0, 1, 2, 3].map((i) => r3([...a.slice(i * 4, i * 4 + 3)])), sunE: r3(lastU.sunE), moonE: r3(lastU.moonE), fill: r3(lastU.fill), gain: lastU.gain, expo: lastU.expo, wet: lastU.wet, pile: lastU.pile }; },
+    probe: () => {
+      const rd = (t, w, h) => { gl.bindFramebuffer(gl.FRAMEBUFFER, t.f); const a = new Float32Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.FLOAT, a); return a; };
+      const r3 = (v) => [...v].map((x) => +x.toFixed(4)), a = rd(R.avg, 4, 1), g = rd(R.gI, 84, 12);
+      const tile = (k) => { const s = [0, 0, 0]; for (let y = 0; y < 12; y++) for (let x = 0; x < 12; x++) for (let c = 0; c < 3; c++) s[c] += g[(y * 84 + k * 12 + x) * 4 + c] / 144; return r3(s); };
+      return { avg: [0, 1, 2, 3].map((i) => r3(a.slice(i * 4, i * 4 + 3))), gi: [0, 1, 2, 3, 4, 5, 6].map(tile), sunE: r3(lastU.sunE), moonE: r3(lastU.moonE), gain: lastU.gain, expo: lastU.expo, wet: lastU.wet, pile: lastU.pile, giN: R.giN };
+    },
+    // GPU 시간 (ms): 타이머 쿼리가 있으면 그것으로, 없으면 gl.finish 로 기다린 CPU 시간
+    gpu: async (n = 8) => {
+      const ext = gl.getExtension('EXT_disjoint_timer_query_webgl2'), out = [];
+      for (let i = 0; i < n; i++) {
+        if (ext) {
+          const qq = gl.createQuery();
+          gl.beginQuery(ext.TIME_ELAPSED_EXT, qq); step(false); gl.endQuery(ext.TIME_ELAPSED_EXT);
+          for (let k = 0; k < 100 && !gl.getQueryParameter(qq, gl.QUERY_RESULT_AVAILABLE); k++) await new Promise((r) => setTimeout(r, 16));
+          out.push(+(gl.getQueryParameter(qq, gl.QUERY_RESULT) / 1e6).toFixed(2));
+          gl.deleteQuery(qq);
+        } else { gl.finish(); const t0 = performance.now(); step(false); gl.finish(); out.push(+(performance.now() - t0).toFixed(2)); }
+      }
+      return { timer: !!ext, ms: out };
+    },
     dbg: () => ({ gl, R, P, draw }),
-    info: () => R && { W: R.W, H: R.H, div: R.div, look: { ...look }, sky: skyLook(look), id: lastE?.id, lay: R.L },
+    info: () => R && { W: R.W, H: R.H, div: R.div, scene: R.sceneId, look: { ...look }, sky: skyLook(look), id: lastE?.id, lay: R.L },
   };
 })();

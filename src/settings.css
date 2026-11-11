@@ -213,8 +213,9 @@
 
 /* 둥근 네모 타일 줄 (첨부 이미지의 App Icon 줄): 고른 것은 굵은 테두리와 체크 동그라미 */
 .s-tiles { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
-.s-tiles:has(.t-loggia) { grid-template-columns: repeat(8, 1fr); gap: 9px; }        /* 테마 타일 여덟 개는 한 줄로 */
-.s-tiles:has(.t-loggia) .s-tile { font-size: 11px; letter-spacing: -.03em; }
+.s-tiles.s-fin { grid-template-columns: repeat(7, 1fr); gap: 9px; }                  /* Finestra 창 일곱 개 (돌아가며 + 여섯) 는 한 줄로 */
+.s-fin .s-tile { font-size: 11px; letter-spacing: -.03em; }
+.s-sub { display: contents; }                                                          /* Finestra 아래 그 창의 꾸미기 카드들 */
 .s-tile {
   display: grid; justify-items: center; gap: 9px; padding: 0; border: 0; background: none; color: var(--set-sub);
   font-size: 12px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap;
@@ -251,17 +252,32 @@
 .t-gallery i { background: radial-gradient(ellipse 46% 80% at 50% 10%, rgba(255, 238, 205, .5), transparent 70%),
   linear-gradient(#3c6f8f, #c98a52) 50% 46% / 26% 40% no-repeat, linear-gradient(#c9a254, #6e5020) 50% 46% / calc(26% + 8px) calc(40% + 8px) no-repeat,
   linear-gradient(#26241f 74%, #161513 74%); }
+/* Finestra: 위쪽이 그늘진 붉은 벽에 창 셋 (가운데는 바다가 보이는 아치) */
+.t-finestra i { background: linear-gradient(#86aed6, #dfe6ea) 15% 58% / 15% 28% no-repeat, linear-gradient(#86aed6, #dfe6ea) 85% 58% / 15% 28% no-repeat,
+  linear-gradient(#5a2418 0 30%, #a85a48 30%); }
+.t-finestra i::before { left: 36%; right: 36%; top: 26%; bottom: 20%; border-radius: 99px 99px 0 0; background: linear-gradient(#5f8fc4, #c9d9e6 52%, #ecc9a0 60%, #3d6f86 62%, #2c5468); }
+/* Finestra 의 창들. 돌아가며는 창마다의 색이 도는 바퀴 */
+.f-cycle i { background: conic-gradient(from 200deg, #ecebe6, #a85a48, #c86a2a, #12203a, #b4404d, #3b6ca6, #ecebe6); }
 /* 성에 낀 창 너머 초록 오로라. 아래 가장자리에 성에, 오른쪽 아래는 등불빛 */
-.t-frost i { background: radial-gradient(ellipse 75% 34% at 28% 104%, rgba(214, 224, 236, .62), transparent 72%),
+.t-frost i, .f-frost i { background: radial-gradient(ellipse 75% 34% at 28% 104%, rgba(214, 224, 236, .62), transparent 72%),
   radial-gradient(ellipse 55% 30% at 88% 106%, rgba(238, 210, 176, .55), transparent 72%),
   linear-gradient(174deg, transparent 22%, rgba(96, 232, 164, .5) 30%, rgba(96, 232, 164, .1) 44%, transparent 52%),
   linear-gradient(#08101d, #12203a 62%, #1b2638); }
 /* 벽에 난 아치 창 하나 */
-.t-loggia i { background: linear-gradient(#3a352e 78%, #1a1714 78%); }
-.t-loggia i::before { left: 27%; right: 27%; top: 15%; height: 63%; border-radius: 99px 99px 0 0; background: linear-gradient(#3b6ca6, #a6c6df 60%, #f1d8a4 76%, #51603f 78%); box-shadow: 0 0 0 2px #14120f; }
+.t-loggia i, .f-loggia i { background: linear-gradient(#3a352e 78%, #1a1714 78%); }
+.t-loggia i::before, .f-loggia i::before { left: 27%; right: 27%; top: 15%; height: 63%; border-radius: 99px 99px 0 0; background: linear-gradient(#3b6ca6, #a6c6df 60%, #f1d8a4 76%, #51603f 78%); box-shadow: 0 0 0 2px #14120f; }
 /* 한 점 투시의 방: 천장·벽·바닥이 가운데로 모이고, 끝에 상인방과 하늘 */
-.t-cielo i { background: conic-gradient(from -45deg at 50% 50%, #b4404d 0 90deg, #d98a99 90deg 180deg, #6c4352 180deg 270deg, #e9967c 270deg 360deg); }
-.t-cielo i::before { left: 31%; right: 31%; top: 27%; bottom: 31%; background: linear-gradient(#a8394a 0 30%, #7fb0de 30%, #cfdde8 82%, #e9e4e4); }
+.t-cielo i, .f-cielo i { background: conic-gradient(from -45deg at 50% 50%, #b4404d 0 90deg, #d98a99 90deg 180deg, #6c4352 180deg 270deg, #e9967c 270deg 360deg); }
+.t-cielo i::before, .f-cielo i::before { left: 31%; right: 31%; top: 27%; bottom: 31%; background: linear-gradient(#a8394a 0 30%, #7fb0de 30%, #cfdde8 82%, #e9e4e4); }
+/* 흰 회벽의 내리닫이 창: 밤색 창틀, 가운데 살, 하늘만 */
+.f-bianca i { background: linear-gradient(#5e2b13, #5e2b13) 50% 47% / 30% 4% no-repeat, linear-gradient(#2f6fbf, #8fbfe8) 50% 46% / 30% 46% no-repeat,
+  linear-gradient(#6e3519, #6e3519) 50% 46% / 38% 54% no-repeat, linear-gradient(#f3f2ee, #dedbd3); }
+/* 그늘진 녹빛 벽의 깊은 사각 창: 주황 문설주 사이로 하늘과 바다 */
+.f-ocra i { background: linear-gradient(90deg, #d0782e 0 16%, transparent 16% 84%, #d0782e 84%) 50% 52% / 46% 46% no-repeat,
+  linear-gradient(#4f86c6, #c4d8e8 66%, #3e6f8a 68%, #2d5670) 50% 52% / 46% 46% no-repeat, linear-gradient(#7e4428, #b46a3a 70%, #8a5233 70%); }
+/* 위쪽이 그늘진 붉은 벽의 아치 창 너머 바다 */
+.f-marina i { background: linear-gradient(#4a1d14 0 34%, #a0503e 34%); }
+.f-marina i::before { left: 32%; right: 32%; top: 20%; bottom: 16%; border-radius: 99px 99px 0 0; background: linear-gradient(#5f8fc4, #c9d9e6 50%, #ecc9a0 58%, #3d6f86 60%, #2c5468); box-shadow: -2px 0 0 #d9824f; }
 /* 흰 스튜디오의 보라색 차 */
 .t-viola i { background: url(wallpapers/viola.webp) 50% 62% / 210% auto no-repeat, #e2e1df; }
 /* Frost 창밖 사진: 작은 그림 (tools/make_frost_photos.py 가 만든다). 돌아가며는 첫 사진 위에 화살표 */
