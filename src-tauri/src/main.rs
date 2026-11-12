@@ -206,6 +206,23 @@ fn gallery_last(app: tauri::AppHandle) -> Option<serde_json::Value> {
     serde_json::from_str(&std::fs::read_to_string(path).ok()?).ok()
 }
 
+/// Gallery 의 할 일 액자에 내가 직접 적은 할 일과 내린 액자 ({ todos: [{ id, text, done }], hung: { todo: false, ... } }).
+/// WORKLOG 의 할 일과는 따로 앱 데이터 폴더에 둔다 (캐시가 아니라 지워지면 안 되는 것)
+#[tauri::command]
+fn gallery_notes(app: tauri::AppHandle) -> Option<serde_json::Value> {
+    let path = app.path().app_data_dir().ok()?.join("gallery-notes.json");
+    serde_json::from_str(&std::fs::read_to_string(path).ok()?).ok()
+}
+
+#[tauri::command]
+fn gallery_notes_save(app: tauri::AppHandle, notes: serde_json::Value) -> Result<(), String> {
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let (tmp, path) = (dir.join("gallery-notes.json.tmp"), dir.join("gallery-notes.json"));
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    std::fs::write(&tmp, notes.to_string()).map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, &path).map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 async fn media_control(action: String) {
     let _ = tauri::async_runtime::spawn_blocking(move || media::control(&action)).await;
@@ -304,7 +321,7 @@ fn main() {
             });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![today, set_check, place, news, weather, pins, open_link, start_wall, stop_wall, corner, get_config, save_config, find_place, open_path, now_playing, cover_art, gallery_last_save, gallery_last, media_control])
+        .invoke_handler(tauri::generate_handler![today, set_check, place, news, weather, pins, open_link, start_wall, stop_wall, corner, get_config, save_config, find_place, open_path, now_playing, cover_art, gallery_last_save, gallery_last, gallery_notes, gallery_notes_save, media_control])
         .build(tauri::generate_context!())
         .expect("tauri 실행 실패")
         .run(|_, event| match event {

@@ -7,6 +7,7 @@
 @font-face { font-family: 'Anton'; font-display: block; src: url(fonts/Anton.woff2) format('woff2'); }
 @font-face { font-family: 'Instrument Serif'; font-style: italic; font-display: block; src: url(fonts/InstrumentSerif-Italic.woff2) format('woff2'); }
 @font-face { font-family: 'Instrument Serif'; font-style: normal; font-display: block; src: url(fonts/InstrumentSerif.woff2) format('woff2'); }
+@font-face { font-family: 'Pretendard Variable'; font-weight: 45 920; font-display: block; src: url(fonts/PretendardVariable.woff2) format('woff2'); }   /* Gallery 글 카드의 한글 */
 @font-face { font-family: 'Plex Mono'; font-weight: 500; font-display: block; src: url(fonts/PlexMono-Medium.woff2) format('woff2'); }
 
 :root { --ease-out: cubic-bezier(.32, .72, 0, 1); --ease-in: cubic-bezier(1, 0, .68, .28); }

@@ -3,8 +3,10 @@ const $ = (id) => document.getElementById(id);
 const stage = $('stage');
 const more = $('more');
 
-// 열린 창 너비: 무대 너비 + 그림자 여유. 좌우 탭이 있는 테마는 무대가 더 넓다
-const openW = () => stage.offsetWidth + 60;
+// 열린 창 너비: 무대 너비 + 그림자 여유. 좌우 탭이 있는 테마는 무대가 더 넓다.
+// Gallery 는 둘레 액자에 누를 곳이 있어서 그 자리까지 덮는다 (gallery-frames.js)
+const framesSize = () => window.galleryFramesSize?.() || [0, 0];
+const openW = () => Math.max(stage.offsetWidth + 60, framesSize()[0]);
 const HIDDEN = [440, 64];         // 숨었을 때 창 크기: 알약이 내려올 자리만
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -297,7 +299,7 @@ let expanded = false;
 let busy = false;
 
 // 위 여백 24 + 패널 + 손잡이 32 + 그림자 32 (+ 펼쳤으면 확장 영역)
-const openHeight = () => 24 + $('wrap').offsetHeight + 32 + 32;
+const openHeight = () => Math.max(24 + $('wrap').offsetHeight + 32 + 32, framesSize()[1]);
 // 확장 영역은 화면 높이 안에서 스크롤된다
 const moreMax = () => Math.max(240, screen.height - openHeight() - 40);
 const fullHeight = () => {

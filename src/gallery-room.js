@@ -72,6 +72,16 @@ window.GALLERY_ROOM = (() => {
     return Object.assign(u, { uLamp: s, uWinX: l.winX, uBar: l.bar, uPaneN: l.panes, uPatch: [cx, cy], uPane: [(l.winX + cx - w / 2) * a, (l.winX + cx + w / 2) * a, y - h / 2, y + h / 2] });
   }
 
+  // 작은 액자마다 하나씩 더하는 핀 조명 (창빛에는 없다). at: 액자 가운데 [[x, y], ...] (m). 가운데 그림이 주인공이라 조금 약하고 넓다
+  function lightX(l, at) {
+    const n = l.kind < 2 ? Math.min(4, at.length) : 0, lamp = [], axis = [];
+    for (let i = 0; i < 4; i++) {
+      const [x, y] = at[i] || [0, 1.5], z = (l.lampH - y) * Math.tan(rad(l.aim));
+      lamp.push(x, l.lampH, z); axis.push(...unit([0, y - l.lampH, -z]));
+    }
+    return { uXLamp: { v: lamp, n: 3 }, uXAxis: { v: axis, n: 3 }, uXN: { int: n }, uXK: .3, uXBeam: rad(l.beam * 1.45) };
+  }
+
   // 벽 어느 자리에 오는 빛. L 에 빛이 오는 방향을 돌려준다. 받는 빛의 세기 = 돌려준 값 × max(n·L, 0)
   const glsl = `
 uniform int uKind;
@@ -79,15 +89,28 @@ uniform vec3 uLamp, uAxis, uLight, uRow;
 uniform float uBeam, uFlag, uWinX, uBar, uRowK;
 uniform vec2 uPaneN, uPatch, uRowCut;
 uniform vec4 uPane;
+uniform vec3 uXLamp[4], uXAxis[4];   // 가운데 둘레의 작은 액자마다 겨눈 핀 조명 (gallery.js 가 걸린 것만 켠다)
+uniform float uXK, uXBeam;
+uniform int uXN;
 float paneHash(vec2 p) { vec3 q = fract(p.xyx * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float paneNoise(vec2 p) {
   vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(paneHash(i), paneHash(i + vec2(1, 0)), f.x), mix(paneHash(i + vec2(0, 1)), paneHash(i + vec2(1, 1)), f.x), f.y);
 }
-float spotK(vec3 dir) {      // 조명에서 나가는 방향의 빛 세기: 부드러운 중심 + 반사갓이 흘리는 넓은 빛
-  float x = acos(clamp(dot(dir, uAxis), -1.0, 1.0)) / uBeam;
+float spotA(vec3 dir, vec3 axis, float beam) {      // 조명에서 나가는 방향의 빛 세기: 부드러운 중심 + 반사갓이 흘리는 넓은 빛
+  float x = acos(clamp(dot(dir, axis), -1.0, 1.0)) / beam;
   float flag = 1.0 - 0.85 * smoothstep(uFlag - 0.03, uFlag + 0.05, atan(-dir.z, -dir.y));   // 위쪽 가리개: 수직에서 uFlag 보다 눕는 빛을 줄인다
   return (exp(-0.693 * x * x) + 0.05 * exp(-0.077 * x * x)) * flag;
+}
+float spotK(vec3 dir) { return spotA(dir, uAxis, uBeam); }
+vec3 spotsX(vec3 P) {        // 작은 액자들의 핀 조명: 빛이 오는 방향 × 세기 (여럿이면 더해서 한 방향으로 본다)
+  vec3 acc = vec3(0.0);
+  for (int i = 0; i < 4; i++) {
+    if (i >= uXN) break;
+    vec3 v = uXLamp[i] - P; float r2 = dot(v, v); vec3 l = v * inversesqrt(r2);
+    acc += l * (uXK * spotA(-l, uXAxis[i], uXBeam) / r2);
+  }
+  return acc;
 }
 float pane(vec3 P) {         // 이 자리에서 해 쪽으로 간 선이 왼쪽 벽의 창을 지나면 1. 창살은 가는 띠, 가장자리는 창까지 거리만큼 번진다 (해의 시직경)
   float t = (-uWinX - P.x) / uLamp.x;
@@ -108,8 +131,9 @@ vec3 lightAt(vec3 P, out vec3 L) {
   vec3 v = uLamp - P; float r2 = dot(v, v);
   L = v * inversesqrt(r2);
   float k = spotK(-L) / r2;
-  if (uKind == 0) return uLight * k;
-  vec3 acc = k * L;          // 트랙: 아래를 보는 빛 원뿔이 벽을 잘라 위가 둥근 부채꼴이 되고, 조명에서 멀어지는 만큼 아래로 옅어진다
+  if (uKind == 0 && uXN == 0) return uLight * k;
+  vec3 acc = k * L + spotsX(P);
+  if (uKind == 0) { L = normalize(acc); return uLight * length(acc); }          // 트랙: 아래를 보는 빛 원뿔이 벽을 잘라 위가 둥근 부채꼴이 되고, 조명에서 멀어지는 만큼 아래로 옅어진다
   for (int i = -4; i <= 4; i++) {
     vec3 w = vec3(float(i) * uRow.x, uRow.y, uRow.z) - P;
     float s = inversesqrt(dot(w, w));
@@ -120,5 +144,5 @@ vec3 lightAt(vec3 P, out vec3 L) {
 }
 `;
 
-  return { ...parts, parts, find, pick, lightU, glsl };
+  return { ...parts, parts, find, pick, lightU, lightX, glsl };
 })();

@@ -231,19 +231,33 @@ void main() {
 
   // 방: uPass 0 = 벽의 빛(바닥 반사용, 반 해상도), 1 = 최종 그림
   const FS_ROOM = `uniform vec2 uRes, uFull;
-uniform float uS, uYh, uYf, uF, uEye, uDist, uBump, uPlaster, uWallOne, uHasArt, uDepth, uLip, uTile, uCells, uGloss, uBlurK, uExpo, uGrain, uVig, uSeed, uShadow, uSoft;
+uniform float uS, uYh, uYf, uF, uEye, uDist, uBump, uPlaster, uWallOne, uTile, uCells, uGloss, uBlurK, uExpo, uGrain, uVig, uSeed, uShadow, uSoft;
 uniform vec3 uAmb, uWallCol, uFloorTint;
-uniform vec4 uObj, uOpen, uArtR, uWallTile;
-uniform int uPass;
-uniform sampler2D uWall, uWallN, uFloor, uFloorR, uFrame, uArt, uRefl;
+uniform vec4 uWallTile;
+// 걸린 액자들 (0 = 가운데 그림, 그 뒤로 둘레의 것). 벽 위 자리 (m), 그림 자리 (액자 그림 안 0~1), 깊이·턱 깊이 (m)·종류 (0 그림, 1 글 카드),
+// 액자 그림·그림의 mip 단계 (최종 해상도에서 화면 1px 에 맞는 단계. 반복문 안이라 texture() 의 자동 단계를 쓰지 않는다)
+uniform vec4 uObjA[5], uArtRA[5];
+uniform vec3 uDLA[5];
+uniform vec2 uLodA[5];
+uniform int uN, uPass;
+uniform sampler2D uWall, uWallN, uFloor, uFloorR, uRefl, uFr0, uFr1, uFr2, uFr3, uFr4, uArt0, uArt1, uArt2, uArt3, uArt4;
 ${ROOM.glsl}
 
-vec2 fuv(vec2 p) { return vec2((p.x - uObj.x) / (uObj.z - uObj.x), (uObj.w - p.y) / (uObj.w - uObj.y)); }
+vec4 frL(int i, vec2 u, float l) {
+  if (i == 0) return textureLod(uFr0, u, l); if (i == 1) return textureLod(uFr1, u, l);
+  if (i == 2) return textureLod(uFr2, u, l); if (i == 3) return textureLod(uFr3, u, l); return textureLod(uFr4, u, l);
+}
+vec3 artL(int i, vec2 u, float l) {
+  if (i == 0) return textureLod(uArt0, u, l).rgb; if (i == 1) return textureLod(uArt1, u, l).rgb;
+  if (i == 2) return textureLod(uArt2, u, l).rgb; if (i == 3) return textureLod(uArt3, u, l).rgb; return textureLod(uArt4, u, l).rgb;
+}
+vec2 fuv(int i, vec2 p) { vec4 o = uObjA[i]; return vec2((p.x - o.x) / (o.z - o.x), (o.w - p.y) / (o.w - o.y)); }
 float box(vec2 u, vec4 r, float k) { vec2 a = smoothstep(r.xy - k, r.xy + k, u) * (1.0 - smoothstep(r.zw - k, r.zw + k, u)); return a.x * a.y; }
-float cover(vec2 u, float lod) {     // 액자+그림이 이 자리를 얼마나 덮나 (lod 만큼 흐리게). 액자 사진 밖으로 멀어지면 서서히 0
+float cover(int i, vec2 u, float lod) {     // 액자+그림이 이 자리를 얼마나 덮나 (lod 만큼 흐리게). 액자 사진 밖으로 멀어지면 서서히 0
   vec2 fade = smoothstep(vec2(-0.3), vec2(0.0), u) * smoothstep(vec2(1.3), vec2(1.0), u);
-  // 그림은 안쪽(uOpen)보다 조금 넓게(uArtR) 깔린다. 액자 사진의 구멍이 uOpen 보다 넓은 곳에서 그림자에 밝은 줄이 생기지 않게 uArtR 로 덮는다
-  return max(textureLod(uFrame, clamp(u, 0.0, 1.0), lod).a, box(u, uArtR, exp2(lod) / 1000.0)) * fade.x * fade.y;
+  if (fade.x * fade.y <= 0.0) return 0.0;
+  // 그림은 안쪽보다 조금 넓게(uArtRA) 깔린다. 액자 사진의 구멍이 안쪽보다 넓은 곳에서 그림자에 밝은 줄이 생기지 않게 그것으로 덮는다
+  return max(frL(i, clamp(u, 0.0, 1.0), lod).a, box(u, uArtRA[i], exp2(lod) / 1000.0)) * fade.x * fade.y;
 }
 
 vec3 wall(vec2 p) {
@@ -257,9 +271,10 @@ vec3 wall(vec2 p) {
   vec3 alb = uWallCol * (1.0 + (det - 0.5) * 2.4 * uPlaster);
   vec3 L, D = lightAt(P, L);
   float sh = 1.0, ao = 1.0;
-  if (uHasArt > 0.5) {
-    sh = 1.0 - uShadow * cover(fuv(p + L.xy * (uDepth / L.z)), uSoft);   // 액자가 드리운 그림자 (길이 = 깊이 × 빛의 기울기)
-    ao = 1.0 - 0.5 * cover(fuv(p), 6.0);                            // 액자 둘레는 방의 빛도 덜 받는다
+  for (int i = 0; i < 5; i++) {
+    if (i >= uN) break;
+    sh *= 1.0 - uShadow * cover(i, fuv(i, p + L.xy * (uDLA[i].x / L.z)), uSoft);   // 액자가 드리운 그림자 (길이 = 깊이 × 빛의 기울기)
+    ao *= 1.0 - (uDLA[i].z > 0.5 ? 0.25 : 0.5) * cover(i, fuv(i, p), 6.0);        // 액자 둘레는 방의 빛도 덜 받는다 (얇은 글 카드는 덜)
   }
   vec3 amb = uAmb * ao * (1.2 - 0.45 * smoothstep(0.0, 4.5, p.y)) + bounce(P) * ao;   // 바닥에서 튄 빛이 아래쪽 벽을 조금 더 밝힌다
   vec3 c = alb * (D * max(dot(n, L), 0.0) * sh + amb);
@@ -267,22 +282,31 @@ vec3 wall(vec2 p) {
 }
 
 vec3 framed(vec2 p, vec3 c) {
-  vec2 u = fuv(p);
-  if (any(lessThan(u, vec2(0.0))) || any(greaterThan(u, vec2(1.0)))) return c;
-  vec3 L, D = lightAt(vec3(p, uDepth), L), E = D * max(L.z, 0.0);
-  float ia = box(u, uArtR, 0.0004);
-  if (ia > 0.0) {
-    vec2 au = (u - uArtR.xy) / (uArtR.zw - uArtR.xy);
-    vec3 a = lin(texture(uArt, vec2(au.x, 1.0 - au.y)).rgb);
-    float sh = 1.0 - 0.85 * textureLod(uFrame, fuv(p + L.xy * (uLip / L.z)), 2.0).a;   // 액자 턱이 그림에 드리운 그림자
-    float ao = 1.0 - 0.4 * textureLod(uFrame, u, 4.5).a;
-    c = mix(c, a * (E * sh + (uAmb + bounce(vec3(p, uDepth))) * ao), ia);
-  }
-  vec4 f = texture(uFrame, u);
-  if (f.a > 0.002) {
-    vec3 fc = lin(f.rgb / f.a);
-    float hi = smoothstep(0.3, 0.85, luma(fc));
-    c = mix(c, fc * 0.78 * (E * (1.0 + 0.35 * hi) + uAmb + bounce(vec3(p, uDepth))), f.a);    // 금박은 사진에서 밝은 곳(빛을 받는 면)이 조금 더 번쩍인다
+  float pl = log2(uFull.x / uRes.x);      // 반 해상도(바닥 반사용)에서는 한 단계 더 흐리게
+  for (int i = 0; i < 5; i++) {
+    if (i >= uN) break;
+    vec2 u = fuv(i, p);
+    if (any(lessThan(u, vec2(0.0))) || any(greaterThan(u, vec2(1.0)))) continue;
+    vec3 dl = uDLA[i]; vec4 ar = uArtRA[i]; vec2 lo = uLodA[i] + pl;
+    vec3 L, D = lightAt(vec3(p, dl.x), L), E = D * max(L.z, 0.0), amb = uAmb + bounce(vec3(p, dl.x));
+    float ia = box(u, ar, 0.0004);
+    if (ia > 0.0) {
+      vec2 au = (u - ar.xy) / (ar.zw - ar.xy);
+      vec3 a = lin(artL(i, vec2(au.x, 1.0 - au.y), lo.y));
+      float sh = 1.0 - 0.85 * frL(i, fuv(i, p + L.xy * (dl.y / L.z)), 2.0).a;   // 액자 턱이 그림에 드리운 그림자
+      float ao = 1.0 - 0.4 * frL(i, u, 4.5).a;
+      c = mix(c, a * (E * sh + amb * ao), ia);
+    }
+    vec4 f = frL(i, u, lo.x);
+    if (f.a > 0.002) {
+      vec3 fc = lin(f.rgb / f.a);
+      if (dl.z > 0.5) c = mix(c, fc * (E + amb), f.a);                      // 글 카드: 종이와 먹은 빛을 그대로 받는다
+      else {
+        float hi = smoothstep(0.3, 0.85, luma(fc));
+        c = mix(c, fc * 0.78 * (E * (1.0 + 0.35 * hi) + amb), f.a);        // 금박은 사진에서 밝은 곳(빛을 받는 면)이 조금 더 번쩍인다
+      }
+    }
+    return c;
   }
   return c;
 }
@@ -324,7 +348,7 @@ void main() {
   if (uPass == 0 || fr.y < uYf) {
     vec2 p = vec2((fr.x - 0.5 * uFull.x) / uS, uEye + (uYh - fr.y) / uS);
     c = wall(p);
-    if (uHasArt > 0.5) c = framed(p, c);
+    if (uN > 0) c = framed(p, c);
   } else c = floorC(fr);
   if (uPass == 0) { o = vec4(c, 1.0); return; }
   vec2 e = (fr / uFull - vec2(0.5, 0.55)) * vec2(uFull.x / uFull.y, 1.0);
@@ -351,7 +375,7 @@ void main() {
     gl.linkProgram(p);
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
     const loc = {};
-    for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const u = gl.getActiveUniform(p, i); loc[u.name] = gl.getUniformLocation(p, u.name); }
+    for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const u = gl.getActiveUniform(p, i); loc[u.name.replace(/\[0\]$/, '')] = gl.getUniformLocation(p, u.name); }   // 배열은 첫 칸 자리로 통째로 올린다
     return { p, loc };
   }
   function imgTex(img, { premul = false, wrap = gl.REPEAT, aniso = 0 } = {}) {
@@ -388,6 +412,7 @@ void main() {
       if (val instanceof WebGLTexture) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, val); gl.uniform1i(l, unit++); }
       else if (typeof val === 'number') gl.uniform1f(l, val);
       else if (typeof val === 'object' && 'int' in val) gl.uniform1i(l, val.int);
+      else if (typeof val === 'object' && 'v' in val) gl[`uniform${val.n}fv`](l, val.v);   // 배열: { v: 펼친 값, n: 칸마다 개수 }
       else gl[`uniform${val.length}fv`](l, val);
     }
     gl.bindVertexArray(vao);
@@ -537,33 +562,224 @@ void main() {
     // 테두리가 넓은 액자는 크게 키우면 위젯 밑으로 들어간다: 위 끝(yTop)과 바닥 틈 사이에 들도록 줄이고, 가운데(hy)를 낮춰 건다
     const yTop = GT.hang + (GT.centre - GT.clear) / GT.scale;
     const mpp = Math.min(Math.sqrt(GT.area / (ow * oh)), (yTop - GT.floorGap) / fr.h);
-    const cx = (ox0 + ox1) / 2, cy = (oy0 + oy1) / 2;
-    const hy = Math.min(GT.hang, yTop - cy * mpp);
+    const hy = Math.min(GT.hang, yTop - (oy0 + oy1) / 2 * mpp);
+    const f = placeFr(fr, mpp, 0, hy, S);
+    return Object.assign(L, { uObj: f.obj, uArtR: f.artR, uDepth: f.dl[0], uLip: f.dl[1], artPx: f.artPx, sizeM: f.sizeM, mpp });
+  }
+  // 액자 하나를 벽에 놓는다: 안쪽 가운데가 (ox, oy) (m), 액자 사진 1px 이 mpp (m)
+  function placeFr(fr, mpp, ox, oy, S) {
+    const [ox0, oy0, ox1, oy1] = fr.open, ow = ox1 - ox0, oh = oy1 - oy0, cx = (ox0 + ox1) / 2, cy = (oy0 + oy1) / 2;
     const border = Math.min(ox0, oy0, fr.w - ox1, fr.h - oy1) * mpp;
-    const depth = Math.max(.035, Math.min(.11, border * .55));
-    const bleed = .012;
-    return Object.assign(L, {
-      uObj: [-cx * mpp, hy - (fr.h - cy) * mpp, (fr.w - cx) * mpp, hy + cy * mpp],
-      uOpen: [ox0 / fr.w, oy0 / fr.h, ox1 / fr.w, oy1 / fr.h],
-      uArtR: [(ox0 - bleed * ow) / fr.w, (oy0 - bleed * oh) / fr.h, (ox1 + bleed * ow) / fr.w, (oy1 + bleed * oh) / fr.h],
-      uDepth: depth, uLip: depth * .4, artPx: oh * mpp * S * Math.max(1, ow / oh), sizeM: [ow * mpp, oh * mpp],
-    });
+    const depth = Math.max(.035, Math.min(.11, border * .55)), bleed = .012;
+    return {
+      obj: [ox - cx * mpp, oy - (fr.h - cy) * mpp, ox + (fr.w - cx) * mpp, oy + cy * mpp],
+      artR: [(ox0 - bleed * ow) / fr.w, (oy0 - bleed * oh) / fr.h, (ox1 + bleed * ow) / fr.w, (oy1 + bleed * oh) / fr.h],
+      dl: [depth, depth * .4, 0], sizeM: [ow * mpp, oh * mpp], artPx: oh * mpp * S * Math.max(1, ow / oh),
+    };
   }
 
-  function room(W, H, lit) {
-    const fr = cover?.frame || null;
-    const L = layout(W, H, fr);
-    const has = !!(fr && art && frameTex);
+  // --- 둘레의 액자 넷 ---------------------------------------------------------------------------------
+  // 위에 최근 곡 둘(왼쪽이 바로 전 곡), 왼쪽에 할 일, 오른쪽에 재생 정보. 글 카드는 실제 비율보다 크게 건다 (화면에서 글씨가 읽히게).
+  // 위젯 창이 이 자리에 누를 곳을 두므로(gallery-frames.js) 화면 자리를 'gallery-frames' 로 알려 준다
+  const EX = window.galleryExtra = Object.assign({
+    card: [1.6, 1.95], cardGap: .72,                   // 글 카드 바깥 크기·가운데 그림과의 틈 (m)
+    recentArea: .3, recentGap: .3, recentSp: .42,      // 최근 곡 그림(액자 안쪽) 넓이 (m²), 가운데 액자 위 틈, 둘 사이 (m)
+    text: .2,                                          // 위쪽 붓글씨 아래 끝 (화면 높이 비율). 최근 곡 액자 위 끝은 이 아래
+    icons: 150,                                        // 바탕화면 아이콘 자리 (CSS px). 왼쪽 카드가 여기 닿으면 줄인다
+  }, window.GALLERY_EXTRA || {});
+  const SLOTS = ['todo', 'info', 'r1', 'r2'];
+  let notes = { todos: [], hung: {} };                 // 위젯이 적는 할 일과 내린 액자 (앱 데이터의 gallery-notes.json)
+  const isHung = (id) => notes.hung?.[id] !== false;
+  let recent = [];                                     // 지난 곡 둘 [{ key, title, artist, app, src }] (gallery-last.json 에 같이 둔다)
+  const recentC = [null, null], recentArt = [null, null];
+  let now = null;                                      // 마지막으로 받은 재생 정보 (재생 정보 카드)
+  const frameTexes = new Map();                        // 액자 사진 파일 → 텍스처 (가운데와 최근 곡이 같이 쓴다)
+  let cards = {};                                      // 글 카드 { id: { tex, sig } }
+
+  async function frameTexOf(file) {
+    if (!frameTexes.has(file)) frameTexes.set(file, imgTex(await load(`textures/gallery/frames/${file}`), { premul: true, wrap: gl.CLAMP_TO_EDGE }));
+    return frameTexes.get(file);
+  }
+  // 최근 곡 커버를 읽고 액자를 고른다 (그림 자리를 정하려면 액자가 먼저 있어야 한다)
+  async function prepRecent() {
+    for (let i = 0; i < 2; i++) {
+      const r = recent[i];
+      if (!r) { recentC[i] = null; continue; }
+      if (recentC[i]?.key === r.key) continue;
+      try { recentC[i] = Object.assign(await prepare(r.src, r.key), r); } catch { recentC[i] = null; }
+    }
+  }
+
+  // 다섯 자리 (m) 와 화면 자리. 가운데 그림이 없으면 빈 벽에 그만한 자리를 두고 둘레를 정한다
+  function geometry(W, H) {
+    const L = layout(W, H, cover?.frame || null), S = L.uS, dpr = W / innerWidth;
+    const M = L.uObj || [-.78, GT.hang - .52, .78, GT.hang + .52];
+    const cy = (M[1] + M[3]) / 2, slot = {};
+    // 글 카드: 왼쪽 카드가 아이콘 자리에 닿으면 카드와 틈을 같이 줄인다
+    const room = (W / 2 - EX.icons * dpr) / S + M[0];
+    const k = Math.min(1, room / (EX.cardGap + EX.card[0]));
+    const [cw, ch] = EX.card.map((v) => v * k), gap = EX.cardGap * k;
+    slot.todo = { obj: [M[0] - gap - cw, cy - ch / 2, M[0] - gap, cy + ch / 2], dl: [.03, .012, 1], card: true };
+    slot.info = { obj: [M[2] + gap, cy - ch / 2, M[2] + gap + cw, cy + ch / 2], dl: [.03, .012, 1], card: true };
+    // 최근 곡: 가운데 액자 위. 위 끝이 붓글씨 아래로 오게 (넘치면 줄인다)
+    const bottom = M[3] + EX.recentGap, top = GT.eye + (L.uYh - EX.text * H) / S;
+    for (let i = 0; i < 2; i++) {
+      const c = recentC[i], id = `r${i + 1}`, side = i === 0 ? -1 : 1;
+      if (!c) {                                        // 아직 없으면 그만한 빈 자리 (다시 걸 곳)
+        const w = Math.min(.8, top - bottom);
+        slot[id] = { obj: side < 0 ? [-EX.recentSp / 2 - w, bottom, -EX.recentSp / 2, bottom + w] : [EX.recentSp / 2, bottom, EX.recentSp / 2 + w, bottom + w], empty: true };
+        continue;
+      }
+      const fr = c.frame, [ox0, oy0, ox1, oy1] = fr.open, cx = (ox0 + ox1) / 2, cyF = (oy0 + oy1) / 2;
+      const mpp = Math.min(Math.sqrt(EX.recentArea / ((ox1 - ox0) * (oy1 - oy0))), (top - bottom) / fr.h);
+      const ox = side < 0 ? -EX.recentSp / 2 - (fr.w - cx) * mpp : EX.recentSp / 2 + cx * mpp;
+      slot[id] = Object.assign(placeFr(fr, mpp, ox, bottom + (fr.h - cyF) * mpp, S), { c, i, mpp });
+    }
+    // 화면 자리 (CSS px, 화면 왼쪽 위부터)
+    const css = (o) => { const x0 = (W / 2 + o[0] * S) / dpr, x1 = (W / 2 + o[2] * S) / dpr, y0 = (L.uYh - (o[3] - GT.eye) * S) / dpr, y1 = (L.uYh - (o[1] - GT.eye) * S) / dpr; return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; };
+    for (const id of SLOTS) Object.assign(slot[id], { id, on: isHung(id), css: css(slot[id].obj) });
+    return { L, S, dpr, slot };
+  }
+
+  // --- 글 카드: 얇은 흑단 액자에 흰 매트, 그 위에 먹으로 쓴 글. 2D 캔버스로 그려 액자 그림처럼 벽의 빛을 받게 한다 -----------
+  const fmt = (t) => {             // 3:42, 한 시간이 넘으면 6:02:11
+    t = Math.round(t || 0);
+    if (t <= 0) return '';
+    const p = (n) => String(n).padStart(2, '0'), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60;
+    return h ? `${h}:${p(m)}:${p(t % 60)}` : `${m}:${p(t % 60)}`;
+  };
+  function cardData(id) {
+    if (id === 'todo') return { items: (notes.todos || []).map((t) => ({ text: t.text, done: !!t.done })) };
+    const np = now || (cover ? { title: cover.title, artist: cover.artist, app: cover.app, last: true } : null);
+    if (!np) return { state: 'Nothing playing' };
+    return { state: np.last ? 'Last played' : np.playing ? 'Now playing' : 'Paused', title: np.title || '', artist: np.artist || '', app: np.app || '', dur: fmt(np.duration) };
+  }
+  function ellipsis(g, t, w) {
+    if (g.measureText(t).width <= w) return t;
+    while (t.length > 1 && g.measureText(`${t}…`).width > w) t = t.slice(0, -1);
+    return `${t.trimEnd()}…`;
+  }
+  function wrapLines(g, t, w, max) {           // 띄어쓰기에서 먼저 끊고, 안 되면 글자에서. max 줄을 넘으면 끝에 …
+    const out = []; let line = '';
+    for (const word of t.split(/(\s+)/)) {
+      const test = line + word;
+      if (g.measureText(test).width <= w || !line) { line = test; continue; }
+      out.push(line.trim()); line = word.trimStart();
+    }
+    if (line) out.push(line.trim());
+    const fixed = out.flatMap((l) => {             // 한 단어가 칸보다 길면 글자에서 끊는다
+      if (g.measureText(l).width <= w) return [l];
+      const parts = []; let cur = '';
+      for (const ch of l) { if (g.measureText(cur + ch).width > w && cur) { parts.push(cur); cur = ch; } else cur += ch; }
+      return cur ? [...parts, cur] : parts;
+    });
+    if (fixed.length > max) { fixed.length = max; fixed[max - 1] = ellipsis(g, `${fixed[max - 1]}…`, w); }
+    return fixed;
+  }
+  function drawCard(id, w, h, S, d) {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d'), u = S / 10;      // u = 벽 위 10cm 의 px
+    const fw = Math.max(3, .045 * S);              // 흑단 테두리
+    g.fillStyle = '#16120f'; g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(255, 236, 205, .1)'; g.fillRect(0, 0, w, fw * .28); g.fillRect(0, 0, fw * .28, h);   // 위·왼쪽 모서리가 빛을 받는다
+    g.fillStyle = '#c2b7a2'; g.fillRect(fw, fw, w - 2 * fw, h - 2 * fw);                                      // 매트
+    const sh = g.createLinearGradient(0, fw, 0, fw + u * .5); sh.addColorStop(0, 'rgba(40, 28, 16, .28)'); sh.addColorStop(1, 'rgba(40, 28, 16, 0)');
+    g.fillStyle = sh; g.fillRect(fw, fw, w - 2 * fw, u * .5);                                                  // 테두리 턱이 매트 위쪽에 드리운 그늘
+    let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < w * h / 90; i++) { g.fillStyle = `rgba(${rnd() < .5 ? '60,45,30' : '255,250,240'}, ${.03 + rnd() * .03})`; g.fillRect(fw + rnd() * (w - 2 * fw), fw + rnd() * (h - 2 * fw), 1.2, 1.2); }   // 종이 결
+    const px = fw + 1.25 * u, inner = w - 2 * px;
+    let y = fw + 1.55 * u;
+    const head = (t) => {
+      g.font = `700 ${.72 * u}px 'Archivo Wide', sans-serif`; g.fontStretch = 'ultra-expanded'; g.letterSpacing = `${.2 * u}px`;
+      g.fillStyle = '#7a6c5c'; g.textBaseline = 'alphabetic'; g.fillText(t.toUpperCase(), px, y);
+      g.letterSpacing = '0px'; g.fontStretch = 'normal';
+      y += .55 * u; g.fillStyle = 'rgba(90, 74, 58, .35)'; g.fillRect(px, y, inner, Math.max(1, .03 * u)); y += 1.15 * u;
+    };
+    const data = cardData(id);
+    if (id === 'todo') {
+      head('To do');
+      const items = data.items, lh = 1.62 * u, bottom = h - fw - 1.1 * u, fit = Math.max(1, Math.floor((bottom - y + .4 * u) / lh));
+      if (!items.length) { g.font = `italic ${1.05 * u}px 'Instrument Serif', 'Pretendard Variable', serif`; g.fillStyle = '#a2988a'; g.fillText('Nothing to do yet', px, y + .55 * u); }
+      const show = items.length > fit ? items.slice(0, fit - 1) : items;
+      g.font = `450 ${.98 * u}px 'Pretendard Variable', sans-serif`;
+      for (const it of show) {
+        const bx = px, by = y - .72 * u, bs = .62 * u;
+        g.strokeStyle = it.done ? 'rgba(80, 66, 52, .45)' : 'rgba(43, 36, 30, .8)'; g.lineWidth = Math.max(1, .07 * u);
+        g.strokeRect(bx, by, bs, bs);
+        if (it.done) { g.beginPath(); g.moveTo(bx + bs * .18, by + bs * .52); g.lineTo(bx + bs * .42, by + bs * .78); g.lineTo(bx + bs * .86, by + bs * .2); g.stroke(); }
+        const tx = px + 1.05 * u, t = ellipsis(g, it.text, inner - 1.05 * u);
+        g.fillStyle = it.done ? '#9b9184' : '#2a241e'; g.fillText(t, tx, y);
+        if (it.done) { g.fillStyle = 'rgba(110, 96, 80, .7)'; g.fillRect(tx, y - .33 * u, g.measureText(t).width, Math.max(1, .06 * u)); }
+        y += lh;
+      }
+      if (show.length < items.length) { g.font = `600 ${.7 * u}px 'Pretendard Variable', sans-serif`; g.fillStyle = '#8a7f71'; g.fillText(`+${items.length - show.length} more`, px + 1.05 * u, y); }
+    } else {
+      head(data.state);
+      if (data.title) {
+        g.font = `italic ${1.9 * u}px 'Instrument Serif', 'Pretendard Variable', serif`; g.fillStyle = '#221d18';
+        for (const l of wrapLines(g, data.title, inner, 3)) { y += 1.25 * u; g.fillText(l, px, y); y += .7 * u; }
+        y += .6 * u;
+        g.font = `500 ${1.05 * u}px 'Pretendard Variable', sans-serif`; g.fillStyle = '#3b332b';
+        for (const l of wrapLines(g, data.artist, inner, 2)) { g.fillText(l, px, y); y += 1.45 * u; }
+        const meta = [data.app, data.dur].filter(Boolean).join('  ·  ');
+        if (meta) {
+          y = Math.max(y + .3 * u, h - fw - 1.5 * u);
+          g.fillStyle = 'rgba(90, 74, 58, .35)'; g.fillRect(px, y - 1.25 * u, inner, Math.max(1, .03 * u));
+          g.font = `600 ${.74 * u}px 'Pretendard Variable', sans-serif`; g.letterSpacing = `${.06 * u}px`; g.fillStyle = '#7a6c5c';
+          g.fillText(meta, px, y); g.letterSpacing = '0px';
+        }
+      }
+    }
+    return c;
+  }
+  async function ensureCard(sl) {
+    const w = Math.max(8, Math.round((sl.obj[2] - sl.obj[0]) * sl.S)), h = Math.max(8, Math.round((sl.obj[3] - sl.obj[1]) * sl.S));
+    const sig = JSON.stringify([w, h, cardData(sl.id)]);
+    if (cards[sl.id]?.sig === sig) return cards[sl.id].tex;
+    await Promise.all(['450 20px "Pretendard Variable"', '700 20px "Archivo Wide"', 'italic 20px "Instrument Serif"'].map((f) => document.fonts.load(f).catch(() => {})));
+    const c = drawCard(sl.id, w, h, sl.S);
+    if (cards[sl.id]) gl.deleteTexture(cards[sl.id].tex);
+    cards[sl.id] = { tex: imgTex(c, { wrap: gl.CLAMP_TO_EDGE }), sig };
+    c.width = c.height = 0;
+    return cards[sl.id].tex;
+  }
+  // 걸 것 목록: 가운데 그림 + 둘레에서 걸려 있고 보일 것이 있는 것
+  async function hangList(G) {
+    const { L, S, slot } = G, list = [];
+    const lg = (a, b) => Math.max(0, Math.log2(a / Math.max(1, b)));
+    if (cover && art && frameTex) list.push({ obj: L.uObj, artR: L.uArtR, dl: [L.uDepth, L.uLip, 0], fr: frameTex, art: art.tex,
+      lod: [lg(cover.frame.w, (L.uObj[2] - L.uObj[0]) * S), lg(art.px, Math.max(...L.sizeM) * S)] });
+    for (const id of SLOTS) {
+      const sl = slot[id];
+      if (!sl.on || sl.empty) continue;
+      if (sl.card) { list.push({ obj: sl.obj, artR: [0, 0, 0, 0], dl: sl.dl, fr: await ensureCard(Object.assign(sl, { S })), art: T.none, lod: [0, 0] }); continue; }
+      const a = recentArt[sl.i], fr = await frameTexOf(sl.c.frame.file);
+      list.push({ obj: sl.obj, artR: sl.artR, dl: sl.dl, fr, art: a.tex, lod: [lg(sl.c.frame.w, (sl.obj[2] - sl.obj[0]) * S), lg(a.px, Math.max(...sl.sizeM) * S)] });
+    }
+    return list;
+  }
+  // 위젯에 화면 자리를 알린다 (누를 곳·Hang 밑그림). lamps: 둘레 핀 조명이 겨누는 곳 (붓글씨도 같은 빛을 받게)
+  let framesMsg = null;
+  function sendFrames(G) {
+    const slots = Object.fromEntries(SLOTS.map((id) => { const sl = G.slot[id]; return [id, { ...sl.css, on: sl.on, has: !sl.empty }]; }));
+    framesMsg = { slots, lamps: G.lamps, w: innerWidth, h: innerHeight };
+    window.__galleryFrames = framesMsg;
+    events?.emit('gallery-frames', framesMsg);
+  }
+
+  function room(W, H, lit, G, list) {
+    const L = G.L;
     const wl = ROOM.find('wall', sel.wall), fl = ROOM.find('floor', sel.floor), li = ROOM.find('light', sel.light);
     const u = Object.assign({}, L, ROOM.lightU(li, lit, GT.hang), {
-      uFull: [W, H], uHasArt: has ? 1 : 0, uShadow: li.shadow, uSoft: li.soft,
+      uFull: [W, H], uShadow: li.shadow, uSoft: li.soft,
       uWallCol: ROOM.find('paint', sel.paint).rgb, uWallTile: [...wl.tile, ...wl.off], uWallOne: wl.one, uBump: wl.bump, uPlaster: wl.plaster,
       uTile: fl.tile, uCells: fl.cells, uFloorTint: fl.tint, uGloss: fl.gloss, uBlurK: fl.blur,
       uExpo: li.exposure, uGrain: GT.grain, uVig: li.vignette, uSeed: Math.random() * 100,
       uWall: T.wall, uWallN: T.wallN, uFloor: T.floor, uFloorR: T.floorR,
-      uFrame: has ? frameTex : T.none, uArt: has ? art.tex : T.none,
-    });
-    if (!has) Object.assign(u, { uObj: [0, 0, 0, 0], uOpen: [0, 0, 0, 0], uArtR: [0, 0, 0, 0], uDepth: .05, uLip: .02 });
+    }, ROOM.lightX(li, G.lamps));
+    const col = (f, k, n) => ({ v: Array.from({ length: 5 }, (_, i) => list[i]?.[k] || Array(n).fill(0)).flat(), n });
+    Object.assign(u, { uN: { int: list.length }, uObjA: col(0, 'obj', 4), uArtRA: col(0, 'artR', 4), uDLA: col(0, 'dl', 3), uLodA: col(0, 'lod', 2) });
+    for (let i = 0; i < 5; i++) { u[`uFr${i}`] = list[i]?.fr || T.none; u[`uArt${i}`] = list[i]?.art || T.none; }
     const half = target(Math.ceil(W / 2), Math.ceil(H / 2), gl.RGBA16F, true);
     run(P.room, half, Object.assign({}, u, { uRes: [half.w, half.h], uPass: { int: 0 }, uRefl: T.none }));
     gl.bindTexture(gl.TEXTURE_2D, half.t); gl.generateMipmap(gl.TEXTURE_2D);
@@ -593,18 +809,26 @@ void main() {
       await ensureMaterials();
       const dpr = devicePixelRatio || 1, W = Math.round(innerWidth * dpr), H = Math.round(innerHeight * dpr);
       if (cover) {
-        if (frameFile !== cover.frame.file) {
-          const img = await load(`textures/gallery/frames/${cover.frame.file}`);
-          if (frameTex) gl.deleteTexture(frameTex);
-          frameTex = imgTex(img, { premul: true, wrap: gl.CLAMP_TO_EDGE }); frameFile = cover.frame.file;
-        }
+        frameTex = await frameTexOf(cover.frame.file); frameFile = cover.frame.file;
         const want = layout(W, H, cover.frame).artPx;
         if (!art || art.key !== cover.key || art.style !== cover.style.id || Math.abs(art.px - Math.max(256, Math.min(1024, Math.round(want * 2)))) > 64) {
           if (art) gl.deleteTexture(art.tex);
           art = paint(cover, want);
         }
       }
-      show(room(W, H, lit));
+      await prepRecent();
+      const G = geometry(W, H);
+      for (let i = 0; i < 2; i++) {                    // 최근 곡 그림 (곡마다 한 번 그려 둔다)
+        const sl = G.slot[`r${i + 1}`];
+        if (!sl.c || !sl.on) continue;
+        const px = Math.max(256, Math.min(1024, Math.round(sl.artPx * 2)));
+        const a = recentArt[i];
+        if (!a || a.key !== sl.c.key || a.style !== sl.c.style.id || Math.abs(a.px - px) > 64) { if (a) gl.deleteTexture(a.tex); recentArt[i] = paint(sl.c, sl.artPx); }
+      }
+      G.lamps = SLOTS.map((id) => G.slot[id]).filter((sl) => sl.on && !sl.empty).map((sl) => [(sl.obj[0] + sl.obj[2]) / 2, (sl.obj[1] + sl.obj[3]) / 2]);
+      const list = await hangList(G);
+      show(room(W, H, lit, G, list));
+      sendFrames(G);
       if (cover) sendLabel(W, H);
     } catch (e) { console.error('gallery', e); }
     finally { busy = false; }
@@ -622,7 +846,8 @@ void main() {
     if (active() || !gl) return;
     scene.querySelectorAll('canvas').forEach((c) => { c.remove(); c.width = c.height = 0; });
     gl.getExtension('WEBGL_lose_context')?.loseContext();
-    gl = null; cv.width = cv.height = 0; cv = null; art = null; frameTex = null; frameFile = ''; T = {};   // 벽·바닥 그림도 GL 과 같이 사라진다
+    gl = null; cv.width = cv.height = 0; cv = null; art = null; frameTex = null; frameFile = ''; T = {};
+    frameTexes.clear(); cards = {}; recentArt[0] = recentArt[1] = null;   // 텍스처는 GL 과 같이 사라진다   // 벽·바닥 그림도 GL 과 같이 사라진다
   }
 
   // --- 작품 라벨: 위젯의 음악 탭(gallery-tab.js)이 미술관 작품 라벨처럼 보여 준다 -----------------------------------
@@ -687,7 +912,10 @@ void main() {
     draw();
   }
   events?.listen('gallery-room', (e) => setRoom(e.payload));
-  events?.listen('gallery-ask', () => label && events.emit('gallery-label', label));
+  events?.listen('gallery-ask', () => { if (label) events.emit('gallery-label', label); if (framesMsg) events.emit('gallery-frames', framesMsg); });
+  // 위젯에서 할 일을 적거나 액자를 내리고 걸면 (gallery-frames.js)
+  function setNotes(n) { notes = { todos: n?.todos || [], hung: n?.hung || {} }; draw(); }
+  events?.listen('gallery-notes', (e) => setNotes(e.payload));
 
   // --- 곡 ---------------------------------------------------------------------------------------------
 
@@ -703,17 +931,25 @@ void main() {
     let next;
     try { next = await prepare(src, np.key); } catch { return; }
     if (my !== seq) return;
-    cover = Object.assign(next, { title: np.title || '', artist: np.artist || '', app: np.app || '' });
-    // 건 그림째 앱 캐시에 적어 둔다 (큰 커버를 못 찾아 썸네일을 건 곡도 다시 켤 때 그대로 걸리게)
-    if (invoke) invoke('gallery_last_save', { last: { key: np.key, title: np.title || '', artist: np.artist || '', app: np.app || '', src } }).catch(() => {});
+    if (cover && cover.key !== np.key && cover.src) {   // 걸려 있던 곡이 최근 곡 맨 앞으로
+      const was = { key: cover.key, title: cover.title, artist: cover.artist, app: cover.app, src: cover.src };
+      recent = [was, ...recent.filter((r) => r.key !== was.key)];
+    }
+    recent = recent.filter((r) => r.key !== np.key).slice(0, 2);
+    cover = Object.assign(next, { title: np.title || '', artist: np.artist || '', app: np.app || '', src });
+    // 건 그림째 앱 캐시에 적어 둔다 (큰 커버를 못 찾아 썸네일을 건 곡도 다시 켤 때 그대로 걸리게). 최근 곡 둘도 같이
+    if (invoke) invoke('gallery_last_save', { last: { key: np.key, title: np.title || '', artist: np.artist || '', app: np.app || '', src, recent } }).catch(() => {});
     draw();
   }
   function update(np) {
+    const info = (x) => x && [x.key, x.playing, Math.round(x.duration || 0)].join('|');
+    const infoChanged = info(np) !== info(now);
+    now = np;
     const l = !np ? GT.dimIdle : np.playing ? 1 : GT.dimPaused;
     const changed = l !== lit;
     lit = l;
     if (np && (np.key !== key || (np.thumb && !thumbed))) { key = np.key; thumbed = !!np.thumb; hang(np); }
-    if (changed) draw();       // 커버가 아직 없어 hang 이 그냥 돌아와도 조명은 바뀐다
+    if (changed || (infoChanged && np?.key === key && thumbed)) draw();       // 커버가 아직 없어 hang 이 그냥 돌아와도 조명은 바뀐다. 길이를 늦게 알려 주면 재생 정보만 다시
   }
   async function poll() {
     if (active() && !document.body.classList.contains('paused')) {
@@ -738,14 +974,21 @@ void main() {
         let old = null; try { old = JSON.parse(localStorage.getItem('gallery-last')); } catch {}
         if (old && (old.title || old.artist)) last = { ...old, src: await invoke('cover_art', { title: old.title || '', artist: old.artist || '', thumb: null }).catch(() => null) };
       }
-      if (!last?.src || cover || key) return;
+      if (Array.isArray(last?.recent) && !recent.length) recent = last.recent.filter((r) => r?.src).slice(0, 2);
+      if (!last?.src || cover || key) { if (recent.length) draw(); return; }
       const next = await prepare(last.src, last.key).catch(() => null);
-      if (next && !cover && !key) { cover = Object.assign(next, { title: last.title || '', artist: last.artist || '', app: last.app || '' }); draw(); }
+      if (next && !cover && !key) { cover = Object.assign(next, { title: last.title || '', artist: last.artist || '', app: last.app || '', src: last.src }); draw(); }
     })();
+    invoke('gallery_notes').then((n) => n && setNotes(n)).catch(() => {});
     poll();
   } else {
+    // 미리보기: &recent=<그림>|<그림> &todos=할 일|~끝낸 일 &hide=todo,r1 &title=…&artist=…&dur=초
+    recent = (q.get('recent') || '').split('|').filter(Boolean).map((src, i) => ({ key: `recent${i}:${src}`, title: '', artist: '', src }));
+    notes = { todos: (q.get('todos') || '').split('|').filter(Boolean).map((t, i) => ({ id: String(i), text: t.replace(/^~/, ''), done: t.startsWith('~') })),
+      hung: Object.fromEntries((q.get('hide') || '').split(',').filter(Boolean).map((id) => [id, false])) };
+    window.galleryNotes = setNotes;
     const a = q.get('art');
-    if (a) update({ key: q.get('key') || a, title: 'preview', playing: q.get('playing') !== '0', thumb: a });
+    if (a) update({ key: q.get('key') || a, title: q.get('title') || 'preview', artist: q.get('artist') || '', app: q.get('app') || 'Chrome', duration: +q.get('dur') || 0, playing: q.get('playing') !== '0', thumb: a });
     else draw();
   }
   draw();

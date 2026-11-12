@@ -13,6 +13,7 @@
   // 벽과 같은 값 (gallery.js 의 GT 중 이 창에 필요한 것). 두 창은 서로의 값을 모르므로 여기에 같은 값을 둔다. 조명은 gallery-room.js 를 같이 읽는다
   const ROOM = window.GALLERY_ROOM;
   const GT = { scale: .14, centre: .52, eye: 1.6, dist: 7.5, hang: 1.47, grain: .15 };
+  let lamps = [];                                   // 바탕이 둘레 액자를 걸고 알려 준 핀 조명 자리 (m, gallery.js 의 'gallery-frames')
   let sel = ROOM.pick(null);                        // 지금 고른 방. 아래에서 설정을 읽어 바꾼다
   const FILL = .8;                                  // 글씨 바로 위에서 벽을 스치듯 비추는 빛 (윗벽은 주변광만 받아 어둡다. 스치는 빛이라 물감 굴곡이 산다)
   const DEEP = [.32, .34, .35], LITE = [.47, .5, .52];   // 밝은 회색 (선형). 조명이 따뜻해서 살짝 차게 섞어야 벽 위에서 회색으로 보인다. 덜 섞인 물감이라 털 자국마다 진하기가 조금 다르다
@@ -225,7 +226,7 @@ void main() {
     gl.linkProgram(p);
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
     const loc = {};
-    for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const u = gl.getActiveUniform(p, i); loc[u.name] = gl.getUniformLocation(p, u.name); }
+    for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const u = gl.getActiveUniform(p, i); loc[u.name.replace(/\[0\]$/, '')] = gl.getUniformLocation(p, u.name); }
     return { p, loc };
   }
   const PD = program(DAB_VS, DAB_FS), PC = program(TRI, COMP_FS), PS = program(TRI, SHADE_FS);
@@ -503,6 +504,7 @@ void main() {
   const tauri = window.__TAURI__;
   tauri?.core?.invoke('get_config').then((c) => { sel = ROOM.pick(c?.gallery); kick(); }).catch(() => {});
   tauri?.event?.listen('gallery-room', (e) => { sel = ROOM.pick(e.payload); kick(); });
+  tauri?.event?.listen('gallery-frames', (e) => { const l = e.payload?.lamps || []; if (JSON.stringify(l) !== JSON.stringify(lamps)) { lamps = l; kick(); } });
 
   // 음악: 틀면 벽 조명이 밝아진다 (wings.js 가 받아 둔 재생 정보를 읽는다)
   setInterval(() => {
@@ -572,10 +574,11 @@ void main() {
     gl.uniform3fv(u.uDeep, DEEP); gl.uniform3fv(u.uLite, LITE);
     gl.uniform1f(u.uS, S); gl.uniform1f(u.uYh, Yh); gl.uniform1f(u.uEye, GT.eye); gl.uniform1f(u.uDist, GT.dist);
     gl.uniform1f(u.uVig, li.vignette); gl.uniform1f(u.uExpo, li.exposure); gl.uniform1f(u.uGrain, GT.grain);
-    for (const [k, v] of Object.entries(ROOM.lightU(li, lv, GT.hang))) {
+    for (const [k, v] of Object.entries({ ...ROOM.lightU(li, lv, GT.hang), ...ROOM.lightX(li, lamps) })) {   // 둘레 액자의 핀 조명도 (바탕과 같은 빛)
       if (u[k] == null) continue;
       if (typeof v === 'number') gl.uniform1f(u[k], v);
       else if ('int' in v) gl.uniform1i(u[k], v.int);
+      else if ('v' in v) gl[`uniform${v.n}fv`](u[k], v.v);
       else gl[`uniform${v.length}fv`](u[k], v);
     }
     gl.uniform3fv(u.uFill, li.color.map((v) => v * FILL * amb));

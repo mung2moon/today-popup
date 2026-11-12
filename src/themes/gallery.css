@@ -80,3 +80,52 @@
 [data-theme="gallery"] .intro h1 { font: 800 60px/1.05 'GW Archivo', 'Pretendard Variable', sans-serif; font-stretch: 112%; letter-spacing: -.01em; color: var(--gl-ink); text-shadow: 0 3px 26px rgba(0, 0, 0, .6); }
 [data-theme="gallery"] .intro p { font: 700 12px/1 'GW Archivo', sans-serif; font-stretch: 125%; letter-spacing: .32em; text-transform: uppercase; color: var(--gl-sub); }
 [data-theme="gallery"] .intro .line { display: none; }
+
+/* 둘레의 액자 넷 (gallery-frames.js): 그림은 바탕이 그리고 여기는 누를 곳만. 마우스를 올리면 아래에 Take down / Hang */
+.gf[hidden], .gf-slot[hidden] { display: none !important; }
+.stage.setting ~ .gf { display: none !important; }
+.gf-slot { position: fixed; z-index: 2; }
+.gf-hit { position: absolute; inset: 0; padding: 0; border: 0; background: none; cursor: pointer; }
+.gf-slot.off .gf-hit, .gf-slot.empty .gf-hit { outline: 1px dashed rgba(236, 232, 224, 0); outline-offset: -1px; transition: outline-color .35s; }
+.gf-slot.off:hover .gf-hit, .gf-slot.empty:hover .gf-hit { outline-color: rgba(236, 232, 224, .22); }   /* 빈 자리: 연필 밑그림 */
+.gf-tip {
+  position: absolute; left: 50%; top: 100%; translate: -50% 2px; opacity: 0; pointer-events: none; white-space: nowrap;
+  height: 24px; padding: 0 12px; border: 0; border-radius: 3px; display: grid; place-items: center; cursor: pointer;
+  background: rgba(16, 14, 11, .8); color: var(--gl-ink); box-shadow: 0 6px 16px -6px rgba(0, 0, 0, .8);
+  font: 700 10px/1 'GW Archivo', sans-serif; font-stretch: 125%; letter-spacing: .18em; text-transform: uppercase;
+  transition: opacity .2s, translate .35s cubic-bezier(.2, .8, .2, 1);
+}
+.gf-slot:hover .gf-tip, .gf-hit:focus-visible + .gf-tip { opacity: 1; translate: -50% 8px; pointer-events: auto; }
+.gf-slot.rest .gf-tip, .gf-slot.rest .gf-hit { opacity: 0 !important; outline-color: transparent !important; }
+
+/* 할 일 적기: 카드와 같은 크기·모양의 종이를 얹는다. --u = 벽 위 10cm (카드 그림과 같은 단위) */
+.gf-ed { position: absolute; inset: 0; }
+.gf-paper {
+  position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden;
+  padding: calc(var(--u) * 1.55 + 2px) calc(var(--u) * 1.25 + 4px) calc(var(--u) * 1.1);
+  background: #ded5c2; box-shadow: inset 0 0 0 max(3px, calc(var(--u) * .45)) #16120f, 0 10px 30px -12px rgba(0, 0, 0, .8);
+  color: #2a241e; font: 450 calc(var(--u) * .98) / 1.3 'Pretendard Variable', sans-serif;
+  animation: gf-in .22s cubic-bezier(.2, .8, .2, 1);
+}
+@keyframes gf-in { from { opacity: 0; } }
+.gf-paper h3 {
+  margin: 0 0 calc(var(--u) * .9); padding-bottom: calc(var(--u) * .5); border-bottom: 1px solid rgba(90, 74, 58, .35);
+  font: 700 calc(var(--u) * .72) / 1 'GW Archivo', sans-serif; font-stretch: 125%; letter-spacing: .28em; text-transform: uppercase; color: #7a6c5c;
+}
+.gf-paper ul { list-style: none; margin: 0; padding: 0; flex: 1; overflow-y: auto; scrollbar-width: none; }
+.gf-paper li { display: flex; align-items: center; min-height: calc(var(--u) * 1.62); }
+.gf-check { flex: 1; min-width: 0; display: flex; align-items: center; gap: calc(var(--u) * .43); padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.gf-check i { flex: none; width: calc(var(--u) * .62); height: calc(var(--u) * .62); border: max(1px, calc(var(--u) * .07)) solid rgba(43, 36, 30, .8); }
+.gf-check span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gf-paper li.done .gf-check { color: #9b9184; }
+.gf-paper li.done .gf-check span { text-decoration: line-through; text-decoration-color: rgba(110, 96, 80, .7); }
+.gf-paper li.done .gf-check i { border-color: rgba(80, 66, 52, .45); background: linear-gradient(135deg, transparent 44%, rgba(80, 66, 52, .55) 45% 55%, transparent 56%); }
+.gf-del { flex: none; width: calc(var(--u) * 1.2); padding: 0; border: 0; background: none; color: #8a7f71; font: 400 calc(var(--u) * 1.1) / 1 sans-serif; cursor: pointer; opacity: 0; }
+.gf-paper li:hover .gf-del { opacity: 1; }
+.gf-paper form { margin: calc(var(--u) * .5) 0 0; }
+.gf-paper input {
+  width: 100%; box-sizing: border-box; padding: calc(var(--u) * .35) 0; border: 0; border-bottom: 1px solid rgba(90, 74, 58, .45); border-radius: 0;
+  background: none; color: #2a241e; font: inherit; outline: none;
+}
+.gf-paper input::placeholder { color: #a2988a; font: italic calc(var(--u) * 1.05) 'Instrument Serif', serif; }
+.gf-slot.editing .gf-tip { opacity: 1; translate: -50% 8px; pointer-events: auto; }
