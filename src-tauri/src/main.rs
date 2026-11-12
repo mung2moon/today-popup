@@ -187,6 +187,25 @@ async fn cover_art(app: tauri::AppHandle, title: String, artist: String, thumb: 
     Ok(tauri::async_runtime::spawn_blocking(move || cover::find(&cache, &title, &artist, thumb.as_deref())).await.ok().flatten())
 }
 
+/// Gallery 에 마지막으로 건 그림 (곡 정보 + 그림 data: 주소). 켰을 때 아무것도 안 틀고 있으면 이것을 다시 건다.
+/// 웹뷰 저장소(localStorage)에 두면 저장소가 비거나, 작은 썸네일만 건 곡은 다시 켤 때 그림을 못 찾아 액자가 사라졌다
+#[tauri::command]
+fn gallery_last_save(app: tauri::AppHandle, last: serde_json::Value) {
+    let dir = app.path().app_cache_dir().unwrap_or_default();
+    let (tmp, path) = (dir.join("gallery-last.json.tmp"), dir.join("gallery-last.json"));
+    let _ = std::fs::create_dir_all(&dir);
+    // 임시 파일에 다 쓴 뒤 이름을 바꾼다: 쓰는 도중에 앱이 꺼져도 앞의 기록이 남는다
+    if std::fs::write(&tmp, last.to_string()).is_ok() {
+        let _ = std::fs::rename(&tmp, &path);
+    }
+}
+
+#[tauri::command]
+fn gallery_last(app: tauri::AppHandle) -> Option<serde_json::Value> {
+    let path = app.path().app_cache_dir().ok()?.join("gallery-last.json");
+    serde_json::from_str(&std::fs::read_to_string(path).ok()?).ok()
+}
+
 #[tauri::command]
 async fn media_control(action: String) {
     let _ = tauri::async_runtime::spawn_blocking(move || media::control(&action)).await;
@@ -285,7 +304,7 @@ fn main() {
             });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![today, set_check, place, news, weather, pins, open_link, start_wall, stop_wall, corner, get_config, save_config, find_place, open_path, now_playing, cover_art, media_control])
+        .invoke_handler(tauri::generate_handler![today, set_check, place, news, weather, pins, open_link, start_wall, stop_wall, corner, get_config, save_config, find_place, open_path, now_playing, cover_art, gallery_last_save, gallery_last, media_control])
         .build(tauri::generate_context!())
         .expect("tauri 실행 실패")
         .run(|_, event| match event {

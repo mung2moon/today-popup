@@ -704,7 +704,8 @@ void main() {
     try { next = await prepare(src, np.key); } catch { return; }
     if (my !== seq) return;
     cover = Object.assign(next, { title: np.title || '', artist: np.artist || '', app: np.app || '' });
-    try { localStorage.setItem('gallery-last', JSON.stringify({ key: np.key, title: np.title, artist: np.artist, app: np.app })); } catch {}
+    // 건 그림째 앱 캐시에 적어 둔다 (큰 커버를 못 찾아 썸네일을 건 곡도 다시 켤 때 그대로 걸리게)
+    if (invoke) invoke('gallery_last_save', { last: { key: np.key, title: np.title || '', artist: np.artist || '', app: np.app || '', src } }).catch(() => {});
     draw();
   }
   function update(np) {
@@ -729,12 +730,18 @@ void main() {
   window.galleryRehang = rehang;   // 미리보기에서 위젯 없이 재료·액자 바꾸기를 해 본다: galleryRehang('frame')
 
   if (invoke) {
-    // 켰을 때 아무것도 안 틀고 있으면 지난번에 건 그림을 (디스크에 남은 큰 커버로) 다시 건다
-    let last = null; try { last = JSON.parse(localStorage.getItem('gallery-last')); } catch {}
-    if (last && (last.title || last.artist)) {
-      invoke('cover_art', { title: last.title || '', artist: last.artist || '', thumb: null })
-        .then(async (src) => { if (src && !cover && !key) { cover = Object.assign(await prepare(src, last.key), { title: last.title || '', artist: last.artist || '', app: last.app || '' }); draw(); } }).catch(() => {});
-    }
+    // 켰을 때 아무것도 안 틀고 있으면 지난번에 건 그림을 (앱 캐시의 gallery-last.json 에서) 다시 건다.
+    // 예전 판은 곡 정보만 localStorage 에 두고 큰 커버를 다시 찾았다: 그 기록만 있으면 그 길로
+    (async () => {
+      let last = await invoke('gallery_last').catch(() => null);
+      if (!last?.src) {
+        let old = null; try { old = JSON.parse(localStorage.getItem('gallery-last')); } catch {}
+        if (old && (old.title || old.artist)) last = { ...old, src: await invoke('cover_art', { title: old.title || '', artist: old.artist || '', thumb: null }).catch(() => null) };
+      }
+      if (!last?.src || cover || key) return;
+      const next = await prepare(last.src, last.key).catch(() => null);
+      if (next && !cover && !key) { cover = Object.assign(next, { title: last.title || '', artist: last.artist || '', app: last.app || '' }); draw(); }
+    })();
     poll();
   } else {
     const a = q.get('art');
