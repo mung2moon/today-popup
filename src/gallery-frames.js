@@ -1,30 +1,32 @@
-// Gallery 둘레의 액자 넷 (위젯 창). 그림은 바탕 창(gallery.js)이 그리고, 여기는 그 자리에 누를 곳을 둔다.
+// Gallery 둘레의 액자 (위젯 창). 그림은 바탕 창(gallery.js)이 그리고, 여기는 그 자리에 누를 곳을 둔다.
 // 바탕 창은 아이콘 층 아래라 마우스를 받지 못해서, 이 테마에서는 위젯 창을 액자 자리까지 키운다 (app.js 의 openW·openHeight).
+// 몇 점을 어디에 걸지는 바탕이 살롱식으로 짜서 'gallery-frames' 로 알려 준다 (다섯 점: 할 일·재생 정보·지난 곡 둘, 아홉 점: 지난 곡 여섯까지)
 //  - 액자에 마우스를 올리면 아래에 'Take down', 누르면 내려진다. 빈 자리에 올리면 연필 밑그림과 'Hang', 누르면 다시 건다
-//  - 할 일 액자는 누르면 그 자리에서 적는다: Enter 로 더하기, 줄을 누르면 끝냄·되돌림, × 로 지우기. Esc·바깥 누르기로 닫는다
+//  - 할 일 액자는 누르면 그 자리에 액자보다 큰 판이 열려 적는다: Enter 로 더하기, 줄을 누르면 끝냄·되돌림, × 로 지우기. Esc·바깥 누르기로 닫는다
 //  - 저장: 앱 데이터의 gallery-notes.json ({ todos, hung }). 바뀌면 'gallery-notes' 로 바탕에 알려 다시 그리게 한다
 (() => {
   const tauri = window.__TAURI__;
   const root = document.documentElement;
   const active = () => root.dataset.theme === 'gallery';
-  const SLOTS = ['todo', 'info', 'r1', 'r2'];
+  const SLOTS = ['todo', 'info', 'r1', 'r2', 'r3', 'r4', 'r5', 'r6'];
   const NAME = { todo: 'To do', info: 'Now playing', r1: 'Last played', r2: 'Before that' };
+  const ED = { w: 300, h: 340, pad: 8 };   // 할 일 적는 판의 가장 작은 크기 (CSS px). 액자가 이보다 작으면 판이 액자 밖으로 커진다
 
   let notes = { todos: [], hung: {} };
-  let msg = null;                        // 바탕이 보낸 자리 { slots: { id: { x, y, w, h, on, has } }, w, h } (화면 CSS px)
+  let msg = null;                        // 바탕이 보낸 자리 { slots: { id: { x, y, w, h, on } }, w, h } (화면 CSS px)
   const isHung = (id) => notes.hung?.[id] !== false;
 
   const box = document.createElement('div');
   box.className = 'gf';
   box.innerHTML = SLOTS.map((id) => `<div class="gf-slot" data-id="${id}" hidden>
-      <button class="gf-hit" aria-label="${NAME[id]}"></button>
+      <button class="gf-hit" aria-label="${NAME[id] || 'Earlier'}"></button>
       <button class="gf-tip" data-act="toggle"></button>
     </div>`).join('');
   const stageEl = document.getElementById('stage');
   stageEl.after(box);                    // .stage.setting ~ .gf 로 설정이 열리면 감춘다
   const slot = (id) => box.querySelector(`.gf-slot[data-id="${id}"]`);
 
-  // 할 일 적기: 카드 위에 같은 모양의 종이를 얹는다 (적는 동안만. 닫으면 바탕이 새로 그린 카드가 보인다)
+  // 할 일 적기: 액자 위에 그림과 같은 칠한 판을 크게 얹는다 (적는 동안만. 닫으면 바탕이 새로 그린 판이 보인다)
   const ed = document.createElement('div');
   ed.className = 'gf-ed';
   ed.hidden = true;
@@ -44,15 +46,21 @@
     const dx = (screenW() - innerWidth) / 2;
     for (const id of SLOTS) {
       const s = msg.slots[id], el = slot(id);
-      if (!s) { el.hidden = true; continue; }
+      if (!s) { el.hidden = true; if (id === 'todo') closeEd(); continue; }
       el.hidden = false;
       Object.assign(el.style, { left: `${s.x - dx}px`, top: `${s.y}px`, width: `${s.w}px`, height: `${s.h}px` });
       const hung = isHung(id);
       el.classList.toggle('off', !hung);
-      el.classList.toggle('empty', hung && !s.has);    // 걸려 있지만 아직 그림이 없는 최근 곡 자리
       el.querySelector('.gf-tip').textContent = hung ? 'Take down' : 'Hang';
+      if (id === 'todo') placeEd(s.x - dx, s.y, s.w, s.h);
     }
-    ed.style.setProperty('--u', `${msg.slots.todo.h / 19.5}px`);   // 카드 그림과 같은 단위 (벽 위 10cm, 카드 높이 1.95m)
+  }
+  // 적는 판: 액자 가운데에 맞춰 열되 창 안에 들게 민다. 판은 할 일 액자의 자식이라 자리는 액자에서 잰다
+  function placeEd(x, y, w0, h0) {
+    const w = Math.max(w0, ED.w), h = Math.max(h0, ED.h);
+    const left = Math.min(Math.max(x + (w0 - w) / 2, ED.pad), innerWidth - w - ED.pad);
+    const top = Math.min(Math.max(y + (h0 - h) / 2, ED.pad), innerHeight - h - ED.pad);
+    Object.assign(ed.style, { left: `${left - x}px`, top: `${top - y}px`, width: `${w}px`, height: `${h}px` });
   }
   // 위젯 창이 덮어야 할 크기 [폭, 높이] (CSS px). Gallery 가 아니거나 자리를 모르면 0
   window.galleryFramesSize = () => {
@@ -126,7 +134,7 @@
   // --- 누르기 -------------------------------------------------------------------------------------
   box.addEventListener('click', (e) => {
     const el = e.target.closest('.gf-slot');
-    if (!el || el.classList.contains('editing') && !e.target.closest('.gf-tip')) return;
+    if (!el || e.target.closest('.gf-ed')) return;     // 적는 판 안을 누른 것은 판이 받는다
     const id = el.dataset.id, hung = isHung(id);
     if (id === 'todo' && hung && !e.target.closest('.gf-tip')) { openEd(); return; }
     if (id === 'todo') closeEd();

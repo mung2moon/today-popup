@@ -37,6 +37,8 @@ pub struct GalleryRoom {
     pub light: String,
     pub paint: String,
     pub brush: String,
+    /// 둘레 액자 수: five(할 일·재생 정보·지난 곡 둘) / nine(지난 곡 여섯까지)
+    pub salon: String,
 }
 
 impl Default for GalleryRoom {
@@ -47,6 +49,7 @@ impl Default for GalleryRoom {
             light: "spot".into(),
             paint: "charcoal".into(),
             brush: "auto".into(),
+            salon: "five".into(),
         }
     }
 }

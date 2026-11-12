@@ -1,4 +1,4 @@
-// Gallery 방의 재료표: 벽·바닥·조명·벽 색·붓질마다 고를 수 있는 것을 여기 모은다.
+// Gallery 방의 재료표: 벽·바닥·조명·벽 색·붓질·둘레 액자 수마다 고를 수 있는 것을 여기 모은다.
 // 세 곳이 같이 읽는다: gallery.js(배경), gallery-wall.js(벽과 같은 빛으로 칠하는 글씨), settings.js(설정의 고르기).
 // 고른 값은 config.json 의 gallery 에 이름으로 저장한다. 없거나 모르는 이름이면 맨 앞 것을 쓴다.
 // 미리보기 콘솔에서 GALLERY_ROOM.light[1].power = …; galleryRedraw() 로 움직여 보고 정한 값을 여기로 옮긴다
@@ -53,43 +53,53 @@ window.GALLERY_ROOM = (() => {
       dabs: { dots: 1, ground: .6, layers: [[8, 1, .8, 0], [6, 1, .62, 0]] } },
   ];
 
-  const parts = { wall, floor, light, paint, brush };
+  // 둘레 액자 수: 가운데 그림 둘레에 할 일·재생 정보와 지난 곡 몇 점을 살롱식으로 건다 (gallery.js·gallery-salon.js). recent: 지난 곡 몇 점
+  const salon = [
+    { id: 'five', name: '다섯 점', recent: 2 },
+    { id: 'nine', name: '아홉 점', recent: 6 },
+  ];
+
+  const parts = { wall, floor, light, paint, brush, salon };
   const find = (part, id) => parts[part].find((x) => x.id === id) || parts[part][0];
   const pick = (g) => Object.fromEntries(Object.keys(parts).map((k) => [k, find(k, g?.[k]).id]));
   const rad = (d) => (d * Math.PI) / 180;
   const unit = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
 
-  // 조명 값을 셰이더에 넣을 모양으로. lit: 재생 상태에 따른 밝기 (1 재생, 낮을수록 멈춤), hang: 그림 가운데 높이 (m)
-  function lightU(l, lit, hang) {
+  // 조명 값을 셰이더에 넣을 모양으로. lit: 재생 상태에 따른 밝기 (1 재생, 낮을수록 멈춤),
+  // at: 가운데 그림의 가운데 [x, y] (m). 살롱식으로 걸면 가운데 그림도 옆으로 옮겨 가서 조명이 따라간다 (숫자 하나면 x 0 에 그 높이)
+  function lightU(l, lit, at) {
+    const [hx, hy] = Array.isArray(at) ? at : [0, at];
     const u = { uKind: { int: l.kind }, uLight: l.color.map((v) => v * l.power * lit), uAmb: l.fill.map((v) => v * l.ambient * (.4 + .6 * lit)) };
     if (l.kind < 2) {
-      const z = (l.lampH - hang) * Math.tan(rad(l.aim)), ax = unit([0, hang - l.lampH, -z]);
-      Object.assign(u, { uLamp: [0, l.lampH, z], uAxis: ax, uBeam: rad(l.beam), uFlag: rad(l.flag) });
-      if (l.row) Object.assign(u, { uRow: [l.row.gap, l.row.high, l.row.off], uRowCut: l.row.edge.map((d) => Math.cos(rad(d))).reverse(), uRowK: l.row.power / l.power });
+      const z = (l.lampH - hy) * Math.tan(rad(l.aim)), ax = unit([0, hy - l.lampH, -z]);
+      Object.assign(u, { uLamp: [hx, l.lampH, z], uAxis: ax, uBeam: rad(l.beam), uFlag: rad(l.flag) });
+      if (l.row) Object.assign(u, { uRow: [l.row.gap, l.row.high, l.row.off], uRowX: hx, uRowCut: l.row.edge.map((d) => Math.cos(rad(d))).reverse(), uRowK: l.row.power / l.power });
       return u;
     }
     const s = unit(l.sun), a = s[2] / -s[0], b = s[1] / -s[0], [cx, cy, w, h] = l.patch, y = cy + (l.winX + cx) * b;
     return Object.assign(u, { uLamp: s, uWinX: l.winX, uBar: l.bar, uPaneN: l.panes, uPatch: [cx, cy], uPane: [(l.winX + cx - w / 2) * a, (l.winX + cx + w / 2) * a, y - h / 2, y + h / 2] });
   }
 
-  // 작은 액자마다 하나씩 더하는 핀 조명 (창빛에는 없다). at: 액자 가운데 [[x, y], ...] (m). 가운데 그림이 주인공이라 조금 약하고 넓다
+  // 작은 액자마다 하나씩 더하는 핀 조명 (창빛에는 없다). at: 액자 가운데 [[x, y], ...] (m). 가운데 그림이 주인공이라 조금 약하고 넓다.
+  // 여덟까지. 넷보다 많으면 빛 웅덩이가 겹쳐 무리 전체가 밝아지므로 하나하나를 줄인다 (넷일 때와 모은 빛이 비슷하게)
+  const XMAX = 8;
   function lightX(l, at) {
-    const n = l.kind < 2 ? Math.min(4, at.length) : 0, lamp = [], axis = [];
-    for (let i = 0; i < 4; i++) {
+    const n = l.kind < 2 ? Math.min(XMAX, at.length) : 0, lamp = [], axis = [];
+    for (let i = 0; i < XMAX; i++) {
       const [x, y] = at[i] || [0, 1.5], z = (l.lampH - y) * Math.tan(rad(l.aim));
       lamp.push(x, l.lampH, z); axis.push(...unit([0, y - l.lampH, -z]));
     }
-    return { uXLamp: { v: lamp, n: 3 }, uXAxis: { v: axis, n: 3 }, uXN: { int: n }, uXK: .3, uXBeam: rad(l.beam * 1.45) };
+    return { uXLamp: { v: lamp, n: 3 }, uXAxis: { v: axis, n: 3 }, uXN: { int: n }, uXK: .3 * Math.sqrt(4 / Math.max(4, n)), uXBeam: rad(l.beam * 1.45) };
   }
 
   // 벽 어느 자리에 오는 빛. L 에 빛이 오는 방향을 돌려준다. 받는 빛의 세기 = 돌려준 값 × max(n·L, 0)
   const glsl = `
 uniform int uKind;
 uniform vec3 uLamp, uAxis, uLight, uRow;
-uniform float uBeam, uFlag, uWinX, uBar, uRowK;
+uniform float uBeam, uFlag, uWinX, uBar, uRowK, uRowX;
 uniform vec2 uPaneN, uPatch, uRowCut;
 uniform vec4 uPane;
-uniform vec3 uXLamp[4], uXAxis[4];   // 가운데 둘레의 작은 액자마다 겨눈 핀 조명 (gallery.js 가 걸린 것만 켠다)
+uniform vec3 uXLamp[8], uXAxis[8];   // 가운데 둘레의 작은 액자마다 겨눈 핀 조명 (gallery.js 가 걸린 것만 켠다)
 uniform float uXK, uXBeam;
 uniform int uXN;
 float paneHash(vec2 p) { vec3 q = fract(p.xyx * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -105,7 +115,7 @@ float spotA(vec3 dir, vec3 axis, float beam) {      // 조명에서 나가는 �
 float spotK(vec3 dir) { return spotA(dir, uAxis, uBeam); }
 vec3 spotsX(vec3 P) {        // 작은 액자들의 핀 조명: 빛이 오는 방향 × 세기 (여럿이면 더해서 한 방향으로 본다)
   vec3 acc = vec3(0.0);
-  for (int i = 0; i < 4; i++) {
+  for (int i = 0; i < 8; i++) {
     if (i >= uXN) break;
     vec3 v = uXLamp[i] - P; float r2 = dot(v, v); vec3 l = v * inversesqrt(r2);
     acc += l * (uXK * spotA(-l, uXAxis[i], uXBeam) / r2);
@@ -135,7 +145,7 @@ vec3 lightAt(vec3 P, out vec3 L) {
   vec3 acc = k * L + spotsX(P);
   if (uKind == 0) { L = normalize(acc); return uLight * length(acc); }          // 트랙: 아래를 보는 빛 원뿔이 벽을 잘라 위가 둥근 부채꼴이 되고, 조명에서 멀어지는 만큼 아래로 옅어진다
   for (int i = -4; i <= 4; i++) {
-    vec3 w = vec3(float(i) * uRow.x, uRow.y, uRow.z) - P;
+    vec3 w = vec3(float(i) * uRow.x + uRowX, uRow.y, uRow.z) - P;   // 줄의 하나는 가운데 그림 바로 위에
     float s = inversesqrt(dot(w, w));
     acc += w * s * (uRowK * s * s * smoothstep(uRowCut.x, uRowCut.y, w.y * s));
   }
