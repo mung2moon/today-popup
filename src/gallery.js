@@ -644,19 +644,21 @@ void main() {
   let now = null;                                      // 마지막으로 받은 재생 정보 (재생 정보 판)
   const frameTexes = new Map();                        // 액자 사진 파일 → 텍스처
   let boards = {};                                     // 글 판 { id: { tex, sig } }
-  let salonMemo = { sig: '', lay: null };
+  const salonMemo = new Map();                         // 배치 기억 (hangSalon)
 
   async function frameTexOf(file) {
     if (!frameTexes.has(file)) frameTexes.set(file, imgTex(await load(`textures/gallery/frames/${file}`), { premul: true, wrap: gl.CLAMP_TO_EDGE }));
     return frameTexes.get(file);
   }
   // 지난 곡 커버를 읽고 액자를 고른다 (그림 자리를 정하려면 액자가 먼저 있어야 한다). 붓질은 지금 설정을 따른다
+  // 실제로 걸 액자는 배치를 짠 뒤 geometry 가 정한다 (c.frame). c.own 은 '제각각'일 때의 액자
   async function prepRecent() {
     const out = [];
     for (const r of recent.slice(0, recentN())) {
       let c = prepped.get(r.key);
       if (!c) { try { c = Object.assign(await prepare(r.src, r.key), r); prepped.set(r.key, c); } catch { continue; } }
       c.style = styleOf(c.key);
+      c.own ??= c.frame;
       out.push(c);
     }
     for (const k of [...prepped.keys()]) if (!recent.some((r) => r.key === k)) prepped.delete(k);
@@ -664,16 +666,27 @@ void main() {
   }
   const optOf = (f) => ({ r: f.w / f.h, open: [f.open[0] / f.w, f.open[1] / f.h, f.open[2] / f.w, f.open[3] / f.h], file: f.file });
 
-  // 살롱 배치. 같은 곡·같은 판·같은 화면이면 늘 같은 배치라 다시 짜지 않는다. 못 짜면 뒤의 것(오래된 곡)부터 하나씩 빼 본다
+  // 살롱 배치. 같은 곡·같은 판·같은 화면이면 늘 같은 배치라 다시 짜지 않는다 (최근 넷을 기억. '가운데와 같게'는 두 벌을 짜 볼 수 있어서).
+  // 못 짜면 뒤의 것(오래된 곡)부터 하나씩 빼 본다
   function hangSalon(key, main, items, L) {
     const sig = JSON.stringify([key, main, items.map((it) => [it.id, it.opts.map((o) => o.file)]), L.band, L.half, EX.g, EX.tries]);
-    if (salonMemo.sig === sig) return salonMemo.lay;
+    if (salonMemo.has(sig)) return salonMemo.get(sig);
     let lay = null;
     for (let n = items.length; n >= 0 && !lay; n--) {
       lay = window.GALLERY_SALON.salon({ main, items: items.slice(0, n), g: EX.g, band: L.band, half: L.half, yAt: .5, seed: hash(key || 'empty'), tries: EX.tries, pick: 5, style: 'mix' });
     }
-    salonMemo = { sig, lay };
+    salonMemo.set(sig, lay);
+    if (salonMemo.size > 4) salonMemo.delete(salonMemo.keys().next().value);
     return lay;
+  }
+  // 설정이 '가운데와 같게'면 가운데 액자와 같은 사진에서 나온 판들 (넓힌 판 포함). 아니거나 가운데가 없으면 null
+  const famOf = (f) => parseInt(f.file, 10);
+  const sameFrames = (frames) => (sel.frame === 'same' && cover ? frames.filter((f) => famOf(f) === famOf(cover.frame)) : null);
+  // 둘레에 걸 것과 고를 수 있는 액자. fs 가 있으면 모두 그 판들에서 고른다 (지난 곡은 커버 비율이 가장 가까운 판)
+  function salonItems(frames, fs) {
+    const text = (fs || TEXT_FR.map((n) => frames.find((f) => f.file === n)).filter(Boolean)).map(optOf);
+    return [{ id: 'todo', ...SPEC.todo, opts: text }, { id: 'info', ...SPEC.info, opts: text },
+      ...recentC.map((c, i) => ({ id: `r${i + 1}`, ...(SPEC[`r${i + 1}`] || SPEC.rN), opts: [optOf(fs ? pickFrame(fs, c.r, hash(c.key)) : c.own)], c }))];
   }
 
   // 액자 자리 (m) 와 화면 자리. 가운데 그림이 없으면 빈 벽에 그만한 자리를 두고 둘레를 정한다
@@ -681,10 +694,13 @@ void main() {
     const L = view(W, H), S = L.uS, dpr = W / innerWidth, frames = await frameList();
     const mf = cover?.frame || null, mpp = mf ? mainMpp(mf, L.band) : 0;
     const main = mf ? { w: mf.w * mpp, h: mf.h * mpp } : { w: 1.56, h: 1.04 };
-    const textOpts = TEXT_FR.map((n) => frames.find((f) => f.file === n)).filter(Boolean).map(optOf);
-    const items = [{ id: 'todo', ...SPEC.todo, opts: textOpts }, { id: 'info', ...SPEC.info, opts: textOpts },
-      ...recentC.map((c, i) => ({ id: `r${i + 1}`, ...(SPEC[`r${i + 1}`] || SPEC.rN), opts: [optOf(c.frame)], c }))];
-    const lay = hangSalon(cover?.key || '', main, items, L);
+    // '가운데와 같게'로 다 걸 수 없으면 (판이 하나뿐인 460300 처럼 비율이 한 가지면 배치가 안 짜진다) 제각각으로 더 많이 걸리는 쪽을 쓴다
+    const fam = sameFrames(frames), placed = (l) => (l ? Object.keys(l.items).length : -1);
+    let items = salonItems(frames, fam), lay = hangSalon(cover?.key || '', main, items, L);
+    if (fam && placed(lay) < items.length) {
+      const i2 = salonItems(frames, null), l2 = hangSalon(cover?.key || '', main, i2, L);
+      if (placed(l2) > placed(lay)) { items = i2; lay = l2; }
+    }
     // 화면 자리 (CSS px, 화면 왼쪽 위부터)
     const css = (o) => { const x0 = (W / 2 + o[0] * S) / dpr, x1 = (W / 2 + o[2] * S) / dpr, y0 = (L.uYh - (o[3] - GT.eye) * S) / dpr, y1 = (L.uYh - (o[1] - GT.eye) * S) / dpr; return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; };
     const slot = {}, ids = [];
@@ -695,6 +711,7 @@ void main() {
         const q = lay.items[it.id];
         if (!q) continue;
         const fr = frames.find((f) => f.file === q.opt.file);
+        if (it.c && it.c.frame !== fr) Object.assign(it.c, { frame: fr, crop: fit(it.c.box, it.c.r, fr) });   // 지난 곡 유화는 이 액자 안쪽 비율로 그린다
         slot[it.id] = Object.assign(placeIn(fr, q.rect, S), { id: it.id, kind: it.kind, fr, c: it.c || null, on: isHung(it.id), css: css(q.rect) });
         ids.push(it.id);
       }
@@ -900,7 +917,7 @@ void main() {
   function sendFrames(G) {
     const slots = Object.fromEntries(G.ids.map((id) => { const sl = G.slot[id]; return [id, { ...sl.css, on: sl.on }]; }));
     framesMsg = { slots, lamps: G.lamps, main: G.mainAt, w: innerWidth, h: innerHeight };
-    window.__galleryFrames = framesMsg;
+    window.__galleryFrames = { ...framesMsg, files: { main: cover?.frame.file, ...Object.fromEntries(G.ids.map((id) => [id, G.slot[id].fr?.file])) } };   // 미리보기에서 걸린 액자 확인용
     events?.emit('gallery-frames', framesMsg);
   }
 

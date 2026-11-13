@@ -313,7 +313,7 @@
   display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 14px 0 4px; border: 1px solid var(--set-line); border-radius: 99px;
   background: none; color: var(--set-ink); font-size: 13px; white-space: nowrap; transition: border-color .15s, box-shadow .15s, transform .1s var(--ease-out);
 }
-.c-brush .chip, .c-salon .chip { padding: 0 14px; }   /* 견본 동그라미가 없는 줄은 양쪽 여백을 같게 */
+.c-brush .chip, .c-salon .chip, .c-frame .chip { padding: 0 14px; }   /* 견본 동그라미가 없는 줄은 양쪽 여백을 같게 */
 .chip:hover { border-color: color-mix(in srgb, var(--set-ink) 45%, transparent); }
 .chip:active { transform: scale(.96); }
 .chip[aria-checked="true"] { border-color: var(--set-ring); box-shadow: inset 0 0 0 1px var(--set-ring); }

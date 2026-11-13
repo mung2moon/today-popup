@@ -58,8 +58,13 @@ window.GALLERY_ROOM = (() => {
     { id: 'five', name: '다섯 점', recent: 2 },
     { id: 'nine', name: '아홉 점', recent: 6 },
   ];
+  // 둘레 액자 종류: mix 는 그림마다 비율이 가장 가까운 액자, same 은 가운데 그림과 같은 액자(같은 사진과 그 넓힌 판 가운데 비율이 가까운 것)
+  const frame = [
+    { id: 'mix', name: '제각각' },
+    { id: 'same', name: '가운데와 같게' },
+  ];
 
-  const parts = { wall, floor, light, paint, brush, salon };
+  const parts = { wall, floor, light, paint, brush, salon, frame };
   const find = (part, id) => parts[part].find((x) => x.id === id) || parts[part][0];
   const pick = (g) => Object.fromEntries(Object.keys(parts).map((k) => [k, find(k, g?.[k]).id]));
   const rad = (d) => (d * Math.PI) / 180;

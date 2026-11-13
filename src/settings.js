@@ -21,7 +21,7 @@ const NAME = Object.fromEntries(THEME_NAMES);
 const WINDOW_NAMES = [['cielo', 'Cielo'], ['bianca', 'Bianca'], ['ocra', 'Ocra'], ['marina', 'Marina'], ['frost', 'Frost'], ['loggia', 'Loggia']];
 const isWindow = (t) => t === 'finestra' || OLD_WINDOW.includes(t);
 const ROOM = window.GALLERY_ROOM;
-const ROOM_ROWS = [['wall', '벽'], ['floor', '바닥'], ['light', '조명'], ['paint', '벽 색'], ['brush', '붓질'], ['salon', '액자 수']];
+const ROOM_ROWS = [['wall', '벽'], ['floor', '바닥'], ['light', '조명'], ['paint', '벽 색'], ['brush', '붓질'], ['salon', '액자 수'], ['frame', '액자 종류']];
 
 // 테마마다 고유한 기능 (config.looks.<테마>). 기본값은 받아 쓰는 쪽(wall.js·court-sun.js·frost.js·loggia.js·cielo.js)의 기본값과 같다.
 // Gallery 전시실은 예전부터 config.gallery 에, Livery 뉴스·핀 보드는 config.news·picks 에 있다
@@ -156,7 +156,7 @@ function lookBody(t) {
   }
   if (t === 'gallery') {
     return `<div class="s-card rooms">${ROOM_ROWS.map(roomRow).join('')}</div>
-      <small class="note">붓질의 '곡마다'는 곡 이름으로 하나를 골라 걸고, 그 밖의 것은 모든 곡을 그 붓질로 그립니다. 액자 수의 다섯 점은 가운데 그림 둘레에 할 일·재생 정보·지난 곡 둘을, 아홉 점은 지난 곡을 여섯까지 겁니다.</small>`;
+      <small class="note">붓질의 '곡마다'는 곡 이름으로 하나를 골라 걸고, 그 밖의 것은 모든 곡을 그 붓질로 그립니다. 액자 수의 다섯 점은 가운데 그림 둘레에 할 일·재생 정보·지난 곡 둘을, 아홉 점은 지난 곡을 여섯까지 겁니다. 액자 종류의 '가운데와 같게'는 둘레도 가운데 그림과 같은 액자에 겁니다.</small>`;
   }
   if (t === 'loggia') {
     const skies = [['random', '랜덤'], ...window.LOGGIA.STATES.map((s) => [s.id, s.ko])];

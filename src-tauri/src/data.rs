@@ -39,6 +39,8 @@ pub struct GalleryRoom {
     pub brush: String,
     /// 둘레 액자 수: five(할 일·재생 정보·지난 곡 둘) / nine(지난 곡 여섯까지)
     pub salon: String,
+    /// 둘레 액자 종류: mix(그림마다 비율에 맞는 액자) / same(가운데 그림과 같은 액자)
+    pub frame: String,
 }
 
 impl Default for GalleryRoom {
@@ -50,6 +52,7 @@ impl Default for GalleryRoom {
             paint: "charcoal".into(),
             brush: "auto".into(),
             salon: "five".into(),
+            frame: "mix".into(),
         }
     }
 }
