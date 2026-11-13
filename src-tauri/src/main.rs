@@ -233,6 +233,12 @@ fn open_link(link: String) {
     news::open(&link);
 }
 
+/// Gallery 할 일 판이 열리면 켜고 닫히면 끈다: 켜진 동안 위젯 창 밖을 누르면 'outside-click' 이 온다
+#[tauri::command]
+fn watch_outside(on: bool) {
+    desktop::watch_outside(on);
+}
+
 /// 창을 주 모니터 위쪽 가운데에 둔다. 크기는 논리 픽셀(CSS px).
 /// 숨김 상태에서는 작게 줄여 바탕화면 클릭을 덜 가로챈다.
 #[tauri::command]
@@ -319,9 +325,14 @@ fn main() {
             desktop::on_unlock(HWND(win.hwnd()?.0 as _), move || {
                 let _ = handle.emit("unlock", ());
             });
+            // Gallery 할 일 판: 열려 있는 동안 위젯 창 밖을 누르면 닫으라고 알린다 (gallery-frames.js)
+            let handle = app.handle().clone();
+            desktop::on_outside_click(HWND(win.hwnd()?.0 as _), move || {
+                let _ = handle.emit_to("main", "outside-click", ());
+            });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![today, set_check, place, news, weather, pins, open_link, start_wall, stop_wall, corner, get_config, save_config, find_place, open_path, now_playing, cover_art, gallery_last_save, gallery_last, gallery_notes, gallery_notes_save, media_control])
+        .invoke_handler(tauri::generate_handler![today, set_check, place, news, weather, pins, open_link, start_wall, stop_wall, corner, get_config, save_config, find_place, open_path, now_playing, cover_art, gallery_last_save, gallery_last, gallery_notes, gallery_notes_save, media_control, watch_outside])
         .build(tauri::generate_context!())
         .expect("tauri 실행 실패")
         .run(|_, event| match event {

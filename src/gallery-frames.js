@@ -2,7 +2,9 @@
 // 바탕 창은 아이콘 층 아래라 마우스를 받지 못해서, 이 테마에서는 위젯 창을 액자 자리까지 키운다 (app.js 의 openW·openHeight).
 // 몇 점을 어디에 걸지는 바탕이 살롱식으로 짜서 'gallery-frames' 로 알려 준다 (다섯 점: 할 일·재생 정보·지난 곡 둘, 아홉 점: 지난 곡 여섯까지)
 //  - 액자에 마우스를 올리면 아래에 'Take down', 누르면 내려진다. 빈 자리에 올리면 연필 밑그림과 'Hang', 누르면 다시 건다
-//  - 할 일 액자는 누르면 그 자리에 액자보다 큰 판이 열려 적는다: Enter 로 더하기, 줄을 누르면 끝냄·되돌림, × 로 지우기. Esc·바깥 누르기로 닫는다
+//  - 할 일 액자만 다르다: 올리면 'Write', 누르면 그 자리에 액자보다 큰 판이 열려 적는다 (Enter 로 더하기, 줄을 누르면 끝냄·되돌림, × 로 지우기).
+//    할 일 액자를 내리는 것은 판 머리의 'Take down' 으로만 한다 (적으려고 누른 것이 내리기와 겹치지 않게).
+//    판은 Esc 나 판 밖 어디를 눌러도 닫힌다: 위젯 창 안은 여기서 받고, 바탕화면·다른 창은 Rust 의 마우스 훅이 'outside-click' 으로 알려 준다
 //  - 저장: 앱 데이터의 gallery-notes.json ({ todos, hung }). 바뀌면 'gallery-notes' 로 바탕에 알려 다시 그리게 한다
 (() => {
   const tauri = window.__TAURI__;
@@ -30,7 +32,7 @@
   const ed = document.createElement('div');
   ed.className = 'gf-ed';
   ed.hidden = true;
-  ed.innerHTML = `<div class="gf-paper"><h3>To do</h3><ul></ul>
+  ed.innerHTML = `<div class="gf-paper"><header><h3>To do</h3><button type="button" class="gf-down">Take down</button></header><ul></ul>
     <form><input type="text" maxlength="120" placeholder="Write a task" aria-label="할 일 적기" autocomplete="off" spellcheck="false"></form></div>`;
   slot('todo').append(ed);
   const list = ed.querySelector('ul'), input = ed.querySelector('input');
@@ -51,7 +53,7 @@
       Object.assign(el.style, { left: `${s.x - dx}px`, top: `${s.y}px`, width: `${s.w}px`, height: `${s.h}px` });
       const hung = isHung(id);
       el.classList.toggle('off', !hung);
-      el.querySelector('.gf-tip').textContent = hung ? 'Take down' : 'Hang';
+      el.querySelector('.gf-tip').textContent = !hung ? 'Hang' : id === 'todo' ? 'Write' : 'Take down';
       if (id === 'todo') placeEd(s.x - dx, s.y, s.w, s.h);
     }
   }
@@ -94,20 +96,31 @@
       <button class="gf-check" aria-label="${t.done ? '되돌리기' : '끝냄'}"><i></i><span>${esc(t.text)}</span></button>
       <button class="gf-del" aria-label="지우기">×</button></li>`).join('');
   }
+  const watch = (on) => tauri?.core.invoke('watch_outside', { on }).catch(() => {});   // 판이 열린 동안만 바깥 누르기를 지켜본다
   function openEd() {
     if (!ed.hidden) return;
     renderList();
     ed.hidden = false;
     slot('todo').classList.add('editing');
+    watch(true);
     requestAnimationFrame(() => input.focus());
   }
-  function closeEd() {
+  // 닫을 때 적던 글은 버리지 않고 할 일로 남긴다. later: 부르는 쪽이 바로 저장하면 여기서는 저장하지 않는다
+  function closeEd(later = false) {
     if (ed.hidden) return;
     const t = input.value.trim();
-    if (t) { notes.todos.push({ id: uid(), text: t, done: false }); input.value = ''; save(); }
+    if (t) { notes.todos.push({ id: uid(), text: t, done: false }); input.value = ''; }
     ed.hidden = true;
     slot('todo').classList.remove('editing');
+    watch(false);
+    if (t && !later) save();
   }
+  ed.querySelector('.gf-down').addEventListener('click', () => {
+    closeEd(true);
+    notes.hung = { ...notes.hung, todo: false };
+    slot('todo').classList.add('rest');   // 내린 자리 위에 마우스가 머무는 동안은 'Hang' 을 바로 띄우지 않는다
+    save();
+  });
   ed.querySelector('form').addEventListener('submit', (e) => {
     e.preventDefault();
     const t = input.value.trim();
@@ -128,16 +141,24 @@
     renderList(); save();
     input.focus();
   });
-  document.addEventListener('pointerdown', (e) => { if (!ed.hidden && !e.target.closest?.('.gf-slot[data-id="todo"]')) closeEd(); }, true);
-  addEventListener('blur', closeEd);     // 바탕화면이나 다른 창을 누르면 위젯 창이 초점을 잃는다
+  // 판 밖을 누르면 닫는다. 위젯 창 안을 누른 것은 닫기로 끝낸다 (그 손으로 다른 액자를 내리거나 다른 것을 누르지 않게)
+  let swallow = false;
+  document.addEventListener('pointerdown', (e) => {
+    swallow = false;
+    if (ed.hidden || e.target.closest?.('.gf-ed')) return;
+    closeEd();
+    swallow = true;
+  }, true);
+  document.addEventListener('click', (e) => { if (swallow) { swallow = false; e.stopPropagation(); e.preventDefault(); } }, true);
+  tauri?.event?.listen('outside-click', () => closeEd());   // 바탕화면·다른 창을 눌렀다 (desktop.rs 의 마우스 훅)
+  addEventListener('blur', () => closeEd());                // 다른 창으로 넘어갔다 (바탕화면을 누른 것은 이것으로 알 수 없다)
 
   // --- 누르기 -------------------------------------------------------------------------------------
   box.addEventListener('click', (e) => {
     const el = e.target.closest('.gf-slot');
     if (!el || e.target.closest('.gf-ed')) return;     // 적는 판 안을 누른 것은 판이 받는다
     const id = el.dataset.id, hung = isHung(id);
-    if (id === 'todo' && hung && !e.target.closest('.gf-tip')) { openEd(); return; }
-    if (id === 'todo') closeEd();
+    if (id === 'todo' && hung) { openEd(); return; }   // 할 일 액자는 액자든 'Write' 든 누르면 늘 적는 판 (내리기는 판 머리의 Take down)
     notes.hung = { ...notes.hung, [id]: !hung };
     el.classList.add('rest');            // 누른 뒤 마우스가 머무는 동안은 다음 안내를 띄우지 않는다
     save();

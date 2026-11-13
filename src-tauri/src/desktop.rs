@@ -5,9 +5,11 @@
 //! 자식 창이라 작업표시줄·Alt+Tab 에도 나오지 않는다.
 //!
 //! "항상 맨 아래 창 + Win+D 때 topmost" 방식은 Win11(26200)에서 Win+D 뒤에 보이지 않아 버렸다.
-use std::sync::OnceLock;
+use std::sync::atomic::{AtomicIsize, Ordering};
+use std::sync::{Mutex, OnceLock};
 
 use windows::core::w;
+use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::System::RemoteDesktop::{WTSRegisterSessionNotification, NOTIFY_FOR_THIS_SESSION};
 use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
@@ -150,4 +152,78 @@ unsafe extern "system" fn session_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPA
         }
     }
     DefSubclassProc(hwnd, msg, wp, lp)
+}
+
+// --- 할 일 판: 바깥을 누르면 닫기 ---------------------------------------------------
+
+// 위젯 창은 바탕화면(Progman)의 자식이라, 바탕화면이나 다른 창을 눌러도 웹 쪽에 blur 가 오지 않는다.
+// 그래서 할 일 판이 열려 있는 동안만 저수준 마우스 훅을 걸어, 위젯 창(과 그 안의 WebView2 창) 밖에서
+// 단추를 누르면 알린다. 누른 것은 막지 않는다 (바탕화면·다른 창은 평소처럼 눌린다).
+// 위젯 창 안을 누른 것은 웹 쪽이 직접 받으므로 알리지 않는다
+static OUTSIDE: OnceLock<Box<dyn Fn() + Send + Sync>> = OnceLock::new();
+static OWN: AtomicIsize = AtomicIsize::new(0);
+struct Watch {
+    gen: u64,           // 켜고 끌 때마다 하나씩. 늦게 뜬 스레드가 이미 꺼진 것을 다시 걸지 않게
+    tid: Option<u32>,   // 훅을 건 스레드
+}
+static WATCH: Mutex<Watch> = Mutex::new(Watch { gen: 0, tid: None });
+
+/// `own`(위젯 창) 밖을 누르면 `f` 를 부르게 준비한다. 훅은 `watch_outside(true)` 로 건다
+pub fn on_outside_click(own: HWND, f: impl Fn() + Send + Sync + 'static) {
+    OWN.store(own.0 as isize, Ordering::Relaxed);
+    let _ = OUTSIDE.set(Box::new(f));
+}
+
+/// 켜면 훅을 건 스레드를 띄우고 (이미 걸려 있으면 그대로), 끄면 그 스레드에 그만하라고 알린다
+pub fn watch_outside(on: bool) {
+    let mut w = WATCH.lock().unwrap();
+    if !on {
+        w.gen += 1;
+        if let Some(tid) = w.tid.take() {
+            unsafe {
+                let _ = PostThreadMessageW(tid, WM_QUIT, WPARAM(0), LPARAM(0));
+            }
+        }
+        return;
+    }
+    if w.tid.is_some() {
+        return;
+    }
+    w.gen += 1;
+    let gen = w.gen;
+    drop(w);
+    std::thread::spawn(move || unsafe {
+        let mut msg = MSG::default();
+        let _ = PeekMessageW(&mut msg, None, 0, 0, PM_NOREMOVE); // 메시지 줄을 먼저 만든다 (끄라는 신호를 받을 수 있게)
+        {
+            let mut w = WATCH.lock().unwrap();
+            if w.gen != gen || w.tid.is_some() {
+                return; // 그새 꺼졌거나 다른 스레드가 걸었다
+            }
+            w.tid = Some(GetCurrentThreadId());
+        }
+        // 저수준 훅은 건 스레드가 메시지를 돌려야 불린다
+        if let Ok(hook) = SetWindowsHookExW(WH_MOUSE_LL, Some(mouse_proc), None, 0) {
+            while GetMessageW(&mut msg, None, 0, 0).as_bool() {}
+            let _ = UnhookWindowsHookEx(hook);
+        }
+        let mut w = WATCH.lock().unwrap();
+        if w.tid == Some(GetCurrentThreadId()) {
+            w.tid = None;
+        }
+    });
+}
+
+unsafe extern "system" fn mouse_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    if code >= 0 && matches!(wp.0 as u32, WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN | WM_XBUTTONDOWN) {
+        let pt = (*(lp.0 as *const MSLLHOOKSTRUCT)).pt;
+        let own = HWND(OWN.load(Ordering::Relaxed) as _);
+        let hit = WindowFromPoint(pt);
+        if !own.0.is_null() && hit != own && !IsChild(own, hit).as_bool() {
+            if let Some(f) = OUTSIDE.get() {
+                f();
+            }
+        }
+    }
+    CallNextHookEx(None, code, wp, lp)
 }

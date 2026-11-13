@@ -112,10 +112,15 @@
   animation: gf-in .24s cubic-bezier(.2, .8, .2, 1);
 }
 @keyframes gf-in { from { opacity: 0; transform: scale(.97); } }
-.gf-paper h3 {
-  margin: 0 0 12px; padding-bottom: 9px; border-bottom: 1px solid rgba(196, 160, 98, .5);
-  font: 700 10px/1 'GW Archivo', sans-serif; font-stretch: 125%; letter-spacing: .28em; text-transform: uppercase; color: #c4a062;
+.gf-paper header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; padding-bottom: 9px; border-bottom: 1px solid rgba(196, 160, 98, .5); }
+.gf-paper h3 { margin: 0; font: 700 10px/1 'GW Archivo', sans-serif; font-stretch: 125%; letter-spacing: .28em; text-transform: uppercase; color: #c4a062; }
+/* 할 일 액자 내리기: 머리 오른쪽에 작게. 적는 자리(아래 입력칸)와 멀리, 누르기 전엔 흐리게 */
+.gf-down {
+  margin: -5px -7px -5px 0; padding: 5px 7px; border: 0; border-radius: 2px; background: none; cursor: pointer;
+  font: 700 9px/1 'GW Archivo', sans-serif; font-stretch: 125%; letter-spacing: .18em; text-transform: uppercase; color: #8f7f63;
+  transition: color .15s, background-color .15s;
 }
+.gf-down:hover, .gf-down:focus-visible { color: #ece1ca; background: rgba(196, 160, 98, .14); outline: none; }
 .gf-paper ul { list-style: none; margin: 0; padding: 0; flex: 1; overflow-y: auto; scrollbar-width: none; }
 .gf-paper li { display: flex; align-items: center; min-height: 28px; }
 .gf-check { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
