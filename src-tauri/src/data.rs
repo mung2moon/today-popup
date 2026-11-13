@@ -22,39 +22,12 @@ pub struct Config {
     pub wall: bool,
     /// 켤 때·잠금 풀 때 화면 가운데 인사를 보여 준다. false 면 위젯만 바로 내려온다
     pub greet: bool,
-    /// Gallery 방에서 고른 것. 이름은 src/gallery-room.js 의 표를 따른다
-    pub gallery: GalleryRoom,
+    /// Gallery 방에서 고른 것 (벽·조명·배치·늘 걸어 둘 그림 주소 등). 모양과 기본값은 src/gallery-room.js 의 표와 pick 이 정하고
+    /// 여기서는 그대로 보관한다 (2026-11-14 까지는 문자열 일곱 칸짜리 구조체였다. 고르기가 늘 때마다 Rust 를 고치지 않으려고 바꿨다)
+    pub gallery: serde_json::Map<String, serde_json::Value>,
     /// 테마마다 고유한 기능의 설정 (설정 창의 '○○ 꾸미기'). 테마 이름 → 값 묶음 (예: frost → photo·hand·motion).
     /// 모양은 앱 쪽 JS 가 정하고 여기서는 그대로 보관한다. 없거나 모르는 값이면 각 테마가 기본값을 쓴다
     pub looks: serde_json::Map<String, serde_json::Value>,
-}
-
-#[derive(Serialize, Deserialize, Clone)]
-#[serde(default)]
-pub struct GalleryRoom {
-    pub wall: String,
-    pub floor: String,
-    pub light: String,
-    pub paint: String,
-    pub brush: String,
-    /// 둘레 액자 수: five(할 일·재생 정보·지난 곡 둘) / nine(지난 곡 여섯까지)
-    pub salon: String,
-    /// 둘레 액자 종류: mix(그림마다 비율에 맞는 액자) / same(가운데 그림과 같은 액자)
-    pub frame: String,
-}
-
-impl Default for GalleryRoom {
-    fn default() -> Self {
-        Self {
-            wall: "plaster".into(),
-            floor: "granite".into(),
-            light: "spot".into(),
-            paint: "charcoal".into(),
-            brush: "auto".into(),
-            salon: "five".into(),
-            frame: "mix".into(),
-        }
-    }
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -89,7 +62,7 @@ impl Default for Config {
             theme: None,
             wall: true,
             greet: true,
-            gallery: GalleryRoom::default(),
+            gallery: serde_json::Map::new(),
             looks: serde_json::Map::new(),
         }
     }
@@ -373,6 +346,22 @@ mod tests {
     }
     fn p(s: &str) -> Option<String> {
         Some(s.to_string())
+    }
+
+    /// gallery 가 문자열 일곱 칸짜리 구조체였던 때의 설정 파일도, 그림 주소 목록·숫자가 든 새 설정도 그대로 읽고 그대로 쓴다
+    #[test]
+    fn gallery_config_keeps_any_shape() {
+        let old = r#"{ "name": "A", "gallery": { "wall": "panel", "floor": "marble", "light": "dusk", "paint": "green", "brush": "oil", "salon": "nine", "frame": "same" } }"#;
+        let c: Config = serde_json::from_str(old).unwrap();
+        assert_eq!(c.gallery["light"], "dusk");
+        assert_eq!(c.gallery["salon"], "nine");
+        let new = r##"{ "gallery": { "light": "leaf", "pins": ["https://example.com/a.jpg", "C:\\pic\\b.png"], "frames": ["3808"], "shuffle": 3, "hex": "#33414f" } }"##;
+        let c: Config = serde_json::from_str(new).unwrap();
+        let back: Config = serde_json::from_str(&serde_json::to_string(&c).unwrap()).unwrap();
+        assert_eq!(back.gallery["pins"][1], "C:\\pic\\b.png");
+        assert_eq!(back.gallery["shuffle"], 3);
+        let none: Config = serde_json::from_str("{}").unwrap();
+        assert!(none.gallery.is_empty(), "gallery 가 없으면 빈 묶음 (기본값은 gallery-room.js 가 채운다)");
     }
 
     #[test]

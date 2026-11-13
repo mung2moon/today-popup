@@ -16,7 +16,10 @@
   let lamps = [], mainAt = null;                    // 바탕이 둘레 액자를 걸고 알려 준 핀 조명 자리와 가운데 그림 자리 (m, gallery.js 의 'gallery-frames')
   let sel = ROOM.pick(null);                        // 지금 고른 방. 아래에서 설정을 읽어 바꾼다
   const FILL = .8;                                  // 글씨 바로 위에서 벽을 스치듯 비추는 빛 (윗벽은 주변광만 받아 어둡다. 스치는 빛이라 물감 굴곡이 산다)
-  const DEEP = [.32, .34, .35], LITE = [.47, .5, .52];   // 밝은 회색 (선형). 조명이 따뜻해서 살짝 차게 섞어야 벽 위에서 회색으로 보인다. 덜 섞인 물감이라 털 자국마다 진하기가 조금 다르다
+  // 물감: 어두운 벽에는 밝은 회색 (선형. 조명이 따뜻해서 살짝 차게 섞어야 벽 위에서 회색으로 보인다. 덜 섞인 물감이라 털 자국마다 진하기가 조금 다르다),
+  // 밝은 벽(크림, 직접 고른 밝은 색)에는 먹색. 벽 색이 바뀌면 inkFor 가 다시 고른다
+  const INK = { pale: [[.32, .34, .35], [.47, .5, .52]], dark: [[.016, .016, .018], [.04, .04, .045]] };
+  let DEEP = INK.pale[0], LITE = INK.pale[1], lightWall = false;
   // 벽 위 실제 크기 (m). 액자 속 그림이 1m 남짓이니 시각 글자는 그 0.4배쯤, 붓은 6.5cm·2.2cm 납작붓.
   // speed: 1초에 칠하는 길이 (글자 높이의 몇 배)
   const SIZE = { big: { cap: .42, brush: .065, speed: 5 }, small: { cap: .14, brush: .022, speed: 9 } };
@@ -254,7 +257,12 @@ void main() {
   gl.bindVertexArray(null);
 
   const css = (c) => `rgb(${c.map((x) => Math.round(255 * x ** (1 / 2.2))).join(',')})`;
-  root.style.setProperty('--gw-paint', css(DEEP.map((v, i) => (v + LITE[i]) / 2)));
+  function inkFor() {            // 벽이 밝으면 먹색 물감·먹색 밑그림, 어두우면 밝은 회색
+    lightWall = ROOM.lightWall(sel);
+    [DEEP, LITE] = lightWall ? INK.dark : INK.pale;
+    root.style.setProperty('--gw-paint', css(lightWall ? [.05, .05, .055] : DEEP.map((v, i) => (v + LITE[i]) / 2)));
+  }
+  inkFor();
 
   // --- 상태 ----------------------------------------------------------------------
   let isOpen = false, tOpen = 0, tHide = 0, freeze = null, override = null, raf = 0;
@@ -391,7 +399,7 @@ void main() {
     sk.width = Math.max(1, Math.round(innerWidth * d)); sk.height = Math.max(1, Math.round(innerHeight * d));
     const c = sk.getContext('2d');
     c.setTransform(d, 0, 0, d, 0, 0);
-    c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = 'rgba(236, 232, 224, .22)';
+    c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = lightWall ? 'rgba(40, 36, 30, .3)' : 'rgba(236, 232, 224, .22)';
     for (const g of ghost.gs) {
       const { pts } = paths(g, L);
       c.lineWidth = g.line === 'time' ? 1.1 : .8;
@@ -502,8 +510,8 @@ void main() {
 
   // 설정에서 고른 방 (조명이 바뀌면 글씨도 그 빛으로 다시 그린다)
   const tauri = window.__TAURI__;
-  tauri?.core?.invoke('get_config').then((c) => { sel = ROOM.pick(c?.gallery); kick(); }).catch(() => {});
-  tauri?.event?.listen('gallery-room', (e) => { sel = ROOM.pick(e.payload); kick(); });
+  tauri?.core?.invoke('get_config').then((c) => { sel = ROOM.pick(c?.gallery); inkFor(); kick(); }).catch(() => {});
+  tauri?.event?.listen('gallery-room', (e) => { sel = ROOM.pick(e.payload); inkFor(); kick(); });
   tauri?.event?.listen('gallery-frames', (e) => {
     const l = e.payload?.lamps || [], m = e.payload?.main || null;
     if (JSON.stringify([l, m]) !== JSON.stringify([lamps, mainAt])) { lamps = l; mainAt = m; kick(); }
@@ -563,7 +571,7 @@ void main() {
 
   function shade(now, gone) {
     const { W, SW, SH, S } = view(), d = devicePixelRatio || 1;
-    const Yh = GT.centre * SH - (GT.eye - GT.hang) * S, lv = val(lit, now), amb = .4 + .6 * lv, li = ROOM.find('light', sel.light);
+    const Yh = GT.centre * SH - (GT.eye - GT.hang) * S, lv = ROOM.dimmed(sel, val(lit, now)), amb = .4 + .6 * lv, li = ROOM.lamp(sel);   // 색온도·밝기를 입힌 조명 (바탕과 같게)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, cv.width, cv.height);
     gl.useProgram(PS.p); gl.bindVertexArray(null);
@@ -576,7 +584,7 @@ void main() {
     gl.uniform2f(u.uWipeX, box ? box[0] : 0, box ? box[2] : innerWidth); gl.uniform1f(u.uSeed, Math.random() * 100); gl.uniform1f(u.uHs, HS);
     gl.uniform3fv(u.uDeep, DEEP); gl.uniform3fv(u.uLite, LITE);
     gl.uniform1f(u.uS, S); gl.uniform1f(u.uYh, Yh); gl.uniform1f(u.uEye, GT.eye); gl.uniform1f(u.uDist, GT.dist);
-    gl.uniform1f(u.uVig, li.vignette); gl.uniform1f(u.uExpo, li.exposure); gl.uniform1f(u.uGrain, GT.grain);
+    gl.uniform1f(u.uVig, li.vignette); gl.uniform1f(u.uExpo, li.exposure); gl.uniform1f(u.uGrain, sel.grain === 'off' ? 0 : GT.grain);
     for (const [k, v] of Object.entries({ ...ROOM.lightU(li, lv, mainAt || GT.hang), ...ROOM.lightX(li, lamps) })) {   // 가운데 그림을 겨눈 조명과 둘레 액자의 핀 조명 (바탕과 같은 빛)
       if (u[k] == null) continue;
       if (typeof v === 'number') gl.uniform1f(u[k], v);
@@ -610,10 +618,12 @@ void main() {
   }
 
   // 미리보기에서 칠하는 중간을 멈춰 보기: __gw.at(.5) / __gw.at(null) / __gw.replay() / __gw.text({ time: '9:41' })
+  // 방 바꿔 보기 (조명·벽 색에 따라 글씨의 빛과 물감이 바뀐다): __gw.room({ paint: 'cream', light: 'leaf' })
   window.__gw = {
     at(s) { freeze = s; kick(); },
     replay() { if (isOpen) paintIn(); },
     text(o) { override = o; refresh(); },
+    room(g) { sel = ROOM.pick({ ...sel, ...g }); inkFor(); kick(); },
   };
   sync();
 })();

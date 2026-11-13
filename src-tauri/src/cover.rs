@@ -102,6 +102,44 @@ fn get(url: &str) -> Option<Vec<u8>> {
     Some(bytes)
 }
 
+/// 늘 걸어 둘 그림 (설정의 Gallery 꾸미기에 적은 주소). 웹뷰는 남의 사이트 그림을 WebGL 로 읽지 못해서 여기서 받아 data: 주소로 넘긴다.
+/// - `http(s)://…` 는 받아서 디스크에 둔다 (열쇠 = 주소. 일주일 뒤 지워지면 다시 받는다)
+/// - 그 밖의 것은 이 PC 의 파일 경로로 읽는다 (`file:///…`, 따옴표로 감싼 경로도. 파일이 바뀔 수 있어 디스크에 따로 두지 않는다)
+/// 긴 변이 1600px 을 넘거나 JPEG·PNG·WebP 가 아니면 긴 변 1600px JPEG 로 줄인다 (그림은 512px 로 그려져 걸린다). 그림이 아니면 None
+pub fn pin(cache: &Path, src: &str) -> Option<String> {
+    const LONG: u32 = 1600;
+    let src = src.trim().trim_matches('"');
+    let web = src.starts_with("http://") || src.starts_with("https://");
+    let path = cache.join(format!("{:016x}", crate::data::fnv(src)));
+    if web {
+        if let Ok(bytes) = fs::read(&path) {
+            return Some(data_url(&bytes));
+        }
+    }
+    let mut bytes = vec![];
+    if web {
+        ureq::get(src).set("User-Agent", UA).timeout(Duration::from_secs(20)).call().ok()?.into_reader().take(40_000_000).read_to_end(&mut bytes).ok()?;
+    } else {
+        let file = src.strip_prefix("file:///").unwrap_or(src);
+        fs::File::open(file).ok()?.take(40_000_000).read_to_end(&mut bytes).ok()?;
+    }
+    let img = image::load_from_memory(&bytes).ok()?; // 그림이 아니면 여기서 끝난다
+    let keep = matches!(image::guess_format(&bytes), Ok(image::ImageFormat::Jpeg | image::ImageFormat::Png | image::ImageFormat::WebP));
+    let out = if keep && img.width().max(img.height()) <= LONG {
+        bytes
+    } else {
+        let mut jpg = vec![];
+        let small = if img.width().max(img.height()) > LONG { img.resize(LONG, LONG, FilterType::Triangle) } else { img };
+        small.to_rgb8().write_with_encoder(image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpg, 90)).ok()?;
+        jpg
+    };
+    if web {
+        let _ = fs::create_dir_all(cache);
+        let _ = fs::write(&path, &out);
+    }
+    Some(data_url(&out))
+}
+
 /// 위아래·좌우의 검은 띠(한 줄이 거의 같은 어두운 색)를 잘라 낸다
 fn trim(img: &DynamicImage) -> DynamicImage {
     let g = img.to_luma8();
@@ -169,6 +207,50 @@ fn decode(s: &str) -> Option<Vec<u8>> {
 
 #[cfg(test)]
 mod tests {
+    /// 늘 걸어 둘 그림: 이 PC 의 파일은 읽히고, 그림이 아닌 파일·없는 파일은 None
+    #[test]
+    fn pin_local_file() {
+        let dir = std::env::temp_dir().join("tp-pin-test");
+        let _ = std::fs::remove_dir_all(&dir);
+        let file = std::env::temp_dir().join("tp-pin-test-small.png");
+        image::RgbImage::from_pixel(40, 30, image::Rgb([200, 120, 40])).save(&file).unwrap();
+        let png = file.to_string_lossy().to_string();
+        let got = super::pin(&dir, &png).expect("png 파일은 읽혀야 한다");
+        assert!(got.starts_with("data:image/png;base64,"), "{}", &got[..40]);
+        assert_eq!(super::pin(&dir, &format!("\"{png}\"")), Some(got), "따옴표로 감싼 경로도 같다");
+        // 큰 그림은 긴 변 1600px JPEG 로 줄인다
+        let big = std::env::temp_dir().join("tp-pin-test-big.png");
+        image::RgbImage::from_pixel(2400, 1200, image::Rgb([30, 60, 90])).save(&big).unwrap();
+        let got = super::pin(&dir, &big.to_string_lossy()).unwrap();
+        assert!(got.starts_with("data:image/jpeg;base64,"));
+        let img = image::load_from_memory(&super::decode(got.split_once(',').unwrap().1).unwrap()).unwrap();
+        assert_eq!((img.width(), img.height()), (1600, 800));
+        assert!(super::pin(&dir, concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml")).is_none(), "그림이 아닌 파일");
+        assert!(super::pin(&dir, "C:/no/such/file.jpg").is_none());
+        assert!(!dir.exists(), "파일 경로는 디스크에 따로 두지 않는다");
+        let _ = std::fs::remove_file(&file);
+        let _ = std::fs::remove_file(&big);
+    }
+
+    /// 주소로 받기 (미리보기 서버가 떠 있을 때): cargo test --release -- --ignored pin_http --nocapture
+    /// 3200px 사진이 1600px JPEG 로 줄고, 두 번째는 디스크에서 같은 것을 읽는다. 그림이 아닌 주소는 None
+    #[test]
+    #[ignore]
+    fn pin_http() {
+        let base = std::env::var("PIN_BASE").unwrap_or("http://localhost:8766".into());
+        let dir = std::env::temp_dir().join("tp-pin-http-test");
+        let _ = std::fs::remove_dir_all(&dir);
+        let got = super::pin(&dir, &format!("{base}/wallpapers/frost-coast.jpg")).expect("받아져야 한다");
+        let bytes = super::decode(got.split_once(',').unwrap().1).unwrap();
+        let img = image::load_from_memory(&bytes).unwrap();
+        println!("{} bytes, {}x{}", bytes.len(), img.width(), img.height());
+        assert_eq!(img.width().max(img.height()), 1600);
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1, "받은 것을 디스크에 둔다");
+        assert_eq!(super::pin(&dir, &format!("{base}/wallpapers/frost-coast.jpg")), Some(got));
+        assert!(super::pin(&dir, &format!("{base}/wall.html")).is_none(), "그림이 아닌 주소");
+        assert!(super::pin(&dir, &format!("{base}/no-such.jpg")).is_none());
+    }
+
     /// 실제 네트워크로 찾아본다: cargo test --release -- --ignored cover_live --nocapture
     #[test]
     #[ignore]

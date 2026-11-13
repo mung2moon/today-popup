@@ -2,9 +2,10 @@
 // WebGL2 로 한 장을 그려 2D 캔버스에 옮기고 서서히 바꾼다. 곡·재생 상태·화면 크기가 바뀔 때만 그린다 (평소엔 GPU 를 쓰지 않는다).
 // 세상 좌표(미터): x 오른쪽, y 위, z 벽에서 카메라 쪽. 벽 = z 0, 바닥 = y 0. 카메라는 눈높이에서 벽을 똑바로 본다 (세로선이 서는 건축 사진 구도)
 // 치수 근거: 그림 가운데 1.47m(58인치 관례), 벽 밑동은 15mm 그늘 줄눈. 액자 사진은 메트로폴리탄 미술관 CC0 (textures/gallery/SOURCES.txt)
-// 벽·바닥·조명·벽 색·붓질·둘레 액자 수는 gallery-room.js 의 표에서 고른다 (설정의 Gallery 묶음). 고르면 'gallery-room' 이벤트로 알려 준다
-// 가운데 그림 둘레에는 할 일·재생 정보 판과 지난 곡 그림을 살롱식으로 건다 (gallery-salon.js)
+// 벽·바닥·조명·벽 색·붓질과 둘레 액자의 수·배치·크기는 gallery-room.js 의 표에서 고른다 (설정의 Gallery 묶음). 고르면 'gallery-room' 이벤트로 알려 준다
+// 가운데 그림 둘레에는 할 일·재생 정보 판, 늘 걸어 둘 그림, 지난 곡 그림을 살롱식으로 건다 (gallery-salon.js)
 // 미리보기(브라우저): wall.html?theme=gallery&art=<그림 주소>&key=<아무 글자>&playing=0&wall=panel&floor=marble&light=dusk&paint=green&brush=oil&salon=nine
+//   그 밖의 고르기도 같은 이름으로: &temp=2700&level=high&layout=row&gap=wide&size=large&around=small&todo=off&pins=<그림>|<그림>&pinart=plain&frames=3808|3826&paint=custom&hex=%23445566
 (() => {
   const scene = document.querySelector('.scene.gallery');
   const root = document.documentElement;
@@ -245,7 +246,8 @@ uniform vec4 uWallTile;
 // 반복문 안이라 texture() 의 자동 단계를 쓰지 않는다: 또렷한 조회는 화면 크기로 기울기를 주고(textureGrad), 흐린 조회는 단계를 준다(textureLod)
 uniform vec4 uObjA[9], uArtRA[9], uPxA[9];
 uniform vec3 uDLA[9], uLayA[9];
-uniform int uN, uPass;
+uniform int uN, uPass, uDeco;
+uniform vec4 uDecoP;
 uniform sampler2D uWall, uWallN, uFloor, uFloorR, uRefl, uFr0, uArt0;
 uniform sampler2DArray uFrX, uArtX;    // 둘레 액자 사진·그림: 층마다 하나씩 같은 크기로 늘려 담았다 (판이 늘어도 텍스처 자리 16 을 넘지 않게)
 ${ROOM.glsl}
@@ -273,6 +275,50 @@ float cover(int i, vec2 u, float lod) {     // 액자+그림이 이 자리를 �
   return max(frB(i, clamp(u, 0.0, 1.0), lod).a, box(u, uArtRA[i], exp2(lod + uLayA[i].y) * uLayA[i].z)) * fade.x * fade.y;
 }
 
+// 벽 디자인 (gallery-room.js 의 deco): 미장 위에 몰딩·줄무늬·거푸집 자국을 그린다. k: 칠의 밝기, dn: 면의 기울기 (몰딩이 빛을 받게)
+float rsd(vec2 q, vec2 hf, out vec2 g) {      // 사각형 테두리까지 거리 (안쪽 −). g: 테두리에서 바깥을 보는 방향 (모서리는 45° 로 맞댄다)
+  vec2 d = abs(q) - hf;
+  g = d.x > d.y ? vec2(sign(q.x), 0.0) : vec2(0.0, sign(q.y));
+  return max(d.x, d.y);
+}
+float ridge(float sd, float w) { return abs(sd) < w ? sin(3.14159 * sd / w) : 0.0; }   // 볼록한 몰딩의 기울기: 가운데 0, 바깥쪽 +
+void wallDeco(vec2 p, out float k, out vec2 dn) {
+  k = 1.0; dn = vec2(0.0);
+  vec2 g;
+  if (uDeco == 1) {                // 징두리 판벽: 허리 몰딩 아래는 짙게 칠한 나무 판
+    float H = uDecoP.x, mw = uDecoP.w;
+    if (p.y < H + mw) {
+      k = uDecoP.y;
+      dn.y += 1.2 * ridge(p.y - H, mw) + 0.8 * ridge(p.y - 0.15, 0.022);
+      float cx = floor(p.x / uDecoP.z + 0.5) * uDecoP.z, y0 = 0.27, y1 = H - 0.13;
+      float sd = rsd(p - vec2(cx, 0.5 * (y0 + y1)), vec2(0.5 * uDecoP.z - 0.1, 0.5 * (y1 - y0)), g);
+      dn += 0.9 * g * ridge(sd, 0.022);
+      k *= 1.0 - 0.12 * smoothstep(0.0, 0.05, -sd);          // 판 안쪽은 조금 들어가 어둡다
+    }
+  } else if (uDeco == 2) {         // 줄무늬 벽지: 폭이 같은 두 색 줄, 경계에 가는 밝은 줄
+    float w = uDecoP.x, u = abs(fract(p.x / (2.0 * w)) - 0.5) * 2.0 * w, e = 0.0015;
+    k = mix(1.0, uDecoP.y, smoothstep(0.5 * w - e, 0.5 * w + e, u));
+    k = mix(k, 1.3, 0.7 * (1.0 - smoothstep(0.5 * uDecoP.z, 0.5 * uDecoP.z + e, abs(u - 0.5 * w))));
+  } else if (uDeco == 3) {         // 노출 콘크리트: 거푸집 판의 이음매와 폼타이 구멍 (판마다 여섯), 판마다 조금 다른 색
+    vec2 sz = uDecoP.xy, c = p / sz + vec2(0.5, 0.0), q = (fract(c) - 0.5) * sz, d = 0.5 * sz - abs(q);
+    float seam = 1.0 - smoothstep(0.0015, 0.006, min(d.x, d.y));
+    k = (1.0 + 0.14 * (paneHash(floor(c)) - 0.5)) * (0.86 + 0.28 * paneNoise(p * 0.8 + 3.0)) * (1.0 - 0.32 * seam);
+    vec2 hc = vec2(sz.x / 3.0, sz.y / 2.0), hq = (fract((q + 0.5 * sz) / hc) - 0.5) * hc;
+    float r = length(hq), R = uDecoP.z;
+    k *= mix(0.3, 1.0, smoothstep(R - 0.004, R, r));
+    k *= 1.0 + 0.3 * (1.0 - smoothstep(0.0, 0.006, abs(r - R - 0.003))) * max(0.0, -hq.y / max(r, 1e-4));   // 구멍 아래 턱이 빛을 받는다
+  } else if (uDeco == 4) {         // 몰딩 패널: 허리 몰딩 위아래로 몰딩 액자를 두른 벽 (가운데 패널 가운데가 x 0)
+    float P1 = uDecoP.x, mw = uDecoP.z, R = uDecoP.w, cx = floor(p.x / P1 + 0.5) * P1, hw = 0.5 * (P1 - uDecoP.y);
+    dn.y += 1.1 * ridge(p.y - R, 0.032) + 0.8 * ridge(p.y - 0.16, 0.024);
+    float y0 = 0.3, y1 = R - 0.15;
+    float sd = rsd(p - vec2(cx, 0.5 * (y0 + y1)), vec2(hw, 0.5 * (y1 - y0)), g);
+    dn += 0.9 * g * ridge(sd, 0.7 * mw);
+    y0 = R + 0.17; y1 = 4.3;
+    sd = rsd(p - vec2(cx, 0.5 * (y0 + y1)), vec2(hw, 0.5 * (y1 - y0)), g);
+    dn += g * (1.1 * ridge(sd, mw) + 0.7 * ridge(sd + 2.3 * mw, 0.45 * mw));    // 굵은 몰딩과 그 안쪽의 가는 줄
+  }
+}
+
 vec3 wall(vec2 p) {
   vec3 P = vec3(p, 0.0);
   vec2 tu = (p + uWallTile.zw) / uWallTile.x, tv = mat2(0.8, 0.6, -0.6, 0.8) * p / uWallTile.y + 0.37;   // 미장은 두 배율·각도를 섞어 질감 반복을 숨긴다
@@ -280,8 +326,10 @@ vec3 wall(vec2 p) {
   vec3 n1 = texture(uWallN, tu).xyz * 2.0 - 1.0;
   float det = mix(0.6 * d1 + 0.4 * texture(uWall, tv).r, d1, uWallOne);
   vec3 n = mix(0.6 * n1 + 0.4 * (texture(uWallN, tv).xyz * 2.0 - 1.0), n1, uWallOne);
-  n = normalize(vec3(n.xy * uBump, max(n.z, 0.2)));
-  vec3 alb = uWallCol * (1.0 + (det - 0.5) * 2.4 * uPlaster);
+  float dk; vec2 dn;
+  wallDeco(p, dk, dn);
+  n = normalize(vec3(n.xy * uBump + dn, max(n.z, 0.2)));
+  vec3 alb = uWallCol * dk * (1.0 + (det - 0.5) * 2.4 * uPlaster);
   vec3 L, D = lightAt(P, L);
   float sh = 1.0, ao = 1.0;
   for (int i = 0; i < 9; i++) {
@@ -370,7 +418,14 @@ void main() {
 
   let gl = null, cv = null, vao, P = {}, T = {}, ANISO = null;
   let framesP = null;                // textures/gallery/frames.json (처음 쓸 때 한 번 읽는다)
-  const frameList = () => (framesP ||= fetch('textures/gallery/frames.json').then((r) => r.json()));
+  const allFrames = () => (framesP ||= fetch('textures/gallery/frames.json').then((r) => r.json()));
+  // 쓸 액자: 설정에서 고른 것만 (frames 에 사진 번호. 고른 것이 없거나 하나도 안 맞으면 모두)
+  async function frameList() {
+    const all = await allFrames();
+    if (!sel.frames.length) return all;
+    const out = all.filter((f) => sel.frames.includes(String(parseInt(f.file, 10))));
+    return out.length ? out : all;
+  }
   let art = null;                    // 다 그린 그림 { tex, key, w, h }
   let frameTex = null;
 
@@ -552,9 +607,15 @@ void main() {
     const long = Math.max(256, Math.min(1024, Math.round(px * 2)));
     const w = ro >= 1 ? long : Math.round(long * ro), h = ro >= 1 ? Math.round(long / ro) : long;
     const src = imgTex(cover.img, { wrap: gl.CLAMP_TO_EDGE });
-    const a = target(w, h, gl.RGBA8), t1 = target(w, h, gl.RGBA16F), t2 = target(w, h, gl.RGBA16F), k = target(w, h, gl.RGBA8), s = target(w, h, gl.RGBA16F);
     const out = target(w, h, gl.RGBA8, true);
     const st = cover.style;
+    if (st.plain) {                 // 사진 그대로 (늘 걸어 둘 그림): 액자 안쪽 비율로 자르기만 한다
+      run(P.prep, out, { uSrc: src, uCrop: cover.crop, uSize: [w, h], uWobble: 0, uSeed: 0 });
+      gl.bindTexture(gl.TEXTURE_2D, out.t); gl.generateMipmap(gl.TEXTURE_2D);
+      gl.deleteTexture(src); gl.deleteFramebuffer(out.fb);
+      return { tex: out.t, key: cover.key, px: long, style: st.id };
+    }
+    const a = target(w, h, gl.RGBA8), t1 = target(w, h, gl.RGBA16F), t2 = target(w, h, gl.RGBA16F), k = target(w, h, gl.RGBA8), s = target(w, h, gl.RGBA16F);
     const k0 = long / 600;          // 붓 크기는 작업 해상도에 비례 (화면에서 늘 비슷한 크기)
     run(P.prep, a, { uSrc: src, uCrop: cover.crop, uSize: [w, h], uWobble: st.wobble * k0, uSeed: cover.seed });
     run(P.tensor, t1, { uImg: a.t });
@@ -588,10 +649,10 @@ void main() {
     return { uS: S, uYh: Yh, uYf: Yf, uF: S * GT.dist, uEye: GT.eye, uDist: GT.dist,
       band: [GT.floorGap, GT.eye + (Yh - EX.text * H) / S - .05], half: (W / 2 - EX.icons * (W / innerWidth)) / S };
   }
-  // 가운데 액자 크기: 안쪽 넓이를 GT.area 로 (액자 사진 1px 이 몇 m 인가). 테두리가 넓어 무리가 들 높이를 넘으면 줄인다
+  // 가운데 액자 크기: 안쪽 넓이를 GT.area × 설정의 크기로 (액자 사진 1px 이 몇 m 인가). 테두리가 넓어 무리가 들 높이를 넘으면 줄인다
   function mainMpp(fr, band) {
     const [ox0, oy0, ox1, oy1] = fr.open;
-    return Math.min(Math.sqrt(GT.area / ((ox1 - ox0) * (oy1 - oy0))), (band[1] - band[0]) / fr.h);
+    return Math.min(Math.sqrt((GT.area * ROOM.find('size', sel.size).k) / ((ox1 - ox0) * (oy1 - oy0))), (band[1] - band[0]) / fr.h);
   }
   // 가운데 그림의 크기 (자리는 geometry 가 살롱 배치로 정한다)
   function layout(W, H, fr) {
@@ -616,10 +677,10 @@ void main() {
   }
 
   // --- 둘레의 액자 (살롱식 걸기) ----------------------------------------------------------------------------
-  // 가운데 그림 둘레에 할 일·재생 정보 판과 지난 곡 그림을 고른 틈으로 촘촘히 건다 (gallery-salon.js). 씨앗이 곡이라 곡이 바뀌면 배치도 바뀐다.
-  // 몇 점 걸지는 설정에서 (다섯 점: 지난 곡 둘, 아홉 점: 여섯까지). 위젯 창이 이 자리에 누를 곳을 두므로(gallery-frames.js) 화면 자리를 'gallery-frames' 로 알려 준다
+  // 가운데 그림 둘레에 할 일·재생 정보 판, 늘 걸어 둘 그림, 지난 곡 그림을 고른 틈으로 촘촘히 건다 (gallery-salon.js). 씨앗이 곡이라 곡이 바뀌면 배치도 바뀐다.
+  // 무엇을 몇 점, 어떤 방식·틈·크기로 걸지는 설정에서 고른다 (gallery-room.js 의 salon·todo·info·layout·gap·vary·around, 그리고 pins).
+  // 위젯 창이 이 자리에 누를 곳을 두므로(gallery-frames.js) 화면 자리를 'gallery-frames' 로 알려 준다
   const EX = window.galleryExtra = Object.assign({
-    g: .14,                // 액자 사이 틈 (m)
     text: .2,              // 위쪽 붓글씨 아래 끝 (화면 높이 비율). 무리의 위 끝은 이보다 5cm 아래
     icons: 150,            // 바탕화면 아이콘 자리 (CSS px). 무리가 여기 닿지 않게
     tries: 1200,           // 배치를 몇 벌 짜 보고 고르나 (10~20ms)
@@ -633,14 +694,19 @@ void main() {
     rN: { kind: 'art', w8: 1, area: [.1, .3], maxRel: [.8, .8] },                              // r3~r6 (아홉 점)
   };
   const TEXT_FR = ['3808', '3808-w1', '3808-w2', '189531', '189531-w1', '3826', '459507', '460300'].map((n) => `${n}.webp`);   // 글 판을 넣는 액자
-  const RECENT_MAX = 6;                                // 지난 곡은 늘 여섯까지 적어 둔다 (다섯 점으로 걸 때도. 아홉 점으로 바꾸면 바로 걸리게)
+  const RECENT_MAX = 6;                                // 지난 곡은 늘 여섯까지 적어 둔다 (적게 걸 때도. 수를 늘리면 바로 걸리게)
+  const ART_MAX = 6;                                   // 둘레에 거는 그림 (늘 걸어 둘 그림 + 지난 곡) 은 여섯까지: 글 판 둘과 합쳐 묶음의 층 수(LAYERS)·핀 조명 수와 같다
+  const PLAIN = { id: 'plain', plain: true, medium: 'Photograph' };   // 사진 그대로 거는 '붓질' (paint 가 자르기만 한다)
   const recentN = () => ROOM.find('salon', sel.salon).recent;
   let notes = { todos: [], hung: {} };                 // 위젯이 적는 할 일과 내린 액자 (앱 데이터의 gallery-notes.json)
   const isHung = (id) => notes.hung?.[id] !== false;
   let recent = [];                                     // 지난 곡 [{ key, title, artist, app, src }] (gallery-last.json 에 같이 둔다)
   const prepped = new Map();                           // 곡 → 커버를 읽고 액자를 고른 것 (prepare 결과)
   let recentC = [];                                    // 지금 걸 지난 곡 (읽지 못한 것은 빠진다)
-  const recentArt = new Map();                         // 지난 곡 → 유화 { tex, sig } (곡·붓질·액자마다 한 번 그려 두고 다시 쓴다)
+  let pinsC = [], aroundC = [];                        // 늘 걸어 둘 그림, 둘레에 걸 그림 전부 (늘 걸어 둘 그림 먼저, 남는 자리에 지난 곡)
+  const pinSrc = new Map();                            // 늘 걸어 둘 그림의 주소 → { src: 읽은 그림 (data: 주소), at: 물어본 때 }
+  let pinRetry = 0, repick = false;                    // 못 읽은 그림을 다시 읽어 볼 타이머, 쓸 액자가 바뀌어 액자를 다시 골라야 하나
+  const recentArt = new Map();                         // 둘레 그림 → 유화 { tex, sig } (그림·붓질·액자마다 한 번 그려 두고 다시 쓴다)
   let now = null;                                      // 마지막으로 받은 재생 정보 (재생 정보 판)
   const frameTexes = new Map();                        // 액자 사진 파일 → 텍스처
   let boards = {};                                     // 글 판 { id: { tex, sig } }
@@ -650,43 +716,88 @@ void main() {
     if (!frameTexes.has(file)) frameTexes.set(file, imgTex(await load(`textures/gallery/frames/${file}`), { premul: true, wrap: gl.CLAMP_TO_EDGE }));
     return frameTexes.get(file);
   }
-  // 지난 곡 커버를 읽고 액자를 고른다 (그림 자리를 정하려면 액자가 먼저 있어야 한다). 붓질은 지금 설정을 따른다
+  // 늘 걸어 둘 그림 한 장을 읽는다. 앱에서는 Rust 가 받아 줄여 준다 (cover.rs 의 pin: 남의 사이트 그림은 웹뷰가 바로 못 읽는다). 미리보기에서는 주소 그대로.
+  // 못 읽은 것은 1분 뒤에 다시 물어본다
+  async function pinData(url) {
+    if (!invoke) return url;
+    const m = pinSrc.get(url);
+    if (m && (m.src || Date.now() - m.at < 60000)) return m.src;
+    let src = null;
+    try { src = await invoke('gallery_pin', { src: url }); } catch {}
+    pinSrc.set(url, { src, at: Date.now() });
+    return src;
+  }
+  // 둘레에 걸 그림(늘 걸어 둘 그림, 지난 곡)을 읽고 액자를 고른다 (그림 자리를 정하려면 액자가 먼저 있어야 한다). 붓질은 지금 설정을 따른다
   // 실제로 걸 액자는 배치를 짠 뒤 geometry 가 정한다 (c.frame). c.own 은 '제각각'일 때의 액자
-  async function prepRecent() {
-    const out = [];
-    for (const r of recent.slice(0, recentN())) {
+  async function prepAround() {
+    const pins = [], rc = [];
+    for (const url of sel.pins.slice(0, ART_MAX)) {
+      const key = `pin:${url}`;
+      let c = prepped.get(key);
+      if (!c) {
+        const src = await pinData(url);
+        if (!src) continue;
+        try { c = Object.assign(await prepare(src, key), { pin: true }); prepped.set(key, c); } catch { continue; }
+      }
+      c.style = sel.pinart === 'plain' ? PLAIN : styleOf(key);
+      c.own ??= c.frame;
+      pins.push(c);
+    }
+    if (pins.length < Math.min(sel.pins.length, ART_MAX) && !pinRetry) pinRetry = setTimeout(() => { pinRetry = 0; draw(); }, 65000);
+    for (const r of recent.slice(0, Math.max(0, Math.min(recentN(), ART_MAX - pins.length)))) {
       let c = prepped.get(r.key);
       if (!c) { try { c = Object.assign(await prepare(r.src, r.key), r); prepped.set(r.key, c); } catch { continue; } }
       c.style = styleOf(c.key);
       c.own ??= c.frame;
-      out.push(c);
+      rc.push(c);
     }
-    for (const k of [...prepped.keys()]) if (!recent.some((r) => r.key === k)) prepped.delete(k);
-    recentC = out;
+    const keep = new Set([...recent.map((r) => r.key), ...sel.pins.map((u) => `pin:${u}`)]);
+    for (const k of [...prepped.keys()]) if (!keep.has(k)) prepped.delete(k);
+    pinsC = pins; recentC = rc; aroundC = [...pins, ...rc];
+  }
+  // 설정에서 쓸 액자가 바뀌면 걸려 있는 그림들의 액자를 다시 고른다 (위젯에서 바꿔 건 것이 아직 쓸 수 있으면 그것)
+  async function repickFrames() {
+    if (!repick) return;
+    repick = false;
+    const fl = await frameList(), picks = store('gallery-pick');
+    const of = (c) => fl.find((f) => f.file === picks[c.key]?.f) || pickFrame(fl, c.r, hash(c.key));
+    if (cover) {
+      const fr = of(cover);
+      if (fr !== cover.frame) { Object.assign(cover, { frame: fr, crop: fit(cover.box, cover.r, fr) }); if (art) { gl.deleteTexture(art.tex); art = null; } }
+    }
+    for (const c of prepped.values()) c.own = of(c);
   }
   const optOf = (f) => ({ r: f.w / f.h, open: [f.open[0] / f.w, f.open[1] / f.h, f.open[2] / f.w, f.open[3] / f.h], file: f.file });
 
   // 살롱 배치. 같은 곡·같은 판·같은 화면이면 늘 같은 배치라 다시 짜지 않는다 (최근 넷을 기억. '가운데와 같게'는 두 벌을 짜 볼 수 있어서).
   // 못 짜면 뒤의 것(오래된 곡)부터 하나씩 빼 본다
   function hangSalon(key, main, items, L) {
-    const sig = JSON.stringify([key, main, items.map((it) => [it.id, it.opts.map((o) => o.file)]), L.band, L.half, EX.g, EX.tries]);
+    const g = ROOM.find('gap', sel.gap).g, pick = ROOM.find('vary', sel.vary).pick, style = sel.layout;
+    const sig = JSON.stringify([key, main, items.map((it) => [it.id, it.area, it.opts.map((o) => o.file)]), L.band, L.half, g, EX.tries, pick, style, sel.shuffle]);
     if (salonMemo.has(sig)) return salonMemo.get(sig);
+    const seed = hash(`${key || 'empty'}${sel.shuffle ? `#${sel.shuffle}` : ''}`);   // 설정의 '다시 걸기' 가 씨앗을 바꾼다
     let lay = null;
     for (let n = items.length; n >= 0 && !lay; n--) {
-      lay = window.GALLERY_SALON.salon({ main, items: items.slice(0, n), g: EX.g, band: L.band, half: L.half, yAt: .5, seed: hash(key || 'empty'), tries: EX.tries, pick: 5, style: 'mix' });
+      lay = window.GALLERY_SALON.salon({ main, items: items.slice(0, n), g, band: L.band, half: L.half, yAt: .5, seed, tries: EX.tries, pick, style });
     }
     salonMemo.set(sig, lay);
-    if (salonMemo.size > 4) salonMemo.delete(salonMemo.keys().next().value);
+    if (salonMemo.size > 6) salonMemo.delete(salonMemo.keys().next().value);
     return lay;
   }
   // 설정이 '가운데와 같게'면 가운데 액자와 같은 사진에서 나온 판들 (넓힌 판 포함). 아니거나 가운데가 없으면 null
   const famOf = (f) => parseInt(f.file, 10);
   const sameFrames = (frames) => (sel.frame === 'same' && cover ? frames.filter((f) => famOf(f) === famOf(cover.frame)) : null);
-  // 둘레에 걸 것과 고를 수 있는 액자. fs 가 있으면 모두 그 판들에서 고른다 (지난 곡은 커버 비율이 가장 가까운 판)
+  // 둘레에 걸 것과 고를 수 있는 액자. fs 가 있으면 모두 그 판들에서 고른다 (그림은 비율이 가장 가까운 판).
+  // 글 판은 설정에서 뺄 수 있고, 크기는 설정의 '둘레 크기' 를 곱한다 (글 판은 글씨가 읽혀야 해서 줄이지 않는다)
   function salonItems(frames, fs) {
-    const text = (fs || TEXT_FR.map((n) => frames.find((f) => f.file === n)).filter(Boolean)).map(optOf);
-    return [{ id: 'todo', ...SPEC.todo, opts: text }, { id: 'info', ...SPEC.info, opts: text },
-      ...recentC.map((c, i) => ({ id: `r${i + 1}`, ...(SPEC[`r${i + 1}`] || SPEC.rN), opts: [optOf(fs ? pickFrame(fs, c.r, hash(c.key)) : c.own)], c }))];
+    const tf = TEXT_FR.map((n) => frames.find((f) => f.file === n)).filter(Boolean);
+    const text = (fs || (tf.length ? tf : frames)).map(optOf);
+    const ka = ROOM.find('around', sel.around).k, sized = (sp, k) => ({ ...sp, area: [sp.area[0] * k, sp.area[1] * k] });
+    const out = [];
+    if (sel.todo !== 'off') out.push({ id: 'todo', ...sized(SPEC.todo, Math.max(1, ka)), opts: text });
+    if (sel.info !== 'off') out.push({ id: 'info', ...sized(SPEC.info, Math.max(1, ka)), opts: text });
+    aroundC.forEach((c, i) => out.push({ id: `r${i + 1}`, ...sized(SPEC[`r${i + 1}`] || SPEC.rN, ka), opts: [optOf(fs ? pickFrame(fs, c.r, hash(c.key)) : c.own)], c }));
+    return out;
   }
 
   // 액자 자리 (m) 와 화면 자리. 가운데 그림이 없으면 빈 벽에 그만한 자리를 두고 둘레를 정한다
@@ -711,7 +822,7 @@ void main() {
         const q = lay.items[it.id];
         if (!q) continue;
         const fr = frames.find((f) => f.file === q.opt.file);
-        if (it.c && it.c.frame !== fr) Object.assign(it.c, { frame: fr, crop: fit(it.c.box, it.c.r, fr) });   // 지난 곡 유화는 이 액자 안쪽 비율로 그린다
+        if (it.c && it.c.frame !== fr) Object.assign(it.c, { frame: fr, crop: fit(it.c.box, it.c.r, fr) });   // 둘레 그림은 이 액자 안쪽 비율로 그린다
         slot[it.id] = Object.assign(placeIn(fr, q.rect, S), { id: it.id, kind: it.kind, fr, c: it.c || null, on: isHung(it.id), css: css(q.rect) });
         ids.push(it.id);
       }
@@ -888,7 +999,7 @@ void main() {
       if (a) gl.deleteTexture(a.tex);
       recentArt.set(sl.c.key, { tex: paint(sl.c, LAYER / 2).tex, sig });
     }
-    for (const [k, a] of [...recentArt]) if (!recent.some((r) => r.key === k)) { gl.deleteTexture(a.tex); recentArt.delete(k); }
+    for (const [k, a] of [...recentArt]) if (!prepped.has(k)) { gl.deleteTexture(a.tex); recentArt.delete(k); }
   }
   // 걸 것 목록: 가운데 그림 + 둘레에서 걸려 있는 것. 둘레는 액자 사진·그림을 묶음의 층에 옮겨 담는다
   async function hangList(G) {
@@ -923,12 +1034,13 @@ void main() {
 
   function room(W, H, lit, G, list) {
     const L = G.L;
-    const wl = ROOM.find('wall', sel.wall), fl = ROOM.find('floor', sel.floor), li = ROOM.find('light', sel.light);
+    const wl = ROOM.find('wall', sel.wall), fl = ROOM.find('floor', sel.floor), li = ROOM.lamp(sel), gs = ROOM.find('gloss', sel.gloss);
     const u = Object.assign({}, L, ROOM.lightU(li, lit, G.mainAt), {
       uFull: [W, H], uShadow: li.shadow, uSoft: li.soft,
-      uWallCol: ROOM.find('paint', sel.paint).rgb, uWallTile: [...wl.tile, ...wl.off], uWallOne: wl.one, uBump: wl.bump, uPlaster: wl.plaster,
-      uTile: fl.tile, uCells: fl.cells, uFloorTint: fl.tint, uGloss: fl.gloss, uBlurK: fl.blur,
-      uExpo: li.exposure, uGrain: GT.grain, uVig: li.vignette, uSeed: Math.random() * 100,
+      uWallCol: ROOM.paintRGB(sel), uWallTile: [...wl.tile, ...wl.off], uWallOne: wl.one, uBump: wl.bump, uPlaster: wl.plaster,
+      uDeco: { int: wl.deco || 0 }, uDecoP: wl.decoP || [0, 0, 0, 0],
+      uTile: fl.tile, uCells: fl.cells, uFloorTint: fl.tint, uGloss: fl.gloss * gs.k, uBlurK: fl.blur * gs.blur,
+      uExpo: li.exposure, uGrain: sel.grain === 'off' ? 0 : GT.grain, uVig: li.vignette, uSeed: Math.random() * 100,
       uWall: T.wall, uWallN: T.wallN, uFloor: T.floor, uFloorR: T.floorR,
     }, ROOM.lightX(li, G.lamps));
     const col = (k, n) => ({ v: Array.from({ length: 9 }, (_, i) => list[i]?.[k] || Array(n).fill(0)).flat(), n });
@@ -962,6 +1074,7 @@ void main() {
       await ready;
       await ensureGL();
       await ensureMaterials();
+      await repickFrames();
       const dpr = devicePixelRatio || 1, W = Math.round(innerWidth * dpr), H = Math.round(innerHeight * dpr);
       if (cover) {
         frameTex = await frameTexOf(cover.frame.file);
@@ -971,12 +1084,12 @@ void main() {
           art = paint(cover, want);
         }
       }
-      await prepRecent();
+      await prepAround();
       const G = await geometry(W, H);
       paintRecent(G);
       G.lamps = G.ids.map((id) => G.slot[id]).filter((sl) => sl.on).map((sl) => [(sl.obj[0] + sl.obj[2]) / 2, (sl.obj[1] + sl.obj[3]) / 2]);
       const list = await hangList(G);
-      show(room(W, H, lit, G, list));
+      show(room(W, H, ROOM.dimmed(sel, lit), G, list));
       sendFrames(G);
       if (cover) sendLabel(W, H);
     } catch (e) { console.error('gallery', e); }
@@ -1056,7 +1169,9 @@ void main() {
   }
   events?.listen('gallery-cmd', (e) => rehang(e.payload?.cmd));
   function setRoom(g) {
+    const was = sel;
     sel = ROOM.pick(g);
+    if (String(was.frames) !== String(sel.frames)) repick = true;
     if (cover) cover.style = styleOf(cover.key);
     draw();
   }

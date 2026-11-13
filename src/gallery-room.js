@@ -1,6 +1,7 @@
-// Gallery 방의 재료표: 벽·바닥·조명·벽 색·붓질·둘레 액자 수마다 고를 수 있는 것을 여기 모은다.
+// Gallery 방의 재료표: 벽·바닥·조명·벽 색·붓질과 둘레 액자의 수·배치·크기처럼 고를 수 있는 것을 여기 모은다.
 // 세 곳이 같이 읽는다: gallery.js(배경), gallery-wall.js(벽과 같은 빛으로 칠하는 글씨), settings.js(설정의 고르기).
-// 고른 값은 config.json 의 gallery 에 이름으로 저장한다. 없거나 모르는 이름이면 맨 앞 것을 쓴다.
+// 고른 값은 config.json 의 gallery 에 이름으로 저장한다. 없거나 모르는 이름이면 맨 앞 것을 쓴다 (def 가 붙은 것이 있으면 그것).
+// 이름으로 고르지 않는 것 넷도 같이 둔다: hex(직접 고른 벽 색), pins(늘 걸어 둘 그림 주소), frames(쓸 액자), shuffle(다시 걸기 횟수)
 // 미리보기 콘솔에서 GALLERY_ROOM.light[1].power = …; galleryRedraw() 로 움직여 보고 정한 값을 여기로 옮긴다
 window.GALLERY_ROOM = (() => {
   // 벽: 재질의 결만 있고 색은 paint 가 칠한다. 어느 벽에 어느 색이든 어울리게.
@@ -10,6 +11,11 @@ window.GALLERY_ROOM = (() => {
     { id: 'plaster', name: '미장', tex: 'wall', tile: [3.2, 1.9], one: 0, off: [0, 0], plaster: .35, bump: .18 },
     { id: 'panel', name: '나무 패널', tex: 'wall-panel', tile: [4.4, 4.4], one: 1, off: [2.2, -.082], plaster: .22, bump: 1 },   // 판 가운데가 그림 가운데, 아래 가로대가 바닥에 온다
     { id: 'silk', name: '직물', tex: 'wall-silk', tile: [1.9, 1.9], one: 1, off: [0, 0], plaster: .55, bump: .4 },
+    // 아래 넷은 미장 그림 위에 셰이더가 무늬를 그린다 (gallery.js 의 wallDeco). deco: 무늬 종류, decoP: 그 치수 (m)
+    { id: 'dado', name: '징두리 판벽', tex: 'wall', tile: [3.2, 1.9], one: 0, off: [0, 0], plaster: .28, bump: .14, deco: 1, decoP: [.98, .58, 1.2, .034] },      // 허리 몰딩 높이, 아래쪽 칠의 밝기, 판 간격, 몰딩 반폭
+    { id: 'stripe', name: '줄무늬 벽지', tex: 'wall', tile: [3.2, 1.9], one: 0, off: [0, 0], plaster: .2, bump: .1, deco: 2, decoP: [.115, .66, .009, 0] },         // 줄 폭, 어두운 줄의 밝기, 경계의 가는 줄 폭
+    { id: 'concrete', name: '노출 콘크리트', tex: 'wall', tile: [5.6, 3.3], one: 0, off: [0, 0], plaster: .5, bump: .1, deco: 3, decoP: [1.8, .9, .014, 0] },       // 거푸집 판 폭·높이, 폼타이 구멍 반지름
+    { id: 'boiserie', name: '몰딩 패널', tex: 'wall', tile: [3.2, 1.9], one: 0, off: [0, 0], plaster: .16, bump: .08, deco: 4, decoP: [2.5, .36, .04, .95] },      // 패널 간격, 패널 사이 벽, 몰딩 반폭, 허리 몰딩 높이
   ];
   //  tile: 그림 한 장이 덮는 바닥 (m), cells: 그 안의 판 수 (판마다 살짝 다른 색·기울기. 0 이면 판이 곧지 않아 쓰지 않는다)
   //  tint: 사진 색에 곱하는 값, gloss: 반사 세기, blur: 반사 흐림 (빛이 퍼지는 각, rad)
@@ -18,7 +24,7 @@ window.GALLERY_ROOM = (() => {
     { id: 'parquet', name: '헤링본 마루', tex: 'floor-parquet', tile: 3.4, cells: 0, tint: [.72, .64, .56], gloss: .6, blur: .02 },
     { id: 'marble', name: '체크 대리석', tex: 'floor-marble', tile: 3, cells: 4, tint: [.9, .88, .86], gloss: .8, blur: .009 },
   ];
-  // 조명. kind 0 핀 조명, 1 트랙 조명, 2 창으로 드는 해.
+  // 조명. kind 0 핀 조명, 1 트랙 조명, 2 창으로 드는 빛 (해·달).
   //  color·power: 빛의 색과 세기, ambient·fill: 방 안을 도는 빛의 세기와 색 (선형), shadow·soft: 액자 그림자의 진하기와 흐림 (mip 단계)
   const light = [
     // 치수 근거: 조명은 수직에서 30° 로 그림 가운데를 겨눈다(CCI Notes 2/3), 그림과 주변의 밝기 비 1:10 남짓(ERCO 의 강한 대비). 3000K 쯤
@@ -31,12 +37,42 @@ window.GALLERY_ROOM = (() => {
     // 왼쪽 벽의 창으로 낮게 드는 저녁 해: 2500K 쯤. 그림자는 푸른 하늘빛
     { id: 'dusk', name: '저녁 창빛', kind: 2, color: [1, .55, .24], power: 1.8, ambient: .16, fill: [.6, .68, 1], shadow: .94, soft: 1.5, exposure: 1, vignette: .42,
       sun: [-.7, .3, .65], winX: 11, patch: [-.1, 2.66, 6.6, 4.6], panes: [3, 2], bar: .05 },   // patch: 벽에 떨어지는 창 그림 (가운데 x·y, 폭, 높이). 그림이 한 칸에 들게 잡았다. panes: 창살 칸 수, bar: 창살 절반 두께 (m)
+    // 저녁 창빛의 형제들. side: 창이 난 벽 (-1 왼쪽, 1 오른쪽), arch: 칸마다 위가 둥근 아치, leaf: 나뭇잎 그늘 [진하기, 잎 크기의 역수], tint: 색유리의 진하기
+    // 아침: 오른쪽 벽의 세로로 긴 창 둘로 드는 옅은 금빛. 그늘은 맑은 하늘빛
+    { id: 'morning', name: '아침 창빛', kind: 2, color: [1, .8, .54], power: 1.7, ambient: .2, fill: [.7, .82, 1], shadow: .92, soft: 1.5, exposure: 1, vignette: .4,
+      side: 1, sun: [.72, .4, .56], winX: 11, patch: [.2, 2.55, 5.4, 4.5], panes: [2, 3], bar: .045 },
+    // 블라인드: 가까운 창의 가로 살 사이로 드는 늦은 오후 빛. 창이 가까워야 줄이 번지지 않는다
+    { id: 'blinds', name: '블라인드', kind: 2, color: [1, .7, .42], power: 1.85, ambient: .17, fill: [.64, .72, 1], shadow: .94, soft: 1.5, exposure: 1, vignette: .42,
+      sun: [-.7, .27, .66], winX: 3.4, patch: [.4, 2.5, 6.6, 4.4], panes: [1, 15], bar: .075 },
+    // 아치 창: 로지아처럼 아치 셋이 나란한 창
+    { id: 'arch', name: '아치 창', kind: 2, color: [1, .62, .3], power: 1.8, ambient: .16, fill: [.62, .7, 1], shadow: .94, soft: 1.5, exposure: 1, vignette: .42,
+      sun: [-.72, .28, .63], winX: 11, patch: [-.1, 2.75, 7.4, 4.9], panes: [3, 1], bar: .2, arch: 1 },
+    // 나뭇잎 그늘: 창살 없는 큰 창 밖의 나무가 빛을 잘게 가린다
+    { id: 'leaf', name: '나뭇잎 그늘', kind: 2, color: [1, .86, .62], power: 1.9, ambient: .2, fill: [.7, .86, .88], shadow: .92, soft: 1.5, exposure: 1, vignette: .4,
+      sun: [-.6, .46, .65], winX: 11, patch: [0, 2.7, 8, 5], panes: [1, 1], bar: 0, leaf: [.93, 2.4] },
+    // 달빛: 높이 뜬 달. 어둡고 푸르다
+    { id: 'moon', name: '달빛', kind: 2, color: [.5, .66, 1], power: 1.15, ambient: .1, fill: [.45, .56, 1], shadow: .95, soft: 1.5, exposure: 1.2, vignette: .5,
+      sun: [-.56, .54, .63], winX: 11, patch: [-.1, 2.55, 5.6, 4.6], panes: [2, 3], bar: .045 },
+    // 색유리: 작은 칸마다 색이 다른 유리. 멀어서 색이 서로 번진다
+    { id: 'glass', name: '색유리', kind: 2, color: [1, .9, .76], power: 2.1, ambient: .15, fill: [.78, .8, 1], shadow: .94, soft: 1.5, exposure: 1, vignette: .42,
+      sun: [-.7, .33, .63], winX: 11, patch: [-.1, 2.7, 6.6, 4.8], panes: [7, 6], bar: .03, tint: .78 },
   ];
-  // 벽 색 (선형). 옛 그림 전시실의 어두운 세 색
+  // 벽 색 (선형). 앞의 셋은 옛 그림 전시실의 어두운 색, 뒤는 2026-11-13 에 더한 것. 'custom' 은 설정에서 직접 고른 색 (hex)
   const paint = [
     { id: 'charcoal', name: '먹회색', rgb: [.11, .1, .092] },
     { id: 'oxblood', name: '옥스블러드', rgb: [.09, .027, .028] },
     { id: 'green', name: '짙은 녹색', rgb: [.033, .066, .052] },
+    { id: 'navy', name: '네이비', rgb: [.024, .04, .09] },
+    { id: 'plum', name: '자두', rgb: [.07, .03, .062] },
+    { id: 'teal', name: '청록', rgb: [.02, .078, .082] },
+    { id: 'pompeii', name: '폼페이 레드', rgb: [.2, .038, .026] },
+    { id: 'terracotta', name: '테라코타', rgb: [.21, .085, .045] },
+    { id: 'ochre', name: '오커', rgb: [.23, .15, .045] },
+    { id: 'sage', name: '세이지', rgb: [.13, .16, .11] },
+    { id: 'slate', name: '회청', rgb: [.1, .13, .17] },
+    { id: 'taupe', name: '토프', rgb: [.2, .17, .14] },
+    { id: 'cream', name: '크림', rgb: [.46, .42, .34] },
+    { id: 'custom', name: '직접' },
   ];
   // 붓질. '곡마다' 면 곡 이름으로 하나를 고른다 (같은 곡은 늘 같은 그림)
   //  radius: 쿠와하라 반경, wobble: 가장자리 일렁임, len·cell: 붓 자국 길이·굵기 (px, 긴 변 600px 기준), stroke: 붓 자국 결, impasto: 물감 두께 그늘, varnish: 누런 바니시,
@@ -55,8 +91,10 @@ window.GALLERY_ROOM = (() => {
 
   // 둘레 액자 수: 가운데 그림 둘레에 할 일·재생 정보와 지난 곡 몇 점을 살롱식으로 건다 (gallery.js·gallery-salon.js). recent: 지난 곡 몇 점
   const salon = [
-    { id: 'five', name: '다섯 점', recent: 2 },
-    { id: 'nine', name: '아홉 점', recent: 6 },
+    { id: 'three', name: '없음', recent: 0 },
+    { id: 'five', name: '둘', recent: 2, def: 1 },
+    { id: 'seven', name: '넷', recent: 4 },
+    { id: 'nine', name: '여섯', recent: 6 },
   ];
   // 둘레 액자 종류: mix 는 그림마다 비율이 가장 가까운 액자, same 은 가운데 그림과 같은 액자(같은 사진과 그 넓힌 판 가운데 비율이 가까운 것)
   const frame = [
@@ -64,11 +102,117 @@ window.GALLERY_ROOM = (() => {
     { id: 'same', name: '가운데와 같게' },
   ];
 
-  const parts = { wall, floor, light, paint, brush, salon, frame };
-  const find = (part, id) => parts[part].find((x) => x.id === id) || parts[part][0];
-  const pick = (g) => Object.fromEntries(Object.keys(parts).map((k) => [k, find(k, g?.[k]).id]));
+  // --- 2026-11-13 에 더한 고르기 ---
+  // 조명 색온도 (K). auto 는 조명마다 정해 둔 색. 밝기는 색을 바꿔도 그대로다 (lamp)
+  const temp = [
+    { id: 'auto', name: '조명대로' },
+    { id: '2200', name: '촛불 2200K', k: 2200 },
+    { id: '2700', name: '전구 2700K', k: 2700 },
+    { id: '3000', name: '3000K', k: 3000 },
+    { id: '4000', name: '4000K', k: 4000 },
+    { id: '5000', name: '5000K', k: 5000 },
+    { id: '6500', name: '한낮 6500K', k: 6500 },
+  ];
+  // 조명 밝기: k 는 조명, amb 는 방 안을 도는 빛에 곱한다
+  const level = [
+    { id: 'normal', name: '보통', k: 1, amb: 1 },
+    { id: 'low', name: '어둡게', k: .62, amb: .7 },
+    { id: 'high', name: '밝게', k: 1.45, amb: 1.5 },
+  ];
+  // 음악이 멈추면 조명을 낮출까
+  const dim = [{ id: 'on', name: '어둡게' }, { id: 'off', name: '그대로' }];
+  // 바닥 반사: gloss·blur 에 곱한다
+  const gloss = [
+    { id: 'normal', name: '보통', k: 1, blur: 1 },
+    { id: 'matte', name: '은은하게', k: .4, blur: 1.8 },
+    { id: 'mirror', name: '거울처럼', k: 1.18, blur: .35 },
+  ];
+  // 필름 결
+  const grain = [{ id: 'on', name: '켬' }, { id: 'off', name: '끔' }];
+  // 가운데 그림 크기: 넓이에 곱한다 (자리가 모자라면 들어가는 만큼만 커진다)
+  const size = [
+    { id: 'normal', name: '보통', k: 1 },
+    { id: 'small', name: '작게', k: .68 },
+    { id: 'large', name: '크게', k: 1.35 },
+  ];
+  // 둘레 액자 크기: 넓이 범위에 곱한다. 글 판은 글씨가 읽혀야 해서 줄이지는 않는다
+  const around = [
+    { id: 'normal', name: '보통', k: 1 },
+    { id: 'small', name: '작게', k: .7 },
+    { id: 'large', name: '크게', k: 1.3 },
+  ];
+  // 둘레 배치를 짜는 방식 (gallery-salon.js 의 style)
+  const layout = [
+    { id: 'mix', name: '자동' },
+    { id: 'bands', name: '두 줄 띠' },
+    { id: 'cluster', name: '기둥과 띠' },
+    { id: 'cols', name: '양옆 기둥' },
+    { id: 'row', name: '한 줄' },
+  ];
+  // 액자 사이 틈 (m)
+  const gap = [
+    { id: 'normal', name: '보통', g: .14 },
+    { id: 'tight', name: '좁게', g: .085 },
+    { id: 'wide', name: '넓게', g: .22 },
+  ];
+  // 배치 고르기: song 은 점수 높은 다섯 가운데 곡마다 하나, best 는 늘 가장 고른 것
+  const vary = [{ id: 'song', name: '곡마다 새로', pick: 5 }, { id: 'best', name: '가장 고른 것만', pick: 1 }];
+  // 할 일 판·재생 정보 판을 걸까 (빼면 그 자리 없이 배치를 짠다. 벽에서 잠깐 내리는 Take down 과는 다르다)
+  const todo = [{ id: 'on', name: '걸기' }, { id: 'off', name: '빼기' }];
+  const info = [{ id: 'on', name: '걸기' }, { id: 'off', name: '빼기' }];
+  // 늘 걸어 둘 그림을 어떻게 그릴까: oil 은 지난 곡처럼 유화로 (붓질 설정을 따른다), plain 은 사진 그대로
+  const pinart = [{ id: 'oil', name: '유화로' }, { id: 'plain', name: '사진 그대로' }];
+
+  const parts = { wall, floor, light, paint, brush, salon, frame, temp, level, dim, gloss, grain, size, around, layout, gap, vary, todo, info, pinart };
+  const find = (part, id) => parts[part].find((x) => x.id === id) || parts[part].find((x) => x.def) || parts[part][0];
+  const PIN_MAX = 6;
+  const list = (v) => (Array.isArray(v) ? v : typeof v === 'string' ? v.split('|') : []).map((x) => String(x).trim()).filter(Boolean);
+  // 설정(또는 미리보기 주소의 값)을 쓸 수 있는 모양으로. 모르는 값은 기본값이 된다
+  function pick(g) {
+    const out = Object.fromEntries(Object.keys(parts).map((k) => [k, find(k, g?.[k]).id]));
+    out.hex = /^#[0-9a-f]{6}$/i.test(g?.hex || '') ? g.hex.toLowerCase() : '#33414f';
+    out.pins = list(g?.pins).slice(0, PIN_MAX);
+    out.frames = list(g?.frames);
+    out.shuffle = Math.max(0, Math.floor(+g?.shuffle || 0));
+    return out;
+  }
   const rad = (d) => (d * Math.PI) / 180;
   const unit = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
+
+  // 벽 색 (선형). 직접 고른 색은 설정의 견본(빛 받은 색 = 칠 × 1.6)이 고른 색이 되게 1.6 으로 나눈다
+  const hexLin = (hex) => [1, 3, 5].map((i) => Math.pow(parseInt(hex.slice(i, i + 2), 16) / 255, 2.2));
+  const paintRGB = (sel) => (sel.paint === 'custom' ? hexLin(sel.hex).map((v) => v / 1.6) : find('paint', sel.paint).rgb);
+  const lum = (c) => .2126 * c[0] + .7152 * c[1] + .0722 * c[2];
+  const lightWall = (sel) => lum(paintRGB(sel)) > .2;       // 밝은 벽: 붓글씨를 어두운 물감으로 쓴다 (gallery-wall.js)
+
+  // 색온도 → 빛의 색 (선형). 흑체 색(Tanner Helland 근사)을 그대로 쓰면 너무 진해서, 눈이 조명에 반쯤 적응한 것으로 본다:
+  // 4300K 를 흰색으로 두고 차이를 0.45 제곱으로 줄인다 (3000K 가 핀 조명의 [1, .86, .7] 근처). like 와 같은 밝기로 맞춘다
+  function kelvin(K) {
+    const t = K / 100;
+    const r = t <= 66 ? 255 : 329.698727446 * Math.pow(t - 60, -.1332047592);
+    const g = t <= 66 ? 99.4708025861 * Math.log(t) - 161.1195681661 : 288.1221695283 * Math.pow(t - 60, -.0755148492);
+    const b = t >= 66 ? 255 : t <= 19 ? 0 : 138.5177312231 * Math.log(t - 10) - 305.0447927307;
+    return [r, g, b].map((v) => Math.pow(Math.min(255, Math.max(1, v)) / 255, 2.2));
+  }
+  function tempColor(K, like) {
+    const a = kelvin(K), w = kelvin(4300);
+    let c = a.map((v, i) => Math.pow(v / w[i], .45));
+    const m = Math.max(...c); c = c.map((v) => v / m);
+    const k = lum(like) / lum(c);
+    return c.map((v) => v * k);
+  }
+  // 고른 조명에 색온도·밝기를 입힌 것. 전등(핀·트랙)은 방 안을 도는 빛도 같이 물들고, 창빛의 그늘(하늘빛)은 그대로 둔다
+  function lamp(sel) {
+    const l = find('light', sel.light), t = find('temp', sel.temp), lv = find('level', sel.level);
+    const out = { ...l, power: l.power * lv.k, ambient: l.ambient * lv.amb };
+    if (t.k) {
+      out.color = tempColor(t.k, l.color);
+      if (l.kind < 2) { const f = tempColor(t.k, l.fill); out.fill = l.fill.map((v, i) => .3 * v + .7 * f[i]); }
+    }
+    return out;
+  }
+  // 재생 상태에 따른 밝기 (1 재생, 낮을수록 멈춤): '그대로' 면 늘 1
+  const dimmed = (sel, v) => (sel.dim === 'off' ? 1 : v);
 
   // 조명 값을 셰이더에 넣을 모양으로. lit: 재생 상태에 따른 밝기 (1 재생, 낮을수록 멈춤),
   // at: 가운데 그림의 가운데 [x, y] (m). 살롱식으로 걸면 가운데 그림도 옆으로 옮겨 가서 조명이 따라간다 (숫자 하나면 x 0 에 그 높이)
@@ -81,8 +225,11 @@ window.GALLERY_ROOM = (() => {
       if (l.row) Object.assign(u, { uRow: [l.row.gap, l.row.high, l.row.off], uRowX: hx, uRowCut: l.row.edge.map((d) => Math.cos(rad(d))).reverse(), uRowK: l.row.power / l.power });
       return u;
     }
-    const s = unit(l.sun), a = s[2] / -s[0], b = s[1] / -s[0], [cx, cy, w, h] = l.patch, y = cy + (l.winX + cx) * b;
-    return Object.assign(u, { uLamp: s, uWinX: l.winX, uBar: l.bar, uPaneN: l.panes, uPatch: [cx, cy], uPane: [(l.winX + cx - w / 2) * a, (l.winX + cx + w / 2) * a, y - h / 2, y + h / 2] });
+    // 창: 벽의 점 (x, y) 에서 해 쪽으로 간 선이 창 벽 (x = X) 과 만나는 자리 (z, y). 벽에 떨어질 그림(patch)에서 거꾸로 창의 자리를 구한다
+    const s = unit(l.sun), X = (l.side || -1) * l.winX, [cx, cy, w, h] = l.patch;
+    const tz = (x) => ((X - x) / s[0]) * s[2], z0 = tz(cx - w / 2), z1 = tz(cx + w / 2), y = cy + ((X - cx) / s[0]) * s[1];
+    return Object.assign(u, { uLamp: s, uWinX: X, uBar: l.bar, uPaneN: l.panes, uPatch: [cx, cy], uPane: [Math.min(z0, z1), Math.max(z0, z1), y - h / 2, y + h / 2],
+      uArch: l.arch ? 1 : 0, uTint: l.tint || 0, uLeaf: l.leaf || [.34, 1] });
   }
 
   // 작은 액자마다 하나씩 더하는 핀 조명 (창빛에는 없다). at: 액자 가운데 [[x, y], ...] (m). 가운데 그림이 주인공이라 조금 약하고 넓다.
@@ -101,8 +248,8 @@ window.GALLERY_ROOM = (() => {
   const glsl = `
 uniform int uKind;
 uniform vec3 uLamp, uAxis, uLight, uRow;
-uniform float uBeam, uFlag, uWinX, uBar, uRowK, uRowX;
-uniform vec2 uPaneN, uPatch, uRowCut;
+uniform float uBeam, uFlag, uWinX, uBar, uRowK, uRowX, uArch, uTint;
+uniform vec2 uPaneN, uPatch, uRowCut, uLeaf;
 uniform vec4 uPane;
 uniform vec3 uXLamp[8], uXAxis[8];   // 가운데 둘레의 작은 액자마다 겨눈 핀 조명 (gallery.js 가 걸린 것만 켠다)
 uniform float uXK, uXBeam;
@@ -127,14 +274,27 @@ vec3 spotsX(vec3 P) {        // 작은 액자들의 핀 조명: 빛이 오는 �
   }
   return acc;
 }
-float pane(vec3 P) {         // 이 자리에서 해 쪽으로 간 선이 왼쪽 벽의 창을 지나면 1. 창살은 가는 띠, 가장자리는 창까지 거리만큼 번진다 (해의 시직경)
-  float t = (-uWinX - P.x) / uLamp.x;
+vec3 jewel(vec2 id) {        // 색유리 한 칸의 색: 루비·코발트·호박·에메랄드와 맑은 유리
+  float h = paneHash(id + 3.0);
+  return h < 0.2 ? vec3(1.5, 0.2, 0.14) : h < 0.42 ? vec3(0.2, 0.42, 1.7) : h < 0.62 ? vec3(1.35, 0.9, 0.16) : h < 0.78 ? vec3(0.16, 1.15, 0.5) : vec3(1.0, 0.96, 0.88);
+}
+vec3 pane(vec3 P) {          // 이 자리에서 해 쪽으로 간 선이 옆 벽(x = uWinX)의 창을 지나면 1. 창살은 가는 띠, 가장자리는 창까지 거리만큼 번진다 (해의 시직경)
+  float t = (uWinX - P.x) / uLamp.x;
   vec2 q = vec2(P.z + t * uLamp.z, P.y + t * uLamp.y), lo = uPane.xz, hi = uPane.yw, e = vec2(0.0055 * t);
   vec2 a = smoothstep(lo - e, lo + e, q) * (1.0 - smoothstep(hi - e, hi + e, q));
-  vec2 cell = (hi - lo) / uPaneN, d = abs(fract((q - lo) / cell + 0.5) - 0.5) * cell;
+  vec2 cell = (hi - lo) / uPaneN, cq = (q - lo) / cell, d = abs(fract(cq + 0.5) - 0.5) * cell;
   vec2 b = smoothstep(vec2(uBar) - e, vec2(uBar) + e, d);
-  float leaf = 0.62 * paneNoise(q * 0.8) + 0.38 * paneNoise(q * 2.1 + 7.0);       // 창밖 나뭇가지와 유리 얼룩이 빛을 조금씩 가린다
-  return a.x * a.y * b.x * b.y * mix(0.66, 1.0, smoothstep(0.3, 0.62, leaf));
+  float m = a.x * a.y * b.x * b.y;
+  if (uArch > 0.5) {         // 칸마다 위가 둥근 아치 (반지름 = 칸 폭의 반 − 창살)
+    float r = 0.5 * cell.x - uBar, yc = hi.y - r;
+    if (q.y > yc) m *= 1.0 - smoothstep(r - e.x, r + e.x, length(vec2((fract(cq.x) - 0.5) * cell.x, q.y - yc)));
+  }
+  float leaf = 0.62 * paneNoise(q * 0.8 * uLeaf.y) + 0.38 * paneNoise(q * 2.1 * uLeaf.y + 7.0);   // 창밖 나뭇가지와 유리 얼룩이 빛을 가린다 (uLeaf.x 만큼)
+  m *= mix(1.0 - uLeaf.x, 1.0, smoothstep(0.3, 0.62, leaf));
+  if (uTint <= 0.0) return vec3(m);
+  vec2 ek = clamp(e / cell, 0.02, 0.5), f = fract(cq - 0.5), i0 = floor(cq - 0.5), w = smoothstep(0.5 - ek, 0.5 + ek, f);   // 이웃 칸의 색이 번져 섞인다
+  vec3 g = mix(mix(jewel(i0), jewel(i0 + vec2(1, 0)), w.x), mix(jewel(i0 + vec2(0, 1)), jewel(i0 + vec2(1, 1)), w.x), w.y);
+  return m * mix(vec3(1.0), g, uTint);
 }
 vec3 bounce(vec3 P) {        // 창빛이 벽과 바닥에서 튀어 둘레를 따뜻하게 물들인다
   if (uKind != 2) return vec3(0.0);
@@ -159,5 +319,5 @@ vec3 lightAt(vec3 P, out vec3 L) {
 }
 `;
 
-  return { ...parts, parts, find, pick, lightU, lightX, glsl };
+  return { ...parts, parts, find, pick, lamp, dimmed, paintRGB, lightWall, lightU, lightX, glsl, PIN_MAX };
 })();

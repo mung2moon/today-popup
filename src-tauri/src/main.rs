@@ -187,6 +187,13 @@ async fn cover_art(app: tauri::AppHandle, title: String, artist: String, thumb: 
     Ok(tauri::async_runtime::spawn_blocking(move || cover::find(&cache, &title, &artist, thumb.as_deref())).await.ok().flatten())
 }
 
+/// 늘 걸어 둘 그림 (Gallery 꾸미기에 적은 주소나 파일 경로) 을 data: 주소로. 못 읽으면 None
+#[tauri::command]
+async fn gallery_pin(app: tauri::AppHandle, src: String) -> Result<Option<String>, ()> {
+    let cache = app.path().app_cache_dir().unwrap_or_default().join("pins");
+    Ok(tauri::async_runtime::spawn_blocking(move || cover::pin(&cache, &src)).await.ok().flatten())
+}
+
 /// Gallery 에 마지막으로 건 그림 (곡 정보 + 그림 data: 주소). 켰을 때 아무것도 안 틀고 있으면 이것을 다시 건다.
 /// 웹뷰 저장소(localStorage)에 두면 저장소가 비거나, 작은 썸네일만 건 곡은 다시 켤 때 그림을 못 찾아 액자가 사라졌다
 #[tauri::command]
@@ -308,6 +315,7 @@ fn main() {
                 std::thread::spawn(move || {
                     thumb::prune(&cache.join("thumbs"));
                     thumb::prune(&cache.join("covers"));
+                    thumb::prune(&cache.join("pins"));
                 });
             }
             let dir = app.path().app_config_dir()?;
@@ -332,7 +340,7 @@ fn main() {
             });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![today, set_check, place, news, weather, pins, open_link, start_wall, stop_wall, corner, get_config, save_config, find_place, open_path, now_playing, cover_art, gallery_last_save, gallery_last, gallery_notes, gallery_notes_save, media_control, watch_outside])
+        .invoke_handler(tauri::generate_handler![today, set_check, place, news, weather, pins, open_link, start_wall, stop_wall, corner, get_config, save_config, find_place, open_path, now_playing, cover_art, gallery_pin, gallery_last_save, gallery_last, gallery_notes, gallery_notes_save, media_control, watch_outside])
         .build(tauri::generate_context!())
         .expect("tauri 실행 실패")
         .run(|_, event| match event {

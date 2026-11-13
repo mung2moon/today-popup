@@ -21,7 +21,9 @@ const NAME = Object.fromEntries(THEME_NAMES);
 const WINDOW_NAMES = [['cielo', 'Cielo'], ['bianca', 'Bianca'], ['ocra', 'Ocra'], ['marina', 'Marina'], ['frost', 'Frost'], ['loggia', 'Loggia']];
 const isWindow = (t) => t === 'finestra' || OLD_WINDOW.includes(t);
 const ROOM = window.GALLERY_ROOM;
-const ROOM_ROWS = [['wall', '벽'], ['floor', '바닥'], ['light', '조명'], ['paint', '벽 색'], ['brush', '붓질'], ['salon', '액자 수'], ['frame', '액자 종류']];
+// 쓸 액자를 고르는 칸의 이름: 메트로폴리탄 미술관 소장 기록의 연대 (gallery.js 의 FRAME_DATE 와 같다). 목록은 열 때 frames.json 에서 읽는다
+const FRAME_NAME = { 459507: '1680–1700', 189531: '17–18세기', 3826: '1700–1800', 3808: '1830–70', 460300: '세로 금박' };
+let frameFams = [];                                        // frames.json 에 있는 액자 사진 번호 (넓힌 판은 한 번호로)
 
 // 테마마다 고유한 기능 (config.looks.<테마>). 기본값은 받아 쓰는 쪽(wall.js·court-sun.js·frost.js·loggia.js·cielo.js)의 기본값과 같다.
 // Gallery 전시실은 예전부터 config.gallery 에, Livery 뉴스·핀 보드는 config.news·picks 에 있다
@@ -103,14 +105,94 @@ const tile = (cls, attrs, on, name, art = '', role = 'radio') =>
   `<button class="s-tile ${cls}" role="${role}" ${attrs} aria-checked="${on}"><span class="art"><i>${art}</i><em class="badge">${CHECK_SVG}</em></span><span class="nm">${name}</span></button>`;
 
 // 고르는 칸 앞의 작은 견본: 벽·바닥은 실제 재질 그림, 벽 색은 조명 받은 색, 조명은 벽에 떨어진 모양
+// 무늬를 셰이더가 그리는 벽(징두리·줄무늬·콘크리트·몰딩)은 미장 그림 위에 그 무늬를 작게 얹는다
+const LINE = 'linear-gradient(rgba(255,255,255,.5),rgba(255,255,255,.5))';
+const WALL_OVER = {
+  dado: 'linear-gradient(transparent 54%, rgba(0,0,0,.6) 54% 60%, rgba(0,0,0,.38) 60%)',
+  stripe: 'repeating-linear-gradient(90deg, rgba(0,0,0,.42) 0 3.5px, transparent 3.5px 7px)',
+  concrete: 'radial-gradient(circle, rgba(0,0,0,.6) 1.1px, transparent 1.6px) 2px 1px / 10px 12px, linear-gradient(rgba(0,0,0,.45) 1px, transparent 1px) 0 13px / 100% 12px, linear-gradient(90deg, rgba(0,0,0,.45) 1px, transparent 1px) 14px 0 / 20px 100%',
+  boiserie: `${LINE} 50% 6px / 14px 1px no-repeat, ${LINE} 50% 21px / 14px 1px no-repeat, ${LINE} 7px 50% / 1px 16px no-repeat, ${LINE} 20px 50% / 1px 16px no-repeat`,
+};
 function swatch(part, x) {
+  if (part === 'wall' && WALL_OVER[x.id]) return `<i style="background:${WALL_OVER[x.id]}, url(textures/gallery/${x.tex}.jpg) 50% 50% / 150px"></i>`;
   if (part === 'wall' || part === 'floor') return `<i style="background-image:url(textures/gallery/${x.tex}.jpg)"></i>`;
-  if (part === 'paint') return `<i style="background:rgb(${x.rgb.map((v) => Math.round(255 * (v * 1.6) ** (1 / 2.2))).join(',')})"></i>`;
+  if (part === 'paint') return x.rgb ? `<i style="background:rgb(${x.rgb.map((v) => Math.round(255 * Math.min(1, v * 1.6) ** (1 / 2.2))).join(',')})"></i>` : `<i class="pt-custom" style="background:${cfg.gallery.hex}"></i>`;
   if (part === 'light') return `<i class="lt-${x.id}"></i>`;
+  if (part === 'temp') {             // 색온도: 그 빛의 색 (가장 밝은 채널을 1 로)
+    if (!x.k) return '<i class="tp-auto"></i>';
+    const c = ROOM.lamp({ light: 'spot', temp: x.id, level: 'normal' }).color, m = Math.max(...c);
+    return `<i style="background:rgb(${c.map((v) => Math.round(255 * (v / m) ** (1 / 2.2))).join(',')})"></i>`;
+  }
   return '';
 }
 const roomRow = ([part, label]) => `<div class="rrow"><b>${label}</b><div class="chips c-${part}" role="radiogroup" aria-label="${label}">${ROOM[part].map((x) =>
   `<button class="chip" role="radio" data-room="${part}" data-id="${x.id}" aria-checked="${cfg.gallery[part] === x.id}">${swatch(part, x)}${x.name}</button>`).join('')}</div></div>`;
+const roomRows = (list) => list.map(roomRow).join('');
+
+// 벽 색 직접 고르기: 색상·채도·밝기 막대 (창 안에서 다 되게. 색 고르는 팝업은 바탕화면에 붙은 창에서 믿을 수 없다). 값은 #rrggbb 로 저장한다
+function hexToHsl(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+  if (!d) return [0, 0, Math.round(l * 100)];
+  const s = d / (1 - Math.abs(2 * l - 1)), h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [Math.round((h * 60 + 360) % 360), Math.round(s * 100), Math.round(l * 100)];
+}
+function hslToHex(h, s, l) {
+  s /= 100; l /= 100;
+  const f = (n) => { const k = (n + h / 30) % 12; return Math.round(255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); };
+  return `#${f(0)}${f(8)}${f(4)}`;
+}
+function hslRow() {
+  const [h, s, l] = hexToHsl(cfg.gallery.hex);
+  const bar = (k, name, min, max, v) => `<label class="bar b-${k}"><span>${name}</span><input type="range" min="${min}" max="${max}" value="${v}" data-hsl="${k}" aria-label="벽 색 ${name}"></label>`;
+  return `<div class="rrow hsl"${cfg.gallery.paint === 'custom' ? '' : ' hidden'}><b>직접</b><div class="bars" style="--h:${h};--s:${s}%;--l:${l}%">
+    ${bar('h', '색상', 0, 360, h)}${bar('s', '채도', 0, 100, s)}${bar('l', '밝기', 4, 88, l)}</div></div>`;
+}
+// 쓸 액자: 여럿 고른다 (frames 가 비어 있으면 모두). 하나는 꼭 남긴다
+const framesOn = () => (cfg.gallery.frames.length ? cfg.gallery.frames.filter((f) => frameFams.includes(f)) : frameFams);
+function frameChips() {
+  const on = framesOn().length ? framesOn() : frameFams;
+  return `<div class="rrow"><b>쓸 액자</b><div class="chips c-frames" role="group" aria-label="쓸 액자">${frameFams.map((f) =>
+    `<button class="chip" role="checkbox" data-frames="${f}" aria-checked="${on.includes(f)}"><i style="background-image:url(textures/gallery/frames/${f}.webp)"></i>${FRAME_NAME[f] || f}</button>`).join('')}</div></div>`;
+}
+// 늘 걸어 둘 그림: 주소 줄들 (여섯까지)
+function pinRows() {
+  const pins = cfg.gallery.pins;
+  return `<div class="feeds pins">${pins.map((u, i) =>
+    `<div class="row">${text(`gallery.pins.${i}`, u, 'placeholder="https://… 또는 C:\\Users\\…\\그림.jpg"')}<button class="mini del" data-pin-del="${i}" aria-label="지우기">✕</button></div>`).join('')}</div>
+    <div><button class="mini" data-pin-add${pins.length >= ROOM.PIN_MAX ? ' disabled' : ''}>+ 그림 추가</button></div>`;
+}
+function galleryBody() {
+  return `<div class="s-card rooms">
+      <div class="s-cap"><b>방</b><small>벽과 바닥</small></div>
+      ${roomRows([['wall', '벽'], ['paint', '벽 색']])}${hslRow()}${roomRows([['floor', '바닥'], ['gloss', '바닥 반사']])}
+    </div>
+    <div class="s-card rooms">
+      <div class="s-cap"><b>조명</b><small>창빛은 벽과 바닥에 창 그림자를 떨어뜨립니다</small></div>
+      ${roomRows([['light', '조명'], ['temp', '색온도'], ['level', '밝기'], ['dim', '멈추면']])}
+    </div>
+    <div class="s-card rooms">
+      <div class="s-cap"><b>가운데 그림</b><small>지금 듣는 곡</small></div>
+      ${roomRows([['brush', '붓질'], ['size', '크기'], ['grain', '필름 결']])}
+    </div>
+    <div class="s-card rooms">
+      <div class="s-cap"><b>둘레 액자</b><small>자리가 모자라면 오래된 곡부터 빠집니다</small></div>
+      ${roomRows([['layout', '배치'], ['gap', '틈'], ['vary', '바꾸기']])}
+      <div class="rrow"><b>다시 걸기</b><div class="chips"><button class="chip" data-reshuffle>배치 새로 짜기</button></div></div>
+      ${roomRows([['salon', '지난 곡'], ['around', '크기'], ['todo', '할 일 판'], ['info', '재생 정보']])}
+    </div>
+    <div class="s-card rooms">
+      <div class="s-cap"><b>액자</b><small>고른 액자 안에서 그림 비율에 맞는 것을 겁니다</small></div>
+      ${frameChips()}${roomRows([['frame', '둘레 액자']])}
+    </div>
+    <div class="s-card rooms">
+      <div class="s-cap"><b>늘 걸어 둘 그림</b><small>${ROOM.PIN_MAX}점까지 · 지난 곡보다 먼저 걸립니다</small></div>
+      <div class="pinbox">${pinRows()}</div>
+      ${roomRows([['pinart', '그리기']])}
+    </div>
+    <small class="note">붓질의 '곡마다'는 곡 이름으로 하나를 골라 걸고, 그 밖의 것은 모든 곡을 그 붓질로 그립니다. 색온도의 '조명대로'는 조명마다 정해 둔 색입니다.
+      늘 걸어 둘 그림은 인터넷 주소(http·https)나 이 PC 의 파일 경로를 적습니다. 인터넷 그림은 한 번 받아 일주일 동안 PC 에 둡니다.
+      할 일 판·재생 정보를 '빼기'로 하면 그 자리 없이 배치를 다시 짭니다 (벽에서 Take down 으로 잠깐 내리는 것과 다릅니다).</small>`;
+}
 
 // Finestra: 창 고르기 + 그 창의 꾸미기
 const finNote = (p) => (p === 'cycle' ? '잠금을 풀 때마다 다음 창' : '이 창만 나옵니다');
@@ -154,10 +236,7 @@ function lookBody(t) {
       seg('해', 'data-look="sun"', [['real', '실제 해 따라'], ['day', '늘 낮'], ['night', '늘 밤']], L.sun), ' stack')}</div>
       <small class="note">늘 낮은 밤에도 해가 떠 있고 그림자가 하루에 한 번 아침에서 저녁 쪽으로 돕니다. 늘 밤은 코트 조명만 켜집니다.</small>`;
   }
-  if (t === 'gallery') {
-    return `<div class="s-card rooms">${ROOM_ROWS.map(roomRow).join('')}</div>
-      <small class="note">붓질의 '곡마다'는 곡 이름으로 하나를 골라 걸고, 그 밖의 것은 모든 곡을 그 붓질로 그립니다. 액자 수의 다섯 점은 가운데 그림 둘레에 할 일·재생 정보·지난 곡 둘을, 아홉 점은 지난 곡을 여섯까지 겁니다. 액자 종류의 '가운데와 같게'는 둘레도 가운데 그림과 같은 액자에 겁니다.</small>`;
-  }
+  if (t === 'gallery') return galleryBody();
   if (t === 'loggia') {
     const skies = [['random', '랜덤'], ...window.LOGGIA.STATES.map((s) => [s.id, s.ko])];
     return `<div class="s-card">
@@ -265,6 +344,16 @@ $('setPage').addEventListener('change', (e) => {
   if (k) { setPath(cfg, k, e.target.value.trim()); commit(); }
 });
 $('setPage').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.dataset.k) e.target.blur(); });
+// Gallery 벽 색 막대: 움직이는 동안 견본을 바꾸고, 잠깐 멈추면 저장해 벽을 다시 칠한다
+$('setPage').addEventListener('input', (e) => {
+  if (!e.target.dataset.hsl) return;
+  const box = e.target.closest('.bars'), [h, s, l] = ['h', 's', 'l'].map((k) => +box.querySelector(`[data-hsl="${k}"]`).value);
+  cfg.gallery.hex = hslToHex(h, s, l);
+  box.style.cssText = `--h:${h};--s:${s}%;--l:${l}%`;
+  const sw0 = $('setPage').querySelector('.pt-custom');
+  if (sw0) sw0.style.background = cfg.gallery.hex;
+  commit();
+});
 
 // 고르기 묶음(타일 줄·알약) 안에서 하나만 고른 상태로. 알약은 손잡이 자리(--i)도 옮긴다
 function radio(btn) {
@@ -338,7 +427,27 @@ $('setPage').addEventListener('click', (e) => {
   } else if (t.dataset.room) {
     cfg.gallery[t.dataset.room] = t.dataset.id;
     radio(t);
+    if (t.dataset.room === 'paint') $('setPage').querySelector('.hsl').hidden = t.dataset.id !== 'custom';
     save();
+  } else if (t.dataset.frames) {                          // Gallery 쓸 액자: 여럿 고른다. 하나는 꼭 남기고, 다 고르면 '모두'(빈 목록)로 적는다
+    const f = t.dataset.frames;
+    let on = framesOn();
+    if (on.includes(f)) { if (on.length > 1) on = on.filter((x) => x !== f); } else on = frameFams.filter((x) => x === f || on.includes(x));
+    cfg.gallery.frames = on.length === frameFams.length ? [] : on;
+    t.parentElement.querySelectorAll('[data-frames]').forEach((b) => b.setAttribute('aria-checked', on.includes(b.dataset.frames)));
+    save();
+  } else if ('reshuffle' in t.dataset) {                  // Gallery 둘레 액자를 다른 배치로 (씨앗을 바꾼다)
+    cfg.gallery.shuffle = (cfg.gallery.shuffle || 0) + 1;
+    save();
+  } else if ('pinAdd' in t.dataset) {
+    if (cfg.gallery.pins.length >= ROOM.PIN_MAX) return;
+    cfg.gallery.pins.push('');
+    $('setPage').querySelector('.pinbox').innerHTML = pinRows();
+    $('setPage').querySelector(`[data-k="gallery.pins.${cfg.gallery.pins.length - 1}"]`).focus();
+  } else if (t.dataset.pinDel) {
+    cfg.gallery.pins.splice(+t.dataset.pinDel, 1);
+    $('setPage').querySelector('.pinbox').innerHTML = pinRows();
+    commit();
   } else if (t.dataset.open) {
     invoke('open_path', { which: t.dataset.open }).catch(() => {});
   } else if ('add' in t.dataset) {
@@ -410,6 +519,7 @@ async function save() {
   clearTimeout(saveTimer);
   const next = structuredClone(cfg);
   next.picks = next.picks.filter((p) => p.url);           // 주소 없는 줄은 저장하지 않는다
+  if (next.gallery?.pins) next.gallery.pins = next.gallery.pins.filter(Boolean);
   if (JSON.stringify(next) === JSON.stringify(saved)) return;
   const prev = saved;
   try {
@@ -462,6 +572,9 @@ async function openSettings() {
   if (setOpen || welcoming || stage.classList.contains('hidden')) return;
   cfg = await invoke('get_config');
   cfg.gallery = ROOM.pick(cfg.gallery);
+  if (!frameFams.length) {          // Gallery 의 '쓸 액자' 칸에 보일 액자들 (사용자가 지운 액자는 나오지 않게 파일에서 읽는다)
+    try { frameFams = [...new Set((await (await fetch('textures/gallery/frames.json')).json()).map((f) => String(parseInt(f.file, 10))))]; } catch {}
+  }
   cfg.looks = cfg.looks && typeof cfg.looks === 'object' ? cfg.looks : {};
   lookPick = null;
   saved = structuredClone(cfg);

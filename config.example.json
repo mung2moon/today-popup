@@ -41,7 +41,26 @@
     "floor": "granite",
     "light": "spot",
     "paint": "charcoal",
-    "brush": "auto"
+    "hex": "#33414f",
+    "brush": "auto",
+    "temp": "auto",
+    "level": "normal",
+    "dim": "on",
+    "gloss": "normal",
+    "grain": "on",
+    "size": "normal",
+    "salon": "five",
+    "around": "normal",
+    "layout": "mix",
+    "gap": "normal",
+    "vary": "song",
+    "shuffle": 0,
+    "todo": "on",
+    "info": "on",
+    "frame": "mix",
+    "frames": [],
+    "pins": [],
+    "pinart": "oil"
   },
   "looks": {}
 }

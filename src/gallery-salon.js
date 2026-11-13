@@ -5,7 +5,8 @@
 //  3. 무리 전체의 바깥선이 대략 직사각형이 되게 (빈 곳이 적게)
 //  4. 거울 대칭 대신 무게로 맞춘다: 한쪽의 큰 것 하나를 다른 쪽의 작은 것 둘로 받는다. 글 판은 그림보다 무겁게 친다
 //  5. 같은 크기·같은 비율을 나란히 두지 않는다. 글 판 둘은 붙이지 않는다. 거의 맞았다 만 선·조금 넓은 틈을 만들지 않는다
-// 짜는 법은 둘: 띠 두 줄(사용자가 보낸 살롱 벽 사진의 짜임, 대부분)과 기둥·띠. 여러 벌을 짜 보고 점수가 높은 것 가운데서 고른다.
+// 짜는 법은 넷: 띠 두 줄(사용자가 보낸 살롱 벽 사진의 짜임), 기둥·띠, 양옆 기둥만, 한 줄. 설정에서 고르고(style), 'mix' 는 앞의 둘을 섞는다.
+// 여러 벌을 짜 보고 점수가 높은 것 가운데서 고른다.
 // 같은 씨앗이면 같은 배치. 씨앗을 가운데 곡으로 정하면 곡이 바뀔 때마다 배치가 바뀐다
 // 좌표는 m: x 오른쪽, y 위. 사각형은 [x0, y0, x1, y1] (y0 이 아래)
 (function (root) {
@@ -20,6 +21,7 @@
 
   // 자리: L1·R1 = 가운데 바로 옆 기둥, L2·R2 = 그 바깥 기둥, T·B = 가운데 위·아래 띠
   const PLACE = ['L1', 'R1', 'T', 'B', 'L2', 'R2'], PLACE_W = [.27, .27, .17, .09, .1, .1];
+  const COLS_W = [.3, .3, 0, 0, .2, .2];                 // 양옆 기둥만 (위·아래 띠 없이)
 
   // 무작위로 한 벌 짜 본다. 크기·자리 조건을 못 맞추면 null
   function build(o, r) {
@@ -28,7 +30,8 @@
     for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
     const grp = Object.fromEntries(PLACE.map((p) => [p, []]));
     const cap = o.cap || 2;
-    for (const i of order) grp[PLACE[pickW(r, PLACE.map((p, k) => (grp[p].length < cap ? PLACE_W[k] : 0)))]].push(i);
+    const pw = o.places || PLACE_W;
+    for (const i of order) grp[PLACE[pickW(r, PLACE.map((p, k) => (grp[p].length < cap ? pw[k] : 0)))]].push(i);
     for (const [a, b] of [['L1', 'L2'], ['R1', 'R2']]) if (!grp[a].length && grp[b].length) [grp[a], grp[b]] = [grp[b], grp[a]];
 
     const opt = items.map((it) => it.opts[Math.floor(r() * it.opts.length)]);
@@ -180,6 +183,32 @@
     return { rects, opt, sig: sig.join(' ') };
   }
 
+  // 한 줄: 가운데 그림 양옆으로 한 줄에 건다 (미술관의 한 줄 걸기). 가운데 높이·밑변·윗변 가운데 하나에 맞추고, 무게가 가벼운 쪽에 다음 것을 건다
+  function buildRow(o, r) {
+    const { main, items, g } = o, A = main.w * main.h;
+    const order = items.map((_, i) => i);
+    for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+    const opt = items.map((it) => it.opts[Math.floor(r() * it.opts.length)]);
+    const al = ['center', 'bottom', 'top'][pickW(r, [.6, .25, .15])], same = r() < .35;
+    const M = { i: -1, x0: -main.w / 2, y0: -main.h / 2, x1: main.w / 2, y1: main.h / 2 };
+    const rects = [M];
+    let xl = M.x0 - g, xr = M.x1 + g, wl = 0, wr = 0, h0 = 0;
+    for (const i of order) {
+      const it = items[i], k = opt[i].r, a = lerp(it.area[0], it.area[1], r()) * A;
+      let w = Math.sqrt(a * k), h = Math.sqrt(a / k);
+      if (same && h0) { h = h0; w = h * k; }               // 높이를 맞춘 줄
+      h0 ||= h;
+      const ar = (w * h) / A, op = opt[i];
+      if (ar < it.area[0] - EPS || ar > it.area[1] + EPS) return null;
+      if (it.maxRel && (w > it.maxRel[0] * main.w + EPS || h > it.maxRel[1] * main.h + EPS)) return null;
+      if (it.minOpen && (w * (op.open[2] - op.open[0]) < it.minOpen[0] - EPS || h * (op.open[3] - op.open[1]) < it.minOpen[1] - EPS)) return null;
+      const y0 = al === 'center' ? -h / 2 : al === 'bottom' ? M.y0 : M.y1 - h, wt = w * h * (it.w8 ?? 1);
+      if (wl < wr || (wl === wr && r() < .5)) { rects.push({ i, x0: xl - w, y0, x1: xl, y1: y0 + h }); xl -= w + g; wl += wt; }
+      else { rects.push({ i, x0: xr, y0, x1: xr + w, y1: y0 + h }); xr += w + g; wr += wt; }
+    }
+    return { rects, opt, sig: `row:${al}${same ? 's' : ''}:${rects.slice(1).map((q) => (q.x0 < 0 ? 'L' : 'R') + q.i).join('')}` };
+  }
+
   // 화면에 맞춰 옮기고 점수를 매긴다 (클수록 좋다)
   function finish(o, b) {
     const { g, items } = o;
@@ -238,7 +267,7 @@
       }
       loose += Math.max(0, .32 - t / (q.x1 - q.x0 + q.y1 - q.y0));
     }
-    const aspPen = asp < 1.2 ? (1.2 - asp) * 2 : asp > 2.4 ? (asp - 2.4) * 2 : 0;
+    const aspPen = o.style === 'row' ? 0 : asp < 1.2 ? (1.2 - asp) * 2 : asp > 2.4 ? (asp - 2.4) * 2 : 0;   // 한 줄은 본디 가로로 길다
     const score = 4.5 * fill + 1.2 * outline - 4 * loose - aspPen - 7 * bal - 3 * Math.abs(vbal + .02) - 4 * Math.max(0, mOff - .05)
       + .12 * align + .05 * line - .35 * near - .8 * awk - .6 * twin - .7 * textAdj;
     if (mOff > .16) return null;
@@ -247,13 +276,15 @@
 
   // o = { main: { w, h }, items: [{ id, kind: 'art'|'text', w8, opts: [{ r: 바깥 가로/세로, open: 안쪽 [x0,y0,x1,y1] (바깥 0~1) }],
   //        area: [최소, 최대] (가운데 액자 넓이에 대한 비), maxRel: [가로, 세로] (가운데 액자에 대한 비), minOpen: [가로, 세로] (m) }],
-  //       g, band: [아래, 위] (m), half (가운데에서 좌우로 쓸 수 있는 폭, m), yAt (무리를 쓸 수 있는 높이 어디에: 0 아래 ~ 1 위), seed, tries, pick }
+  //       g, band: [아래, 위] (m), half (가운데에서 좌우로 쓸 수 있는 폭, m), yAt (무리를 쓸 수 있는 높이 어디에: 0 아래 ~ 1 위), seed, tries, pick,
+  //       style: 'mix'(띠 두 줄 80% + 기둥·띠) | 'bands' | 'cluster'(기둥·띠) | 'cols'(양옆 기둥) | 'row'(한 줄) }
   // 돌려주는 것: { main: [x0,y0,x1,y1], items: { id: { rect, opt } }, score, sig, stat } 또는 null
   function salon(o) {
     const r = rng(o.seed), best = new Map();
-    const style = o.style || 'mix';
+    const style = o.style || 'mix', oc = style === 'cols' ? { ...o, places: COLS_W, cap: 3 } : o;
     for (let t = 0; t < (o.tries || 800); t++) {
-      const b = (style === 'bands' || (style === 'mix' && r() < .8)) ? buildBands(o, r) : build(o, r); if (!b) continue;
+      const b = style === 'row' ? buildRow(o, r) : style === 'cols' ? build(oc, r) : (style === 'bands' || (style === 'mix' && r() < .8)) ? buildBands(o, r) : build(o, r);
+      if (!b) continue;
       const f = finish(o, b); if (!f) continue;
       const prev = best.get(f.sig);
       if (!prev || prev.score < f.score) best.set(f.sig, f);
