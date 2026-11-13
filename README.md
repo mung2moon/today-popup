@@ -44,12 +44,12 @@ cd today-popup
 
 ### 3. 내 정보로 바꾸기
 
-패널에 마우스를 올리면 오른쪽 위에 **`설정`** 버튼이 나옵니다 (위젯 판이 없는 Finestra 의 창들은 화면 오른쪽 위 구석의 손잡이). 누르면 설정 창이 열리고, 바꾸는 즉시 저장·반영됩니다.
+패널에 마우스를 올리면 오른쪽 위에 **`설정`** 버튼이 나옵니다 (Court·Gallery·Finestra 는 화면 오른쪽 위 구석에 마우스를 올리면 나오는 손잡이). 누르면 설정 창이 열리고, 바꾸는 즉시 저장·반영됩니다.
 
 | 칸 | 바꾸는 것 |
 |---|---|
 | 맨 위 (공통) | 테마 — 다섯 가지(Livery 121·Court·Gallery·Viola·Finestra) 중 하나로 고정하거나 잠금 풀 때마다 돌아가며. 처음 인사 켜기/끄기 |
-| ○○ 꾸미기 | 고른 테마에만 있는 것. Livery 121: 차 뒤 시계 24/12시간·날짜, 펼친 영역의 뉴스 세 칸(Google 뉴스 검색어)·핀 보드 RSS 피드 / Court: 해(실제 해 따라·늘 낮·늘 밤) / Gallery: 전시실(벽·바닥·조명·벽 색·붓질) / Viola: 벽 시계 24/12시간·날짜 / Finestra: 창(돌아가며·Cielo·Bianca·Ocra·Marina·Frost·Loggia. 고르면 바로 그 창이 보인다)과 그 아래 그 창의 꾸미기 — Frost: 창밖 사진(돌아가며·한 장 고정)·글씨체(반듯하게·삐뚤빼뚤)·별과 오로라 움직임, Loggia: 날씨(랜덤·11가지 중 하나)·랜덤이 바뀌는 빠르기·시간(실제·새벽·낮·노을·밤)·계절(실제·봄·여름·가을·겨울)·움직임, Cielo·Bianca·Ocra·Marina (넷이 같이 쓴다): 날씨(여럿 골라 그 안에서 랜덤, 하나면 고정)·빠르기·시간·계절·움직임. 돌아가며 쓸 때는 꾸밀 테마를 그 칸에서 고른다 (고르면 그 테마를 바로 보여 주고, 다음 잠금 해제부터 다시 돌아간다) |
+| ○○ 꾸미기 | 고른 테마에만 있는 것. Livery 121: 차 뒤 시계 24/12시간·날짜, 펼친 영역의 뉴스 세 칸(Google 뉴스 검색어)·핀 보드 RSS 피드 / Court: 해(실제 해 따라·늘 낮·늘 밤) / Gallery: 전시실(벽·바닥·조명·벽 색·붓질·둘레 액자 다섯 점/아홉 점) / Viola: 벽 시계 24/12시간·날짜 / Finestra: 창(돌아가며·Cielo·Bianca·Ocra·Marina·Frost·Loggia. 고르면 바로 그 창이 보인다)과 그 아래 그 창의 꾸미기 — Frost: 창밖 사진(돌아가며·한 장 고정)·글씨체(반듯하게·삐뚤빼뚤)·별과 오로라 움직임, Loggia: 날씨(랜덤·11가지 중 하나)·랜덤이 바뀌는 빠르기·시간(실제·새벽·낮·노을·밤)·계절(실제·봄·여름·가을·겨울)·움직임, Cielo·Bianca·Ocra·Marina (넷이 같이 쓴다): 날씨(여럿 골라 그 안에서 랜덤, 하나면 고정)·빠르기·시간·계절·움직임. 돌아가며 쓸 때는 꾸밀 테마를 그 칸에서 고른다 (고르면 그 테마를 바로 보여 주고, 다음 잠금 해제부터 다시 돌아간다) |
 | 더 보기 | 인사말에 나오는 이름 (기본값 `Jimin`), 아이콘 뒤 테마 배경 켜기/끄기, 날씨 지역(도시 이름으로 찾아 고른다), 할 일 파일(WORKLOG), 프로젝트 폴더 |
 
 설정은 `%APPDATA%\dev.mung2moon.today-popup\config.json` 에 저장됩니다. 메모장으로 고쳐도 되고, 다음에 켤 때 읽습니다.
@@ -415,7 +415,7 @@ Gallery 같은 전시실 벽에 아치 창이 나 있고, 창밖으로 하늘이
 |---|---|
 | `src/index.html`, `app.js`, `style.css` | 위젯 화면 |
 | `src/wall.html`, `wall.js`, `wall.css` | 아이콘 뒤 테마 배경 + 패널을 숨기면 나오는 시계 |
-| `src-tauri/src/desktop.rs` | 위젯을 바탕화면(아이콘 위)·배경을 WorkerW(아이콘 뒤)에 붙이고, 바탕화면이 보이는지·배터리·잠금 해제를 알아낸다 |
+| `src-tauri/src/desktop.rs` | 위젯을 바탕화면(아이콘 위)·배경을 WorkerW(아이콘 뒤)에 붙이고, 바탕화면이 보이는지·배터리·잠금 해제를 알아낸다. Gallery 할 일 판이 열린 동안만 저수준 마우스 훅으로 위젯 창 밖 누르기를 알린다 (`outside-click`) |
 | `src-tauri/src/thumb.rs` | 핀 사진을 520px 로 줄여 디스크에 캐시 (`http://thumb.localhost/?u=`) |
 | `src-tauri/capabilities/default.json` | 두 창(`main`, `wall`)의 권한. 빠지면 그 창은 이벤트를 못 받는다 |
 | `src-tauri/src/data.rs` | 설정, WORKLOG 파싱, 프로젝트 상태, 체크 저장 |
@@ -426,7 +426,10 @@ Gallery 같은 전시실 벽에 아치 창이 나 있고, 창밖으로 하늘이
 | `tools/iris/water.html` | Iris 배경 셰이더: CD 회절 + 물결. 장면 셋(사진 2·4·5번)의 값과 한 바퀴 시간표가 맨 위에 있다. `?scene=0&t=10` 으로 한 장면을 열어 볼 수 있다 |
 | `tools/make_iris_video.mjs` | 위 셰이더를 헤드리스 Edge 로 한 프레임씩 그려 `tools/.cache/iris/iris.mp4` 로 굽는다 (ffmpeg, 약 12분. 영상은 커밋하지 않는다) |
 | `src/gallery-room.js` | Gallery 방의 재료표 (벽·바닥·조명·벽 색·붓질). 배경·글씨·설정이 같이 읽는다 |
-| `src/gallery-frames.js` | Gallery 둘레 액자 넷의 누를 곳·할 일 적기 (위젯 창). 그림은 `gallery.js` 가 그린다 |
+| `src/gallery.js` | Gallery 바탕 (WebGL2): 방·조명·가운데 지금 곡 유화와 둘레 액자를 그린다. 액자 자리를 `gallery-frames` 로 위젯 창에 알린다 |
+| `src/gallery-salon.js` | 둘레 액자를 살롱식으로 짜는 배치기 (고른 틈·선 맞춤·무게 균형. 곡이 씨앗이라 같은 곡이면 같은 배치) |
+| `src/gallery-wall.js` | Gallery 위젯: 벽에 붓으로 쓴 시각·날짜·날씨 (Wipe·Paint) |
+| `src/gallery-frames.js` | Gallery 둘레 액자의 누를 곳 (위젯 창): Take down·Hang, 할 일 액자의 Write 판 (판 머리의 Take down, Esc·판 밖 누르면 닫힘) |
 | `src/dev-mock.js` | 일반 브라우저로 열면 예시 데이터로 화면을 띄운다 (`.claude/launch.json` 의 `today-popup`) |
 | `src-tauri/src/news.rs` | Google News RSS (미국판 영어: World 섹션 맨 위, 디자인 매체, 3D 프린터 출시), 링크 열기 |
 | `install.bat` / `uninstall.bat` | 배포용 exe 빌드 + 작업 스케줄러 `today-popup` 등록(로그인·잠금 해제 때 실행) / 제거 |
@@ -438,7 +441,7 @@ Gallery 같은 전시실 벽에 아치 창이 나 있고, 창밖으로 하늘이
 테마 꾸미기는 `looks` 에 테마 이름별로 들어간다 — `livery`·`viola`: `clock` 24|12·`date`, `court`: `sun` real|day|night,
 `finestra`: `pick` cycle|cielo|bianca|ocra|marina|frost|loggia (cycle 이면 잠금을 풀 때마다 다음 창. 순번은 위젯 창 localStorage `window-i`),
 `frost`: `photo` cycle|0~4·`hand` plain|wobbly·`motion`, `loggia`: `time` real|dawn|day|dusk|night·`season` real|spring|summer|autumn|winter·`sky` random|날씨 id·`pace` slow|often|fast·`motion`,
-`cielo` (Cielo·Bianca·Ocra·Marina 가 같이 쓴다): `skies` 랜덤으로 돌릴 날씨 id 목록 (하나면 그 날씨로 고정, 기본은 아홉 가지 모두)·`time`·`season`·`pace`·`motion` (뜻은 loggia 와 같다). 없으면 기본값. Gallery 전시실은 `gallery`, Livery 뉴스·핀은 `news`·`picks`.
+`cielo` (Cielo·Bianca·Ocra·Marina 가 같이 쓴다): `skies` 랜덤으로 돌릴 날씨 id 목록 (하나면 그 날씨로 고정, 기본은 아홉 가지 모두)·`time`·`season`·`pace`·`motion` (뜻은 loggia 와 같다). 없으면 기본값. Gallery 전시실은 `gallery` (`wall`·`floor`·`light`·`paint`·`brush`, 둘레 액자 수는 `salon` five|nine), Livery 뉴스·핀은 `news`·`picks`.
 체크 상태는 같은 폴더의 `checks.json` 에 저장된다. WORKLOG 는 읽기만 한다.
 
 ## 빌드
@@ -496,7 +499,8 @@ npm run tauri build               # 배포용 exe
       재료표는 `src/gallery-room.js` 한 곳에 있다. 고른 값은 `config.json` 의 `gallery` 에 이름으로 저장하고, 없거나 모르는 이름이면 맨 앞 것을 쓴다(그래서 예전 설정 파일로 켜면 원래 방이 나온다). 고르면 `gallery-room` 이벤트로 배경과 글씨가 같이 바뀐다.
       트랙 조명은 벽 가까이 줄지은 조명의 빛 원뿔이 벽을 잘라 위가 둥근 부채꼴을 만들고, 먼 트랙의 조명 하나가 그림을 겨눈다.
       글씨도 벽과 같은 빛을 받아서, 저녁 창빛의 창살 그늘에 들면 그 부분만 어두워진다. 미리보기: `wall.html?theme=gallery&art=<그림 주소>&wall=panel&floor=marble&light=dusk&paint=green&brush=knife`
-    - 액자: 메트로폴리탄 미술관 CC0 사진 7종을 오려 금박·흑단 색으로 다시 칠하고, 비율별로 넓힌 판까지 15장(1:1 은 금박 둘·흑단 하나). 커버 비율에 가장 가까운 액자를 고르고 안쪽 비율로 가운데를 자른다.
+    - 액자: 메트로폴리탄 미술관 CC0 사진 5종을 오려(흑백 사진은 금박 색으로 다시 칠하고, 459507 은 컬러 사진 그대로) 비율별로 넓힌 판까지 11장 (`src/textures/gallery/frames.json`, 안쪽 비율 0.65~1.76, 1:1 은 3808-w1 하나). 커버 비율에 가장 가까운 액자를 고르고 안쪽 비율로 가운데를 자른다.
+      2026-11-13 흑단 액자(461304 와 넓힌 판)는 사용자가 지웠다 — `tools/make_gallery_assets.py` 를 다시 돌리면 `FRAMES` 에 남아 있는 한 되살아난다
       커버의 띠는 먼저 뺀다: 검은 띠는 어디든, 회색처럼 어둡지 않은 띠는 가로로 긴 썸네일의 양옆에 같은 색·같은 폭일 때만 (음반 커버 영상의 #404040 띠)
       벽에 건 채 살짝 기울어 찍힌 사진은 바깥 네 변이 곧은 직사각형이 되게 원근부터 편다 (안 펴면 바깥 변이 쐐기꼴, 넓힌 판 이음매에 턱)
     - 그림: 붓질 다섯 가지(oil·master·impression·knife·point). 설정이 '곡마다'면 곡 이름으로 고르고, 하나를 고르면 모든 곡을 그 붓질로 그린다 — 이방성 Kuwahara + 붓결(LIC) + 물감 두께·바니시.
@@ -508,11 +512,15 @@ npm run tauri build               # 배포용 exe
       **설정은 화면 오른쪽 위 구석:** 평소엔 보이지 않고, 구석에 마우스를 올리면 톱니가 나타나 누르면 설정이 열린다(한 번 더 누르면 닫힌다). 위젯 창은 가운데에만 있어서 구석에 44px 짜리 창(`src/corner.html`)을 따로 두고, Gallery·Court 일 때만 만든다
       글자는 손으로 정한 획 순서대로 칠해지고(`G` 표), 분이 바뀌면 바뀐 숫자만 지우고 다시 칠한다. 미리보기에서 멈춰 보기: `__gw.at(초)`, 글자 바꿔 보기: `__gw.text({ time: '10:00' })`
     - 큰 커버: 크롬이 넘기는 커버는 150×83 이라 흐려서, 제목·가수로 유튜브(가로)·iTunes(정사각)에서 큰 원본을 찾고 작은 커버와 같은 그림일 때만 쓴다 (`src-tauri/src/cover.rs`, 디스크에 7일). **곡 제목·가수가 유튜브·iTunes 로 나간다**
-    - **둘레 액자 넷** (2026-11-12): 위에 최근 곡 둘(왼쪽이 바로 전 곡, 커버를 같은 붓질로 유화), 왼쪽에 직접 적는 할 일, 오른쪽에 재생 정보(제목·가수·앱·길이). 글 카드는 흑단 테두리·흰 매트를 2D 캔버스로 그려 액자처럼 벽의 빛을 받는다.
-      글씨가 읽히게 실제 비율보다 크게 건다 (1.6×1.95m, `gallery.js` 의 `EX`). 왼쪽 카드가 아이콘 자리(150px)에 닿으면 줄인다. 액자마다 핀 조명을 하나씩 더한다 (`gallery-room.js` 의 `lightX`, 가운데보다 약하게·넓게. 붓글씨도 같은 빛을 받는다)
-      바탕 창은 아이콘 층 아래라 마우스를 못 받아서, Gallery 일 때 위젯 창을 액자 자리까지 키운다 (1440×900 에서 860×636. 그 안의 빈 곳은 바탕화면 클릭을 가린다). 바탕이 'gallery-frames' 로 화면 자리를 알려 준다.
-      할 일과 내린 액자는 앱 데이터의 `gallery-notes.json` (`{ todos: [{ id, text, done }], hung: { todo|info|r1|r2: false } }`), 최근 곡은 `gallery-last.json` 의 `recent`.
-      미리보기: `wall.html?theme=gallery&art=…&recent=<그림>|<그림>&todos=할 일|~끝낸 일&hide=r1&title=…&artist=…&dur=초`
+    - **둘레 액자** (2026-11-12 시작, 11-13 살롱식): 가운데 지금 곡 둘레에 할 일·재생 정보 판과 지난 곡 그림을 미술관의 살롱식 걸기처럼 고른 틈(14cm)으로 촘촘히, 거울 대칭 없이 건다 (`src/gallery-salon.js`, 1200벌을 짜 보고 점수 높은 것 가운데서 고른다).
+      설정에서 다섯 점(할 일·재생 정보·지난 곡 둘)·아홉 점(지난 곡 여섯까지)을 고른다. 곡이 씨앗이라 곡이 바뀌면 배치가 바뀌고, 같은 곡이면 다시 켜도 같다.
+      지난 곡은 커버를 지금 붓질로 그린 유화. 할 일·재생 정보는 어두운 바탕에 밝은 글씨를 그림과 같은 붓결·바니시로 칠한 판으로 옛 액자(`gallery.js` 의 `TEXT_FR`)에 넣는다. 재생 정보 판은 늘 가운데 그림보다 작다 (`SPEC`).
+      무리는 위쪽 붓글씨 아래, 아이콘 자리(150px) 밖에 든다 (`EX`). 액자마다 핀 조명이 떨어진다 (`gallery-room.js` 의 `lightX`).
+      바탕 창은 아이콘 층 아래라 마우스를 못 받아서, Gallery 일 때 위젯 창을 무리 크기까지 키운다 (그 안의 빈 곳은 바탕화면 클릭을 가린다). 바탕이 'gallery-frames' 로 화면 자리를 알려 준다.
+      할 일 액자에 올리면 'Write', 누르면 액자보다 큰 판이 열려 적는다 (Enter 로 더하기, 줄을 누르면 끝냄·되돌림, × 로 지우기). 할 일 액자 내리기는 판 머리의 'Take down' 으로만 한다.
+      판은 Esc 나 판 밖 어디를 눌러도 닫히고, 적던 글은 할 일로 남는다 (바탕화면·다른 창 누르기는 `desktop.rs` 의 마우스 훅이 알린다). 다른 액자는 올리면 'Take down', 내린 빈 자리에서는 'Hang'.
+      할 일과 내린 액자는 앱 데이터의 `gallery-notes.json` (`{ todos: [{ id, text, done }], hung: { todo|info|r1…r6: false } }`), 지난 곡은 `gallery-last.json` 의 `recent` (다섯 점일 때도 여섯까지 적어 둔다).
+      미리보기: `wall.html?theme=gallery&art=…&recent=<그림>|<그림>&todos=할 일|~끝낸 일&hide=r1&title=…&artist=…&dur=초&salon=nine`
     - 켰을 때 아무것도 안 틀고 있으면 마지막에 건 그림을 다시 건다. 곡 정보와 그림(data: 주소)을 통째로 앱 캐시의 `gallery-last.json` 에 둔다
       (2026-11-12 사용자 제보 "액자가 사라짐": 예전엔 곡 정보만 localStorage 에 두고 큰 커버를 다시 찾았는데, 벽 창 저장소가 11-10 에 비어 버렸고(원인 미확인)
       큰 커버를 못 찾아 썸네일을 건 곡은 다시 찾을 그림도 없어서, 앱을 다시 켜면 빈 벽이 됐다. 실제 앱에서 다시 켠 뒤 액자가 걸리는 것 확인)
