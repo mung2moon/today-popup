@@ -255,7 +255,9 @@ uniform vec4 uSdA[2], uSdB[2];       // 옆벽(0 왼쪽·1 오른쪽)에 되풀�
 uniform vec4 uSkyL;                  // 천창: 반폭 x, z0, z1, 밝기 (0 이면 없음)
 uniform vec3 uSkyTop, uSkyHor, uSkyGlow, uSkyCloud, uSkyE, uFarCol, uFarLight;
 uniform vec2 uFarArt;                // 옆방 두 벽(왼쪽 문·오른쪽 문 너머)에 걸 그림: 걸린 액자 번호 (-1 이면 없음)   // 창밖 하늘 (위·지평선·지평선의 빛·구름), 창으로 드는 하늘빛, 문 너머 방의 벽 색·조명
-uniform float uStars, uBench, uHaze;
+uniform float uStars, uBench, uHaze, uPanoRot;
+uniform vec3 uPanoK;                 // 창밖 사진의 밝기 (방의 빛 단위로), 돌림
+uniform sampler2D uPano;             // 창밖 사진 (등장방형 파노라마)
 vec2 gFr;                            // 지금 화소 (최종 해상도 px, 위에서부터)
 uniform sampler2D uWall, uWallN, uFloor, uFloorR, uRefl, uFr0, uArt0;
 uniform sampler2DArray uFrX, uArtX;    // 둘레 액자 사진·그림: 층마다 하나씩 같은 크기로 늘려 담았다 (판이 늘어도 텍스처 자리 16 을 넘지 않게)
@@ -348,30 +350,21 @@ float revealHit(vec2 a, vec2 b, vec4 r, float arch, out vec2 n) {
   n = -g;
   return lo;
 }
-vec3 skyC(vec3 d) {            // 창밖: 하늘·구름·별, 먼 산과 물
+vec3 skyC(vec3 d) {            // 창밖: 사진 파노라마 (하늘·뜰). 방향으로 읽는다 — 창마다, 보는 자리마다 제대로 다른 곳이 보인다
   d = normalize(d);
-  float az = atan(d.x, -d.z), h = max(d.y, 0.0);
-  vec3 c = mix(uSkyHor, uSkyTop, pow(h, 0.42)) + uSkyGlow * pow(1.0 - h, 7.0);
-  float cl = smoothstep(0.5, 0.78, 0.6 * paneNoise(vec2(az * 2.6 + 4.0, h * 11.0)) + 0.4 * paneNoise(vec2(az * 7.0, h * 30.0 + 9.0))) * smoothstep(0.02, 0.12, h) * (1.0 - smoothstep(0.35, 0.8, h));
-  c = mix(c, uSkyCloud, 0.75 * cl);
-  if (uStars > 0.0) {
-    vec2 g = vec2(az, d.y) * 150.0, id = floor(g);
-    float st = step(0.93, paneHash(id)) * smoothstep(0.32, 0.05, length(fract(g) - 0.5 - 0.3 * (vec2(paneHash(id + 3.0), paneHash(id + 5.0)) - 0.5)));
-    c += uStars * st * (1.0 - cl) * smoothstep(0.03, 0.2, h) * (0.3 + 0.7 * paneHash(id + 7.0));
-  }
-  float hill = 0.012 + 0.03 * paneNoise(vec2(az * 6.0 + 2.0, 0.5)) + 0.012 * paneNoise(vec2(az * 23.0, 3.5));
-  if (d.y < hill) {
-    vec3 far = mix(uSkyHor, uSkyTop, 0.5) * 0.28;
-    vec3 sea = mix(uSkyHor * 0.62, uSkyTop * 0.3, smoothstep(0.0, -0.22, d.y)) * (0.9 + 0.25 * paneNoise(vec2(az * 60.0, d.y * 900.0)));
-    c = d.y < 0.0 ? sea : far;
-  }
-  return c;
+  vec2 u = vec2(fract(0.5 + atan(d.x, -d.z) / 6.28318 + uPanoRot), acos(clamp(d.y, -1.0, 1.0)) / 3.14159);
+  return lin(textureLod(uPano, u, 0.0).rgb) * uPanoK;
 }
-vec3 glaze(vec2 q, vec4 r, vec3 sky) {      // 창틀과 창살 (세로 가운데 살, 가로 살) 너머의 하늘
-  float bar = 0.02, vx = abs(q.x - 0.5 * (r.x + r.z)), n = max(2.0, floor((r.w - r.y) / 0.85)), cell = (r.w - r.y) / n;
-  float hy = abs(fract((q.y - r.y) / cell + 0.5) - 0.5) * cell;
-  float m = step(bar, vx) * step(bar, hy) * step(0.04, min(min(q.x - r.x, r.z - q.x), q.y - r.y));
-  return mix(uWallCol * 0.5 * (uAmb + 0.12 * uSkyE), sky, m);
+vec3 glaze(vec2 q, vec4 r, vec3 sky) {      // 창틀과 창살 (세로 가운데 살, 가로 살) 너머의 바깥. 살은 둥근 몰딩: 가운데가 방 빛을 받고 가장자리가 바깥 빛에 빛난다
+  float bar = 0.024, n = max(2.0, floor((r.w - r.y) / 0.85)), cell = (r.w - r.y) / n;
+  float dv = abs(q.x - 0.5 * (r.x + r.z)) / bar, dh = abs((fract((q.y - r.y) / cell + 0.5) - 0.5) * cell) / bar;
+  float df = min(min(q.x - r.x, r.z - q.x), q.y - r.y) / 0.055;                      // 바깥 창틀
+  float t = min(min(dv, dh), df), aa = 0.004 / bar;
+  float m = smoothstep(1.0 - aa, 1.0 + aa, t);
+  vec3 paint = mix(uWallCol, vec3(0.05, 0.048, 0.045), 0.5);
+  vec3 barC = paint * (uAmb * (0.7 + 0.6 * (1.0 - t * t)) + 0.25 * uSkyE * smoothstep(0.55, 1.0, t));
+  vec3 glass = sky * 0.9 + uWallCol * uAmb * 0.12;                                     // 유리에 방이 살짝 비친다
+  return mix(barC, glass, m);
 }
 // 문·창·천창으로 드는 빛 (하늘빛, 옆방의 빛): 뚫린 곳마다 그 가운데에 놓인 넓은 광원 하나로 친다
 vec3 areaE(vec3 P, vec3 n, vec3 c, vec3 ns, float A, vec3 col) {
@@ -736,6 +729,12 @@ void main() {
       const [a, b] = await Promise.all([load(`${dir}${w.tex}.jpg`), load(`${dir}${w.tex}_n.jpg`)]);
       if (T.wall) { gl.deleteTexture(T.wall); gl.deleteTexture(T.wallN); }
       Object.assign(T, { wall: imgTex(a), wallN: imgTex(b), wallName: w.tex });
+    }
+    const pn = ROOM.panoOf(sel);                       // 창밖 사진: 지금 하늘의 것 하나만 올려 둔다
+    if (T.panoName !== pn) {
+      const a = await load(`${dir}${pn}.jpg`);
+      if (T.pano) gl.deleteTexture(T.pano);
+      Object.assign(T, { pano: imgTex(a, { aniso: 8 }), panoName: pn });
     }
     if (T.floorName !== f.tex) {
       const [a, b] = await Promise.all([load(`${dir}${f.tex}.jpg`), load(`${dir}${f.tex}_rough.jpg`)]);
@@ -1257,7 +1256,7 @@ void main() {
       uDeco: { int: wl.deco || 0 }, uDecoP: wl.decoP || [0, 0, 0, 0],
       uTile: fl.tile, uCells: fl.cells, uFloorTint: fl.tint, uGloss: fl.gloss * gs.k, uF0: gs.f0, uBlurK: fl.blur * gs.blur,
       uExpo: li.exposure, uGrain: sel.grain === 'off' ? 0 : GT.grain, uVig: li.vignette, uSeed: Math.random() * 100,
-      uWall: T.wall, uWallN: T.wallN, uFloor: T.floor, uFloorR: T.floorR,
+      uWall: T.wall, uWallN: T.wallN, uFloor: T.floor, uFloorR: T.floorR, uPano: T.pano,
     }, ROOM.lightX(li, G.lamps), ROOM.spaceU(sel, li, lit));
     skyWas = ROOM.skyId(sel);
     const col = (k, n) => ({ v: Array.from({ length: 9 }, (_, i) => list[i]?.[k] || Array(n).fill(0)).flat(), n });

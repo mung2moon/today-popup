@@ -1,4 +1,4 @@
-# Gallery 테마의 벽·바닥 질감과 액자 그림을 만든다. 결과는 src/textures/gallery/ 에 저장한다 (작아서 git 에 둔다)
+# Gallery 테마의 벽·바닥 질감과 액자 그림, 창밖 사진을 만든다. 결과는 src/textures/gallery/ 에 저장한다 (작아서 git 에 둔다)
 #   python tools/make_gallery_assets.py
 # - 질감: Poly Haven(CC0) 사진. 바닥은 광택 화강암 슬래브(5×5 격자), 벽은 미장 벽의 고운 결 + 결의 기울기(노멀맵).
 #   설정에서 고르는 다른 벽(나무 패널·직물)과 바닥(헤링본 마루·체크 대리석)은 materials() 가 만든다. 벽은 색을 뺀 결만 남긴다 (색은 gallery.js 가 칠한다)
@@ -381,8 +381,49 @@ def frames():
         fp.write('frames/ — The Metropolitan Museum of Art, Open Access (CC0). 흑백 사진은 금박/흑단 색으로 옮겼고, -w 판은 장식 띠를 이어 붙여 넓힌 것\n')
         fp.write('\n'.join(sources) + '\n')
 
+# --- 창밖 사진 ---------------------------------------------------------------------------------------
+# Poly Haven(CC0) 야외 HDRI 2K 를 등장방형 JPEG 2048×1024 로. 하늘 띠(지평선 위 5~30°)의 가운데 밝기를 0.4 로 맞춰 저장하고,
+# 방의 빛 단위로 바꾸는 배율은 gallery-room.js 의 SKY 에 둔다 (k)
+PANOS = {'dawn': 'spruit_sunrise', 'day': 'symmetrical_garden_02', 'dusk': 'belfast_sunset', 'night': 'moonlit_golf'}
+
+def read_hdr(path):
+    """Radiance .hdr (RGBE, 새 RLE) → 선형 RGB float"""
+    f = open(path, 'rb')
+    while f.readline().strip():
+        pass
+    dims = f.readline().split()
+    h, w = int(dims[1]), int(dims[3])
+    data = np.frombuffer(f.read(), np.uint8)
+    out = np.zeros((h, w, 4), np.uint8)
+    p = 0
+    for y in range(h):
+        assert data[p] == 2 and data[p + 1] == 2, 'new RLE only'
+        p += 4
+        for c in range(4):
+            x = 0
+            while x < w:
+                n = int(data[p]); p += 1
+                if n > 128:
+                    n -= 128; out[y, x:x + n, c] = data[p]; p += 1
+                else:
+                    out[y, x:x + n, c] = data[p:p + n]; p += n
+                x += n
+    e = out[..., 3].astype(np.float32)
+    return out[..., :3].astype(np.float32) * np.where(e > 0, np.ldexp(1.0, (e - 136).astype(np.int32)), 0)[..., None]
+
+def panoramas():
+    for name, asset in PANOS.items():
+        f = json.loads(get(f'https://api.polyhaven.com/files/{asset}'))['hdri']['2k']['hdr']
+        rad = read_hdr(cached(f'{asset}_2k.hdr', f['url']))
+        h = rad.shape[0]
+        band = rad[int(h * (0.5 - 30 / 180)):int(h * (0.5 - 5 / 180))]
+        E = 0.4 / float(np.median(band @ np.array([.2126, .7152, .0722], np.float32)))
+        img = Image.fromarray((np.clip(rad * E, 0, 1) ** (1 / 2.2) * 255 + .5).astype(np.uint8)).resize((2048, 1024), Image.LANCZOS)
+        img.save(os.path.join(ROOT, f'sky-{name}.jpg'), quality=88, optimize=True)
+
 if __name__ == '__main__':
     os.makedirs(ROOT, exist_ok=True)
     textures()
     materials()
     frames()
+    panoramas()
