@@ -22,7 +22,9 @@
   let DEEP = INK.pale[0], LITE = INK.pale[1], lightWall = false;
   // 벽 위 실제 크기 (m). 액자 속 그림이 1m 남짓이니 시각 글자는 그 0.4배쯤, 붓은 6.5cm·2.2cm 납작붓.
   // speed: 1초에 칠하는 길이 (글자 높이의 몇 배)
-  const SIZE = { big: { cap: .42, brush: .065, speed: 5 }, small: { cap: .14, brush: .022, speed: 9 } };
+  // 글씨 크기 (m). 2026-11-14: 천장이 있는 공간에서 돌림띠와 겹쳐 .42 → .34 로 줄이고, 시각 밑줄을 벽의 BASE 높이에 둔다 (위 끝 약 4.1m, 가장 낮은 돌림띠 아래 끝 4.43m)
+  const SIZE = { big: { cap: .34, brush: .053, speed: 5 }, small: { cap: .115, brush: .018, speed: 9 } };
+  const BASE = 3.72;                                 // 시각 밑줄의 높이 (m). gallery.js 의 EX.textBase 와 같게 (둘레 액자는 이보다 10cm 아래까지)
   const NIB = (35 * Math.PI) / 180;                 // 납작붓 날의 각도 (가로에서 위로). 획 방향에 따라 굵기가 달라진다
 
   // 손글씨 획: [폭, 획, 획, ...]. 획은 지나는 점들 "x,y x,y ..." (글자 높이 1, 바닥 0, 위가 +). 칠하는 순서·방향대로 적는다
@@ -366,9 +368,9 @@ void main() {
   }
 
   function lay() {                                  // 줄마다 기준점 (창 CSS px)
-    const { S } = view(), capB = SIZE.big.cap * S, capS = SIZE.small.cap * S;
-    const wr = wrap.getBoundingClientRect(), gx = Math.round(innerWidth / 2 - .25 * capB);
-    const bt = Math.round(wr.top + wr.height / 2 + capB / 2);
+    const { S, SH } = view(), capB = SIZE.big.cap * S, capS = SIZE.small.cap * S;
+    const gx = Math.round(innerWidth / 2 - .25 * capB);
+    const bt = Math.round(GT.centre * SH - (GT.eye - GT.hang) * S - (BASE - GT.hang) * S);   // 벽의 BASE 높이가 화면에 오는 줄 (창은 화면 위 끝에 붙어 있다)
     return { S, anchor: { time: [gx, bt], date: [gx + .32 * capB, bt - capB + capS], sky: [gx + .32 * capB, bt] } };
   }
   function paths(g, L) {

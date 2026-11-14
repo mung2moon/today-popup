@@ -123,9 +123,9 @@ window.GALLERY_ROOM = (() => {
   const dim = [{ id: 'on', name: '어둡게' }, { id: 'off', name: '그대로' }];
   // 바닥 반사: gloss·blur 에 곱한다
   const gloss = [
-    { id: 'normal', name: '보통', k: 1, blur: 1 },
-    { id: 'matte', name: '은은하게', k: .4, blur: 1.8 },
-    { id: 'mirror', name: '거울처럼', k: 1.18, blur: .35 },
+    { id: 'normal', name: '보통', k: 1, blur: 1, f0: .04 },
+    { id: 'matte', name: '은은하게', k: .4, blur: 1.8, f0: .04 },
+    { id: 'mirror', name: '거울처럼', k: 1.18, blur: .35, f0: .16 },   // f0: 똑바로 내려다볼 때의 반사율. 거울처럼은 가까운 바닥(벤치 앞)에도 비친 상이 보이게 높였다
   ];
   // 필름 결
   const grain = [{ id: 'on', name: '켬' }, { id: 'off', name: '끔' }];

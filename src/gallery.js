@@ -237,7 +237,7 @@ void main() { o = texture(uSrc, v); }`;
   // 방: uPass 0 = 바닥에 비칠 상(바닥 밑에 뒤집어 둔 카메라, 반 해상도), 1 = 최종 그림
   const FS_ROOM = `precision highp sampler2DArray;
 uniform vec2 uRes, uFull;
-uniform float uS, uYh, uYf, uF, uEye, uDist, uBump, uPlaster, uWallOne, uTile, uCells, uGloss, uBlurK, uExpo, uGrain, uVig, uSeed, uShadow, uSoft;
+uniform float uS, uYh, uYf, uF, uEye, uDist, uBump, uPlaster, uWallOne, uTile, uCells, uGloss, uF0, uBlurK, uExpo, uGrain, uVig, uSeed, uShadow, uSoft;
 uniform vec3 uAmb, uWallCol, uFloorTint;
 uniform vec4 uWallTile;
 // 걸린 액자들 (가운데 그림 + 둘레의 것, 아홉까지). 벽 위 자리 (m), 그림 자리 (액자 그림 안 0~1), 깊이·턱 깊이 (m),
@@ -253,7 +253,8 @@ uniform vec4 uRoom;                  // 옆벽까지 x (0 이면 없음), 천장
 uniform vec4 uOpA[2], uOpB[2];       // 뒤 벽의 문·창 둘: (x0, y0, x1, y1), (종류 0 없음·1 문·2 창, 아치, 0, 0)
 uniform vec4 uSdA[2], uSdB[2];       // 옆벽(0 왼쪽·1 오른쪽)에 되풀이되는 문·창: (첫 가운데 z, 폭, 아래 y, 위 y), (종류, 아치, 간격, 0)
 uniform vec4 uSkyL;                  // 천창: 반폭 x, z0, z1, 밝기 (0 이면 없음)
-uniform vec3 uSkyTop, uSkyHor, uSkyGlow, uSkyCloud, uSkyE, uFarCol, uFarLight;   // 창밖 하늘 (위·지평선·지평선의 빛·구름), 창으로 드는 하늘빛, 문 너머 방의 벽 색·조명
+uniform vec3 uSkyTop, uSkyHor, uSkyGlow, uSkyCloud, uSkyE, uFarCol, uFarLight;
+uniform vec2 uFarArt;                // 옆방 두 벽(왼쪽 문·오른쪽 문 너머)에 걸 그림: 걸린 액자 번호 (-1 이면 없음)   // 창밖 하늘 (위·지평선·지평선의 빛·구름), 창으로 드는 하늘빛, 문 너머 방의 벽 색·조명
 uniform float uStars, uBench, uHaze;
 vec2 gFr;                            // 지금 화소 (최종 해상도 px, 위에서부터)
 uniform sampler2D uWall, uWallN, uFloor, uFloorR, uRefl, uFr0, uArt0;
@@ -470,7 +471,7 @@ vec3 floorC(vec3 P, float far, vec3 L, vec3 D) {      // 바닥. far: 문 너머
   vec3 diff = alb * (1.0 + 0.12 * (h1 - 0.5)) * E * edge;
   // 거울상: 비친 것은 바닥 밑에 뒤집어 둔 카메라로 미리 그려 두었다 (uPass 0). 타일마다 아주 조금 기울어 비친 상이 어긋난다
   float t = uDist - P.z, cv = uEye / length(vec3(P.x, uEye, t));
-  float Fr = 0.04 + 0.96 * pow(1.0 - cv, 5.0);
+  float Fr = uF0 + (1.0 - uF0) * pow(1.0 - cv, 5.0);
   float gl = uGloss * (1.0 - smoothstep(0.6, 0.75, rough)) * (0.8 + 0.4 * h3);
   float yw = uEye * z / t, path = length(vec2(z, yw));
   float bl = uBlurK * path * (0.8 + 0.8 * h1) * uS;             // 퍼짐 (px, 최종 해상도)
@@ -486,20 +487,34 @@ vec3 floorC(vec3 P, float far, vec3 L, vec3 D) {      // 바닥. far: 문 너머
   return mix(diff, r, Fr * gl);
 }
 
-// 옆방의 벽: 위에서 씻어 내리는 빛. pic: 그림 한 점의 자리 (벽 좌표), 없으면 x 가 -99
+// 옆방의 벽: 이 방과 같은 미장·몰딩에 위에서 씻어 내리는 빛. pic: 그림 한 점의 자리 (벽 좌표), 없으면 x 가 -99.
+// 그림은 이 방에 걸린 그림과 액자 사진을 그대로 쓴다 (멀어서 흐린 단계로 읽는다)
+vec3 artB(int i, vec2 u, float l) { return (uLayA[i].x < 0.0 ? textureLod(uArt0, u, l) : textureLod(uArtX, vec3(u, uLayA[i].x), l)).rgb; }
 vec3 farWall(vec2 q, vec2 pic) {
-  float det = texture(uWall, q / uWallTile.x + 0.31).r;
-  vec3 alb = uFarCol * (1.0 + (det - 0.5) * 2.4 * uPlaster) * mix(0.75, 1.0, step(0.13, q.y));
+  vec2 tu = q / uWallTile.x + 0.31;
+  float det = texture(uWall, tu).r;
+  vec3 nn = texture(uWallN, tu).xyz * 2.0 - 1.0;
+  float dk = mix(0.78, 1.0, step(0.13, q.y)), dn = nn.y * uBump + 0.8 * ridge(q.y - 0.13, 0.02);      // 걸레받이
+  if (uRoom.y > 0.0) dn += 0.9 * ridge(q.y - (uRoom.y - 0.05), 0.05) + 0.7 * ridge(q.y - (uRoom.y - 0.17), 0.035);   // 돌림띠
+  vec3 alb = uFarCol * dk * (1.0 + (det - 0.5) * 2.4 * uPlaster) * (0.88 + 0.14 * clamp(dn, -1.0, 1.0));   // 위에서 오는 빛에 몰딩·결이 반응
   vec2 dq = q - pic;
   vec3 e = uFarLight * (0.2 + 0.55 * exp(-pow((q.y - 2.4) / 1.7, 2.0)) + 1.5 * exp(-dot(dq, dq) / 1.1));
+  if (uRoom.y > 0.0) e *= 1.0 - 0.3 * exp(-(uRoom.y - q.y) / 0.3);
   vec3 c = alb * e;
-  vec2 hf = vec2(0.72, 0.52), d = abs(dq) - hf;
+  int i = int(pic.x < 0.0 ? uFarArt.x : uFarArt.y);
+  if (pic.x < -98.0 || i < 0) return c;
+  vec4 o = uObjA[i];
+  vec2 hf = 0.5 * vec2(o.z - o.x, o.w - o.y);
+  hf *= min(1.0, 0.62 / hf.y);                                     // 옆방의 그림은 높이 1.24m 까지
+  vec2 u = vec2((dq.x + hf.x) / (2.0 * hf.x), (hf.y - dq.y) / (2.0 * hf.y));
+  vec2 d = abs(dq) - hf;
   float sd = max(d.x, d.y);
-  if (sd < 0.0) {                                                  // 멀리 걸린 그림: 금박 테와 어렴풋한 그림
-    vec2 u = dq / hf;
-    vec3 art = vec3(0.11, 0.085, 0.06) * (0.5 + 1.1 * paneNoise(u * 1.6 + pic.x)) + vec3(0.07, 0.03, 0.01) * paneNoise(u * 3.1 + 7.0);
-    c = (sd > -0.07 ? vec3(0.42, 0.29, 0.1) * (0.8 + 0.5 * paneNoise(q * 60.0)) : art * (1.0 - 0.25 * dot(u, u))) * e;
-  } else c *= 1.0 - 0.45 * exp(-max(sd, 0.0) / 0.05) * step(dq.y, hf.y);   // 그림 아래·옆의 그림자
+  if (sd > 0.0) return c * (1.0 - 0.45 * exp(-sd / 0.05) * step(dq.y, hf.y));   // 그림 아래·옆의 그림자
+  vec4 ar = uArtRA[i];
+  float ia = box(u, ar, 0.002);
+  if (ia > 0.0) { vec2 au = (u - ar.xy) / (ar.zw - ar.xy); c = mix(c, lin(artB(i, vec2(au.x, 1.0 - au.y), 2.0)) * e, ia); }
+  vec4 f = frB(i, u, 2.0);
+  if (f.a > 0.002) c = mix(c, lin(f.rgb / f.a) * 0.78 * e * 1.15, f.a);
   return c;
 }
 vec3 revealC(vec3 P, vec3 n, float k, float kind, vec3 L, vec3 D) {      // 벽 두께의 옆면 (문설주·창턱): 방의 빛 + 바깥에서 드는 빛
@@ -847,7 +862,7 @@ void main() {
     const S = GT.scale * H, p = GT.centre * H;
     const Yh = p - (GT.eye - GT.hang) * S, Yf = Yh + GT.eye * S;
     return { uS: S, uYh: Yh, uYf: Yf, uF: S * GT.dist, uEye: GT.eye, uDist: GT.dist,
-      band: [GT.floorGap, GT.eye + (Yh - EX.text * H) / S - .05],
+      band: [GT.floorGap, EX.textBase - .1],
       half: Math.min((W / 2 - EX.icons * (W / innerWidth)) / S, ROOM.find('space', sel.space).half || 1e9) };   // 문·창·옆벽이 있는 공간은 그 안쪽까지만
   }
   // 가운데 액자 크기: 안쪽 넓이를 GT.area × 설정의 크기로 (액자 사진 1px 이 몇 m 인가). 테두리가 넓어 무리가 들 높이를 넘으면 줄인다
@@ -882,7 +897,7 @@ void main() {
   // 무엇을 몇 점, 어떤 방식·틈·크기로 걸지는 설정에서 고른다 (gallery-room.js 의 salon·todo·info·layout·gap·vary·around, 그리고 pins).
   // 위젯 창이 이 자리에 누를 곳을 두므로(gallery-frames.js) 화면 자리를 'gallery-frames' 로 알려 준다
   const EX = window.galleryExtra = Object.assign({
-    text: .2,              // 위쪽 붓글씨 아래 끝 (화면 높이 비율). 무리의 위 끝은 이보다 5cm 아래
+    textBase: 3.72,        // 위쪽 붓글씨(시각)의 밑줄 높이 (m, gallery-wall.js 의 BASE). 무리의 위 끝은 이보다 10cm 아래 (전에는 화면 위에서 20%, 약 3.7m)
     icons: 150,            // 바탕화면 아이콘 자리 (CSS px). 무리가 여기 닿지 않게
     tries: 1200,           // 배치를 몇 벌 짜 보고 고르나 (10~20ms)
   }, window.GALLERY_EXTRA || {});
@@ -1208,7 +1223,7 @@ void main() {
     const Nm = cover ? cover.frame.w : 1000;                              // 흐린 조회의 기준: 가운데 액자 사진이 화면 1px 에 담는 화소
     const Rm = Nm / (((M?.obj[2] ?? .78) - (M?.obj[0] ?? -.78)) * S);
     const px = (o, ar) => { const fw = (o[2] - o[0]) * S, fh = (o[3] - o[1]) * S; return [fw, fh, (ar[2] - ar[0]) * fw, (ar[3] - ar[1]) * fh]; };
-    if (cover && art && frameTex && M?.artR) list.push({ obj: M.obj, artR: M.artR, dl: M.dl, px: px(M.obj, M.artR), lay: [-1, 0, .001], fr: frameTex, art: art.tex });
+    if (cover && art && frameTex && M?.artR) list.push({ obj: M.obj, artR: M.artR, dl: M.dl, px: px(M.obj, M.artR), lay: [-1, 0, .001], fr: frameTex, art: art.tex, pic: 1 });
     let k = 0;
     for (const id of G.ids) {
       const sl = slot[id];
@@ -1218,7 +1233,7 @@ void main() {
       toLayer(frArr, k, await frameTexOf(sl.fr.file));
       toLayer(artArr, k, a);
       const q = px(sl.obj, sl.artR);
-      list.push({ obj: sl.obj, artR: sl.artR, dl: sl.dl, px: q, lay: [k, Math.log2(LAYER / Math.sqrt(q[0] * q[1]) / Rm), Nm / (1000 * LAYER)] });
+      list.push({ obj: sl.obj, artR: sl.artR, dl: sl.dl, px: q, lay: [k, Math.log2(LAYER / Math.sqrt(q[0] * q[1]) / Rm), Nm / (1000 * LAYER)], pic: sl.kind === 'text' ? 0 : 1 });
       k++;
     }
     if (k) for (const t of [frArr, artArr]) { gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); }
@@ -1240,15 +1255,16 @@ void main() {
       uFull: [W, H], uShadow: li.shadow, uSoft: li.soft,
       uWallCol: ROOM.paintRGB(sel), uWallTile: [...wl.tile, ...wl.off], uWallOne: wl.one, uBump: wl.bump, uPlaster: wl.plaster,
       uDeco: { int: wl.deco || 0 }, uDecoP: wl.decoP || [0, 0, 0, 0],
-      uTile: fl.tile, uCells: fl.cells, uFloorTint: fl.tint, uGloss: fl.gloss * gs.k, uBlurK: fl.blur * gs.blur,
+      uTile: fl.tile, uCells: fl.cells, uFloorTint: fl.tint, uGloss: fl.gloss * gs.k, uF0: gs.f0, uBlurK: fl.blur * gs.blur,
       uExpo: li.exposure, uGrain: sel.grain === 'off' ? 0 : GT.grain, uVig: li.vignette, uSeed: Math.random() * 100,
       uWall: T.wall, uWallN: T.wallN, uFloor: T.floor, uFloorR: T.floorR,
     }, ROOM.lightX(li, G.lamps), ROOM.spaceU(sel, li, lit));
     skyWas = ROOM.skyId(sel);
     const col = (k, n) => ({ v: Array.from({ length: 9 }, (_, i) => list[i]?.[k] || Array(n).fill(0)).flat(), n });
     const m0 = list.find((x) => x.lay[0] < 0);
+    const pics = list.map((x, i) => (x.pic ? i : -1)).filter((i) => i >= 0), far = [pics[1] ?? pics[0] ?? -1, pics[2] ?? pics[0] ?? -1];   // 옆방 두 벽에 걸 그림: 둘레의 그림(글 판 말고), 없으면 가운데 그림
     Object.assign(u, { uN: { int: list.length }, uObjA: col('obj', 4), uArtRA: col('artR', 4), uDLA: col('dl', 3), uPxA: col('px', 4), uLayA: col('lay', 3),
-      uFr0: m0?.fr || T.none, uArt0: m0?.art || T.none, uFrX: { arr: frArr }, uArtX: { arr: artArr } });
+      uFr0: m0?.fr || T.none, uArt0: m0?.art || T.none, uFrX: { arr: frArr }, uArtX: { arr: artArr }, uFarArt: far });
     const half = target(Math.ceil(W / 2), Math.ceil(H / 2), gl.RGBA16F, true);
     run(P.room, half, Object.assign({}, u, { uRes: [half.w, half.h], uPass: { int: 0 }, uRefl: T.none }));
     gl.bindTexture(gl.TEXTURE_2D, half.t); gl.generateMipmap(gl.TEXTURE_2D);

@@ -96,6 +96,26 @@ fn itunes(query: &str) -> Vec<Vec<String>> {
     out.into_iter().map(|u| vec![u]).collect()
 }
 
+/// YouTube 영상 주소에서 영상 id (watch?v=, youtu.be/, shorts/, embed/). 아니면 None
+fn youtube_id(src: &str) -> Option<String> {
+    let rest = src.split_once("://")?.1;
+    let (host, path) = rest.split_once('/').unwrap_or((rest, ""));
+    let host = host.trim_start_matches("www.").trim_start_matches("m.").trim_start_matches("music.");
+    let id = match host {
+        "youtu.be" => path.split(['?', '&', '#', '/']).next()?,
+        "youtube.com" => {
+            if let Some(q) = path.strip_prefix("watch?").or_else(|| path.split_once("watch?").map(|x| x.1)) {
+                q.split(['&', '#']).find_map(|kv| kv.strip_prefix("v="))?
+            } else {
+                let p = path.strip_prefix("shorts/").or_else(|| path.strip_prefix("embed/")).or_else(|| path.strip_prefix("live/"))?;
+                p.split(['?', '&', '#', '/']).next()?
+            }
+        }
+        _ => return None,
+    };
+    (id.len() == 11 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')).then(|| id.to_string())
+}
+
 fn get(url: &str) -> Option<Vec<u8>> {
     let mut bytes = vec![];
     ureq::get(url).set("User-Agent", UA).timeout(Duration::from_secs(10)).call().ok()?.into_reader().take(8_000_000).read_to_end(&mut bytes).ok()?;
@@ -117,14 +137,26 @@ pub fn pin(cache: &Path, src: &str) -> Option<String> {
         }
     }
     let mut bytes = vec![];
-    if web {
+    let mut letterbox = false;
+    if let Some(id) = youtube_id(src) {
+        // YouTube 영상 주소: 페이지가 아니라 그 영상의 썸네일을 건다. 큰 것부터, 없으면 작은 것 (hqdefault 는 위아래 검은 띠가 있어 잘라 낸다)
+        bytes = ["maxresdefault", "hq720", "sddefault", "hqdefault"].iter().find_map(|q| {
+            let b = get(&format!("https://i.ytimg.com/vi/{id}/{q}.jpg"))?;
+            letterbox = *q != "maxresdefault" && *q != "hq720";
+            image::load_from_memory(&b).ok().filter(|i| i.width() > 120).map(|_| b)   // 없는 크기는 120px 회색 그림이 온다
+        })?;
+    } else if web {
         ureq::get(src).set("User-Agent", UA).timeout(Duration::from_secs(20)).call().ok()?.into_reader().take(40_000_000).read_to_end(&mut bytes).ok()?;
     } else {
         let file = src.strip_prefix("file:///").unwrap_or(src);
         fs::File::open(file).ok()?.take(40_000_000).read_to_end(&mut bytes).ok()?;
     }
-    let img = image::load_from_memory(&bytes).ok()?; // 그림이 아니면 여기서 끝난다
-    let keep = matches!(image::guess_format(&bytes), Ok(image::ImageFormat::Jpeg | image::ImageFormat::Png | image::ImageFormat::WebP));
+    let mut img = image::load_from_memory(&bytes).ok()?; // 그림이 아니면 여기서 끝난다
+    if letterbox {
+        img = trim(&img);
+        bytes.clear(); // 잘랐으니 다시 담는다 (아래에서 JPEG 로)
+    }
+    let keep = !bytes.is_empty() && matches!(image::guess_format(&bytes), Ok(image::ImageFormat::Jpeg | image::ImageFormat::Png | image::ImageFormat::WebP));
     let out = if keep && img.width().max(img.height()) <= LONG {
         bytes
     } else {
@@ -207,6 +239,29 @@ fn decode(s: &str) -> Option<Vec<u8>> {
 
 #[cfg(test)]
 mod tests {
+    /// YouTube 주소 꼴마다 영상 id 를 뽑고, 다른 주소는 None
+    #[test]
+    fn youtube_ids() {
+        let id = |s| super::youtube_id(s);
+        assert_eq!(id("https://www.youtube.com/watch?v=JQvc-Gkwhow").as_deref(), Some("JQvc-Gkwhow"));
+        assert_eq!(id("https://www.youtube.com/watch?v=ylGjvwXV3HA&list=RDylGjvwXV3HA").as_deref(), Some("ylGjvwXV3HA"));
+        assert_eq!(id("https://m.youtube.com/watch?feature=share&v=Tu7oq3VNgpY").as_deref(), Some("Tu7oq3VNgpY"));
+        assert_eq!(id("https://youtu.be/4Hvvltt7d-U?si=abc").as_deref(), Some("4Hvvltt7d-U"));
+        assert_eq!(id("https://www.youtube.com/shorts/TmxqwwLEHyE").as_deref(), Some("TmxqwwLEHyE"));
+        assert_eq!(id("https://example.com/watch?v=JQvc-Gkwhow"), None);
+        assert_eq!(id("C:\\pics\\a.jpg"), None);
+    }
+    /// YouTube 영상 주소를 걸면 썸네일이 온다 (인터넷이 필요해 따로 돌린다: cargo test --release -- --ignored pin_youtube)
+    #[test]
+    #[ignore]
+    fn pin_youtube() {
+        let dir = std::env::temp_dir().join("tp-pin-yt");
+        let _ = std::fs::remove_dir_all(&dir);
+        for u in ["https://www.youtube.com/watch?v=JQvc-Gkwhow", "https://www.youtube.com/watch?v=ylGjvwXV3HA&list=RDylGjvwXV3HA", "https://youtu.be/4Hvvltt7d-U"] {
+            let d = super::pin(&dir, u).expect(u);
+            assert!(d.starts_with("data:image/"), "{u}");
+        }
+    }
     /// 늘 걸어 둘 그림: 이 PC 의 파일은 읽히고, 그림이 아닌 파일·없는 파일은 None
     #[test]
     fn pin_local_file() {
