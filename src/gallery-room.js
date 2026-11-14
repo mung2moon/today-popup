@@ -163,7 +163,44 @@ window.GALLERY_ROOM = (() => {
   // 늘 걸어 둘 그림을 어떻게 그릴까: oil 은 지난 곡처럼 유화로 (붓질 설정을 따른다), plain 은 사진 그대로
   const pinart = [{ id: 'oil', name: '유화로' }, { id: 'plain', name: '사진 그대로' }];
 
-  const parts = { wall, floor, light, paint, brush, salon, frame, temp, level, dim, gloss, grain, size, around, layout, gap, vary, todo, info, pinart };
+  // --- 2026-11-14 에 더한 것: 공간 ---
+  // 그림이 걸린 벽(뒤 벽, z 0) 둘레를 어떻게 지을까. 값이 없으면 벽 한 장을 똑바로 본 그림 (처음의 Gallery).
+  //  side: 옆벽까지 (m. 화면에 보이려면 화면 반폭 5.7m 보다 작아야 한다), ceil: 천장 높이 (붓글씨가 4.3m 까지 오므로 그보다 높게),
+  //  thick: 벽 두께, far: 문 너머 방의 깊이, half: 둘레 액자가 쓸 수 있는 반폭 (문·창·옆벽에 닿지 않게)
+  //  open: 뒤 벽의 문·창 [x0, y0, x1, y1, 종류(1 문 · 2 창 · 3 유리 없이 트인 곳), 아치] 둘까지 (0 번이 왼쪽. 문이 하나면 1 번에)
+  //  sides: 옆벽 [왼쪽, 오른쪽] 에 되풀이되는 문·창 [첫 가운데 z, 폭, 아래, 위, 종류, 아치, 간격] (없으면 null)
+  //  skylight: 천창 [반폭 x, z0, z1, 밝기]
+  const space = [
+    { id: 'wall', name: '벽' },
+    { id: 'room', name: '방', side: 4.9, ceil: 4.7 },
+    { id: 'doors', name: '이어진 방', side: 5.2, ceil: 4.7, thick: .5, far: 8, half: 3.2, open: [[-4.72, 0, -3.48, 2.7, 1, 0], [3.48, 0, 4.72, 2.7, 1, 0]] },
+    { id: 'windows', name: '창가', side: 5.2, ceil: 4.7, thick: .45, half: 3.2, open: [[-4.75, .75, -3.45, 3.75, 2, 1], [3.45, .75, 4.75, 3.75, 2, 1]] },
+    { id: 'arches', name: '창과 문', side: 5.2, ceil: 4.7, thick: .5, far: 8, half: 3.2, open: [[-4.75, .75, -3.45, 3.75, 2, 1], [3.45, 0, 4.75, 3.05, 1, 1]] },   // 왼쪽은 아치 창, 오른쪽은 아치 문
+    { id: 'corridor', name: '복도', side: 3.1, ceil: 4.6, thick: .5, half: 2.75, sides: [[1.3, 1.3, .7, 3.4, 2, 1, 2.3], [2.4, 1.2, 0, 2.6, 1, 0, 3.6]] },
+    { id: 'cloister', name: '회랑', side: 3.1, ceil: 4.6, thick: .6, half: 2.75, sides: [[1.55, 1.9, 0, 3.7, 3, 1, 2.6], null] },   // 왼쪽이 바깥으로 트인 아치 (종류 3: 유리 없는 창)
+    { id: 'skylit', name: '천창', side: 4.9, ceil: 4.9, skylight: [3.2, .8, 6.4, .4] },
+  ];
+  // 창밖 하늘. auto: 창빛 조명이면 그 빛에 맞는 하늘, 전등이면 지금 시각의 하늘
+  const sky = [
+    { id: 'auto', name: '자동' },
+    { id: 'dawn', name: '새벽' },
+    { id: 'day', name: '낮' },
+    { id: 'dusk', name: '노을' },
+    { id: 'night', name: '밤' },
+  ];
+  //  top·hor: 하늘 위쪽·지평선의 밝기 (선형, 방 안의 빛과 같은 단위), glow: 지평선에 깔린 빛, cloud: 구름, stars: 별, e: 창으로 방에 드는 하늘빛
+  const SKY = {
+    dawn: { top: [.2, .32, .62], hor: [1.2, .8, .62], glow: [.8, .4, .22], cloud: [1.25, .8, .7], stars: 0, e: [2.6, 2.3, 2.6] },
+    day: { top: [.2, .42, .95], hor: [.9, 1.05, 1.3], glow: [.15, .15, .15], cloud: [1.5, 1.5, 1.5], stars: 0, e: [4.2, 4.8, 5.8] },
+    dusk: { top: [.14, .19, .46], hor: [1.5, .6, .2], glow: [1.3, .45, .1], cloud: [1.15, .42, .28], stars: 0, e: [3, 1.8, 1.3] },
+    night: { top: [.004, .008, .024], hor: [.016, .026, .055], glow: [.008, .01, .018], cloud: [.02, .026, .04], stars: .5, e: [.06, .09, .2] },
+  };
+  const SKY_OF_LIGHT = { dusk: 'dusk', arch: 'dusk', blinds: 'dusk', morning: 'dawn', leaf: 'day', glass: 'day', moon: 'night' };
+  // 그림 앞의 벤치, 창빛이 공기에 걸려 보이는 빛줄기
+  const bench = [{ id: 'off', name: '없음' }, { id: 'on', name: '벤치' }];
+  const haze = [{ id: 'off', name: '끔' }, { id: 'on', name: '켬' }];
+
+  const parts = { wall, floor, light, paint, brush, salon, frame, temp, level, dim, gloss, grain, size, around, layout, gap, vary, todo, info, pinart, space, sky, bench, haze };
   const find = (part, id) => parts[part].find((x) => x.id === id) || parts[part].find((x) => x.def) || parts[part][0];
   const PIN_MAX = 6;
   const list = (v) => (Array.isArray(v) ? v : typeof v === 'string' ? v.split('|') : []).map((x) => String(x).trim()).filter(Boolean);
@@ -213,6 +250,30 @@ window.GALLERY_ROOM = (() => {
   }
   // 재생 상태에 따른 밝기 (1 재생, 낮을수록 멈춤): '그대로' 면 늘 1
   const dimmed = (sel, v) => (sel.dim === 'off' ? 1 : v);
+
+  // 지금 창밖에 보일 하늘의 이름
+  function skyId(sel, now = new Date()) {
+    if (sel.sky !== 'auto') return sel.sky;
+    const l = find('light', sel.light), h = now.getHours() + now.getMinutes() / 60;
+    if (l.kind === 2) return SKY_OF_LIGHT[l.id] || 'day';
+    return h < 5.5 ? 'night' : h < 7.5 ? 'dawn' : h < 17 ? 'day' : h < 19.5 ? 'dusk' : 'night';
+  }
+  // 공간을 셰이더에 넣을 모양으로 (gallery.js 의 FS_ROOM). l: lamp(sel), lit: 재생 상태에 따른 밝기
+  // 문 너머의 방은 벽 색을 조금 돌린 색으로 칠하고 (이어진 전시실마다 색이 다르듯), 이 방 조명과 같은 색의 빛을 켠다
+  function spaceU(sel, l, lit) {
+    const sp = find('space', sel.space), k = SKY[skyId(sel)], z4 = [0, 0, 0, 0], c = paintRGB(sel), m = Math.max(...l.color);
+    const op = [0, 1].map((i) => sp.open?.[i]), sd = [0, 1].map((i) => sp.sides?.[i]);
+    return {
+      uRoom: [sp.side || 0, sp.ceil || 0, sp.thick || .45, sp.far || 8],
+      uOpA: { v: op.flatMap((o) => (o ? o.slice(0, 4) : z4)), n: 4 }, uOpB: { v: op.flatMap((o) => (o ? [o[4], o[5], 0, 0] : z4)), n: 4 },
+      uSdA: { v: sd.flatMap((o) => (o ? o.slice(0, 4) : z4)), n: 4 }, uSdB: { v: sd.flatMap((o) => (o ? [o[4], o[5], o[6], 0] : z4)), n: 4 },
+      uSkyL: sp.skylight || z4,
+      uSkyTop: k.top, uSkyHor: k.hor, uSkyGlow: k.glow, uSkyCloud: k.cloud, uSkyE: k.e, uStars: k.stars,
+      uFarCol: [.55 * c[0] + .45 * c[1], .55 * c[1] + .45 * c[2], .55 * c[2] + .45 * c[0]].map((v) => v * 1.3),
+      uFarLight: l.color.map((v) => (v / m) * 1.3 * (.5 + .5 * lit)),
+      uBench: sel.bench === 'on' ? 1 : 0, uHaze: sel.haze === 'on' ? 1 : 0,
+    };
+  }
 
   // 조명 값을 셰이더에 넣을 모양으로. lit: 재생 상태에 따른 밝기 (1 재생, 낮을수록 멈춤),
   // at: 가운데 그림의 가운데 [x, y] (m). 살롱식으로 걸면 가운데 그림도 옆으로 옮겨 가서 조명이 따라간다 (숫자 하나면 x 0 에 그 높이)
@@ -319,5 +380,5 @@ vec3 lightAt(vec3 P, out vec3 L) {
 }
 `;
 
-  return { ...parts, parts, find, pick, lamp, dimmed, paintRGB, lightWall, lightU, lightX, glsl, PIN_MAX };
+  return { ...parts, parts, find, pick, lamp, dimmed, paintRGB, lightWall, lightU, lightX, skyId, spaceU, glsl, PIN_MAX };
 })();
