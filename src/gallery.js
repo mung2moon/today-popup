@@ -252,7 +252,6 @@ uniform vec4 uDecoP;
 uniform vec4 uRoom;                  // 옆벽까지 x (0 이면 없음), 천장 높이 (0 이면 없음), 벽 두께, 문 너머 방의 깊이
 uniform vec4 uOpA[2], uOpB[2];       // 뒤 벽의 문·창 둘: (x0, y0, x1, y1), (종류 0 없음·1 문·2 창, 아치, 0, 0)
 uniform vec4 uSdA[2], uSdB[2];       // 옆벽(0 왼쪽·1 오른쪽)에 되풀이되는 문·창: (첫 가운데 z, 폭, 아래 y, 위 y), (종류, 아치, 간격, 0)
-uniform vec4 uSdC[2];                // 옆벽 창의 창살: 가로 칸, 세로 칸, 살 반두께, 블라인드 (gallery-room.js 의 win. 그 창으로 드는 빛과 같은 값)
 uniform vec4 uSkyL;                  // 천창: 반폭 x, z0, z1, 밝기 (0 이면 없음)
 uniform vec3 uSkyTop, uSkyHor, uSkyGlow, uSkyCloud, uSkyE, uFarCol, uFarLight;   // 창밖 하늘 (위·지평선·지평선의 빛·구름), 창으로 드는 하늘빛, 문 너머 방의 벽 색·조명
 uniform float uStars, uBench, uHaze;
@@ -329,9 +328,8 @@ void wallDeco(vec2 p, out float k, out vec2 dn) {
 }
 
 // --- 공간: 문·창 ------------------------------------------------------------
-float openSd(vec2 q, vec4 r, float arch, out vec2 g) {   // 뚫린 곳의 테두리까지 (안쪽 −). g: 테두리에서 바깥을 보는 방향. 아치(1)는 위가 반원, 2 는 동그라미
+float openSd(vec2 q, vec4 r, float arch, out vec2 g) {   // 뚫린 곳의 테두리까지 (안쪽 −). g: 테두리에서 바깥을 보는 방향. 아치는 위가 반원
   vec2 c = vec2(0.5 * (r.x + r.z), 0.5 * (r.y + r.w)), hf = vec2(0.5 * (r.z - r.x), 0.5 * (r.w - r.y));
-  if (arch > 1.5) { vec2 d = q - c; float l = length(d); g = d / max(l, 1e-4); return l - min(hf.x, hf.y); }
   float yc = r.w - hf.x;
   if (arch > 0.5 && q.y > yc) { vec2 d = q - vec2(c.x, yc); float l = length(d); g = d / max(l, 1e-4); return l - hf.x; }
   vec2 d = abs(q - c) - hf;
@@ -349,7 +347,7 @@ float revealHit(vec2 a, vec2 b, vec4 r, float arch, out vec2 n) {
   n = -g;
   return lo;
 }
-vec3 skyC(vec3 d) {            // 창밖: 하늘·구름·별, 뜰 (잔디·생울타리·나무 무리)
+vec3 skyC(vec3 d) {            // 창밖: 하늘·구름·별, 먼 산과 물
   d = normalize(d);
   float az = atan(d.x, -d.z), h = max(d.y, 0.0);
   vec3 c = mix(uSkyHor, uSkyTop, pow(h, 0.42)) + uSkyGlow * pow(1.0 - h, 7.0);
@@ -360,29 +358,19 @@ vec3 skyC(vec3 d) {            // 창밖: 하늘·구름·별, 뜰 (잔디·생�
     float st = step(0.93, paneHash(id)) * smoothstep(0.32, 0.05, length(fract(g) - 0.5 - 0.3 * (vec2(paneHash(id + 3.0), paneHash(id + 5.0)) - 0.5)));
     c += uStars * st * (1.0 - cl) * smoothstep(0.03, 0.2, h) * (0.3 + 0.7 * paneHash(id + 7.0));
   }
-  // 뜰: 가까운 생울타리, 그 뒤로 둥근 뭉치가 겹친 나무 무리. 바깥을 비추는 빛은 하늘빛이라 밤에는 검은 그림자가 된다
-  vec3 lit = mix(uSkyHor, uSkyTop, 0.45) + 0.6 * uSkyGlow;
-  float crown = 0.0;             // 나무: 방위각 칸마다 한 그루, 둥근 수관이 겹친 위 끝. 가장자리는 잎으로 들쭉날쭉
-  for (int i = -2; i <= 2; i++) {
-    float id = floor(az / 0.26) + float(i), cx = (id + 0.3 + 0.4 * paneHash(vec2(id, 1.0))) * 0.26, r = 0.08 + 0.06 * paneHash(vec2(id, 2.0)), dx = az - cx;
-    if (abs(dx) < r) crown = max(crown, 0.03 + 0.09 * paneHash(vec2(id, 3.0)) + 1.3 * sqrt(r * r - dx * dx));   // 둥근 수관 (조금 세로로 긴), 나무 사이로 하늘
+  float hill = 0.012 + 0.03 * paneNoise(vec2(az * 6.0 + 2.0, 0.5)) + 0.012 * paneNoise(vec2(az * 23.0, 3.5));
+  if (d.y < hill) {
+    vec3 far = mix(uSkyHor, uSkyTop, 0.5) * 0.28;
+    vec3 sea = mix(uSkyHor * 0.62, uSkyTop * 0.3, smoothstep(0.0, -0.22, d.y)) * (0.9 + 0.25 * paneNoise(vec2(az * 60.0, d.y * 900.0)));
+    c = d.y < 0.0 ? sea : far;
   }
-  crown += 0.014 * (paneNoise(vec2(az * 90.0, d.y * 90.0)) - 0.5);
-  float hedge = 0.028 + 0.005 * paneNoise(vec2(az * 26.0, 4.0));
-  if (d.y < crown) {
-    float n = 0.55 * paneNoise(vec2(az * 85.0, d.y * 170.0)) + 0.45 * paneNoise(vec2(az * 24.0, d.y * 48.0));
-    c = lit * vec3(0.12, 0.17, 0.09) * (0.35 + 0.9 * n * n) * (0.55 + 0.7 * smoothstep(crown - 0.1, crown, d.y));   // 잎 뭉치의 그늘, 위 끝이 하늘빛을 받아 밝다
-  }
-  if (d.y < hedge) c = lit * vec3(0.07, 0.11, 0.055) * (0.7 + 0.5 * paneNoise(vec2(az * 130.0, d.y * 260.0)));
-  if (d.y < 0.0) c = lit * vec3(0.11, 0.15, 0.07) * (0.75 + 0.35 * paneNoise(vec2(az * 160.0, d.y * 500.0))) * (0.6 + 0.4 * smoothstep(0.0, -0.25, d.y));
   return c;
 }
-vec3 glaze(vec2 q, vec4 r, vec3 sky, vec4 gp) {      // 창살 너머의 하늘. gp: 가로·세로 칸 수, 살 반두께, 블라인드 (창으로 드는 빛과 같은 살)
-  vec2 cell = (r.zw - r.xy) / max(gp.xy, vec2(1.0)), cq = (q - r.xy) / cell, d = abs(fract(cq + 0.5) - 0.5) * cell;
-  float m = step(gp.z, d.x) * step(gp.z, d.y);
-  vec3 bar = uWallCol * 0.5 * (uAmb + 0.12 * uSkyE);                    // 철제 살: 방 쪽 면이라 어둡다
-  if (gp.w > 0.5 && d.x > gp.z) bar = vec3(0.78, 0.76, 0.72) * (uAmb * 1.3 + 0.16 * uSkyE) * (0.7 + 0.45 * fract(cq.y + 0.5));   // 블라인드 살: 바깥 빛이 위쪽 면을 밝힌다
-  return mix(bar, sky, m);
+vec3 glaze(vec2 q, vec4 r, vec3 sky) {      // 창틀과 창살 (세로 가운데 살, 가로 살) 너머의 하늘
+  float bar = 0.02, vx = abs(q.x - 0.5 * (r.x + r.z)), n = max(2.0, floor((r.w - r.y) / 0.85)), cell = (r.w - r.y) / n;
+  float hy = abs(fract((q.y - r.y) / cell + 0.5) - 0.5) * cell;
+  float m = step(bar, vx) * step(bar, hy) * step(0.04, min(min(q.x - r.x, r.z - q.x), q.y - r.y));
+  return mix(uWallCol * 0.5 * (uAmb + 0.12 * uSkyE), sky, m);
 }
 // 문·창·천창으로 드는 빛 (하늘빛, 옆방의 빛): 뚫린 곳마다 그 가운데에 놓인 넓은 광원 하나로 친다
 vec3 areaE(vec3 P, vec3 n, vec3 c, vec3 ns, float A, vec3 col) {
@@ -558,13 +546,13 @@ vec3 scene(vec3 ro, vec3 rd, bool refl) {
     if (t1 > 0.0 && t1 < t) { t = t1; s = 9; P = ro + rd * t; N = n1; }
   }
   float sg = s == 3 ? -1.0 : 1.0, k = 0.0, kind = 0.0, far = 0.0;
-  vec2 q = P.xy, pic = vec2(-99.0); vec4 r = vec4(0.0), gp = vec4(2.0, 4.0, 0.02, 0.0);
+  vec2 q = P.xy, pic = vec2(-99.0); vec4 r = vec4(0.0);
   if (s == 0 || s == 3 || s == 4) {                         // 벽의 문과 창: 지나가면 그 너머의 것으로 바꾼다
     bool side = s != 0; float arch = 0.0; vec2 g, a2 = side ? vec2(P.z, P.y) : P.xy;
     if (side) {
       vec4 a = s == 3 ? uSdA[0] : uSdA[1], b = s == 3 ? uSdB[0] : uSdB[1];
       float zc = a.x + max(0.0, floor((P.z - a.x) / max(b.z, 0.1) + 0.5)) * b.z;
-      r = vec4(zc - 0.5 * a.y, a.z, zc + 0.5 * a.y, a.w); arch = b.y; kind = b.x; gp = s == 3 ? uSdC[0] : uSdC[1];
+      r = vec4(zc - 0.5 * a.y, a.z, zc + 0.5 * a.y, a.w); arch = b.y; kind = b.x;
     } else for (int i = 0; i < 2; i++) {
       if (uOpB[i].x > 0.5 && openSd(a2, uOpA[i], uOpB[i].y, g) < 0.0) { r = uOpA[i]; arch = uOpB[i].y; kind = uOpB[i].x; }
     }
@@ -596,7 +584,7 @@ vec3 scene(vec3 ro, vec3 rd, bool refl) {
     if (back && uN > 0) c = framed(P.xy, c);
   }
   else if (s == 5) c = revealC(P, N, k, kind, L, D);
-  else if (s == 6) { c = skyC(rd); if (kind < 2.5) c = glaze(q, r, c, gp); }
+  else if (s == 6) { c = skyC(rd); if (kind < 2.5) c = glaze(q, r, c); }
   else if (s == 7) c = farWall(q, pic);
   else if (s == 8) c = uFarCol * uFarLight * 0.3;
   else c = benchC(P, N, L, D);

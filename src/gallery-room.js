@@ -167,38 +167,27 @@ window.GALLERY_ROOM = (() => {
   // 그림이 걸린 벽(뒤 벽, z 0) 둘레를 어떻게 지을까. 값이 없으면 벽 한 장을 똑바로 본 그림 (처음의 Gallery).
   //  side: 옆벽까지 (m. 화면에 보이려면 화면 반폭 5.7m 보다 작아야 한다), ceil: 천장 높이 (붓글씨가 4.3m 까지 오므로 그보다 높게),
   //  thick: 벽 두께, far: 문 너머 방의 깊이, half: 둘레 액자가 쓸 수 있는 반폭 (문·창·옆벽에 닿지 않게)
-  //  open: 뒤 벽의 문 [x0, y0, x1, y1, 종류(1 문), 아치] 둘까지 (0 번이 왼쪽. 문이 하나면 1 번에)
-  //  sides: 옆벽 [왼쪽, 오른쪽] 에 되풀이되는 문 [첫 가운데 z, 폭, 아래, 위, 종류, 아치, 간격] (없으면 null)
-  //  win: 해가 드는 창 (2026-11-14 둘째). 옆벽 하나에 되풀이된다. 보이는 창과 벽·바닥에 떨어지는 빛이 같은 값에서 나온다 —
-  //    side -1 왼쪽 벽, z 첫 창 가운데, w 폭, y [아래, 위], gap 간격, shape 0 네모 · 1 위가 둥근 아치 · 2 동그라미,
-  //    panes [가로 칸, 세로 칸], bar 창살 반두께, open 유리 없이 트인 곳, blind 블라인드 (밝은 살)
-  //  lights: 이 공간에 맞는 조명 (첫째가 기본, 없으면 모두). 창이 있는 공간은 그 창으로 드는 빛만 쓴다
-  //  sun: 조명마다 해가 몇 번째 창(k)을 지나 뒤 벽의 [x, y] 에 닿는가. 해의 방향은 이것에서 구한다 (창과 빛 자리가 늘 맞게)
+  //  open: 뒤 벽의 문·창 [x0, y0, x1, y1, 종류(1 문 · 2 창 · 3 유리 없이 트인 곳), 아치] 둘까지 (0 번이 왼쪽. 문이 하나면 1 번에)
+  //  sides: 옆벽 [왼쪽, 오른쪽] 에 되풀이되는 문·창 [첫 가운데 z, 폭, 아래, 위, 종류, 아치, 간격] (없으면 null)
   //  skylight: 천창 [반폭 x, z0, z1, 밝기]
-  const LAMPS = ['spot', 'track'];
   const space = [
-    { id: 'wall', name: '벽 한 장' },
-    { id: 'room', name: '닫힌 방', side: 4.9, ceil: 4.7, lights: LAMPS },
-    { id: 'doors', name: '이어진 방', side: 5.2, ceil: 4.7, thick: .5, far: 8, half: 3.2, open: [[-4.72, 0, -3.48, 2.7, 1, 0], [3.48, 0, 4.72, 2.7, 1, 0]], lights: ['track', 'spot'] },
-    { id: 'skylit', name: '천창', side: 4.9, ceil: 4.9, skylight: [3.2, .8, 6.4, .4], lights: LAMPS },
-    // 높은 격자 창: 철제 틀에 작은 유리가 3×6 칸. 천장 가까이까지 올라간다
-    { id: 'windows', name: '높은 격자 창', side: 3.8, ceil: 4.9, thick: .42, half: 3.25, lights: ['dusk', 'morning'],
-      win: { side: -1, z: 1.75, w: 1.5, y: [.55, 4.2], gap: 3, shape: 0, panes: [3, 6], bar: .016 }, sun: { dusk: [0, .5, 1.75], morning: [0, -.7, .95] } },
-    // 복도: 왼쪽 벽에 열십자 살의 네모 창이 줄지어 있고, 오른쪽 벽에 문
-    { id: 'corridor', name: '복도', side: 3.1, ceil: 4.6, thick: .5, half: 2.75, lights: ['morning', 'dusk'], sides: [null, [2.4, 1.2, 0, 2.6, 1, 0, 3.6]],
-      win: { side: -1, z: 1.45, w: 1.7, y: [1.05, 2.75], gap: 2.7, shape: 0, panes: [2, 2], bar: .028 }, sun: { morning: [0, -.3, .7], dusk: [1, .2, 1.6] } },
-    // 블라인드 창: 넓은 창 하나에 가로 살 블라인드
-    { id: 'blinds', name: '블라인드 창', side: 4.3, ceil: 4.7, thick: .4, half: 3.6, lights: ['dusk', 'morning'],
-      win: { side: -1, z: 2.5, w: 3.1, y: [.85, 3.5], gap: 99, shape: 0, panes: [1, 18], bar: .042, blind: 1 }, sun: { dusk: [0, .3, 1.8], morning: [0, -.4, 1.2] } },
-    // 둥근 창: 높이 난 동그란 창 (열십자 살). 달빛도 든다
-    { id: 'oculus', name: '둥근 창', side: 3.6, ceil: 5, thick: .6, half: 3.1, lights: ['dusk', 'morning', 'moon'],
-      win: { side: -1, z: 1.3, w: 1.4, y: [2.75, 4.15], gap: 2.9, shape: 2, panes: [2, 2], bar: .022 }, sun: { dusk: [0, .4, 2.1], morning: [0, -.5, 1.3], moon: [0, -.1, 1.7] } },
-    // 열주 회랑: 왼쪽이 네모난 돌기둥 사이로 뜰에 트였다 (유리 없음). 뜰의 나무 그늘도 든다
-    { id: 'cloister', name: '열주 회랑', side: 3.1, ceil: 4.6, thick: .6, half: 2.75, lights: ['dusk', 'morning', 'leaf'],
-      win: { side: -1, z: 1.55, w: 2, y: [0, 3.55], gap: 2.6, shape: 0, panes: [1, 1], bar: 0, open: 1 }, sun: { dusk: [0, .4, 1.5], morning: [0, -.6, .6], leaf: [0, 0, 1] } },
+    { id: 'wall', name: '벽' },
+    { id: 'room', name: '방', side: 4.9, ceil: 4.7 },
+    { id: 'doors', name: '이어진 방', side: 5.2, ceil: 4.7, thick: .5, far: 8, half: 3.2, open: [[-4.72, 0, -3.48, 2.7, 1, 0], [3.48, 0, 4.72, 2.7, 1, 0]] },
+    { id: 'windows', name: '창가', side: 5.2, ceil: 4.7, thick: .45, half: 3.2, open: [[-4.75, .75, -3.45, 3.75, 2, 1], [3.45, .75, 4.75, 3.75, 2, 1]] },
+    { id: 'arches', name: '창과 문', side: 5.2, ceil: 4.7, thick: .5, far: 8, half: 3.2, open: [[-4.75, .75, -3.45, 3.75, 2, 1], [3.45, 0, 4.75, 3.05, 1, 1]] },   // 왼쪽은 아치 창, 오른쪽은 아치 문
+    { id: 'corridor', name: '복도', side: 3.1, ceil: 4.6, thick: .5, half: 2.75, sides: [[1.3, 1.3, .7, 3.4, 2, 1, 2.3], [2.4, 1.2, 0, 2.6, 1, 0, 3.6]] },
+    { id: 'cloister', name: '회랑', side: 3.1, ceil: 4.6, thick: .6, half: 2.75, sides: [[1.55, 1.9, 0, 3.7, 3, 1, 2.6], null] },   // 왼쪽이 바깥으로 트인 아치 (종류 3: 유리 없는 창)
+    { id: 'skylit', name: '천창', side: 4.9, ceil: 4.9, skylight: [3.2, .8, 6.4, .4] },
   ];
-  // 하늘 이름 (창밖 하늘은 조명에서 정한다: 창빛이면 그 빛의 하늘, 전등이면 지금 시각의 하늘)
-  const sky = [{ id: 'auto', name: '자동' }];
+  // 창밖 하늘. auto: 창빛 조명이면 그 빛에 맞는 하늘, 전등이면 지금 시각의 하늘
+  const sky = [
+    { id: 'auto', name: '자동' },
+    { id: 'dawn', name: '새벽' },
+    { id: 'day', name: '낮' },
+    { id: 'dusk', name: '노을' },
+    { id: 'night', name: '밤' },
+  ];
   //  top·hor: 하늘 위쪽·지평선의 밝기 (선형, 방 안의 빛과 같은 단위), glow: 지평선에 깔린 빛, cloud: 구름, stars: 별, e: 창으로 방에 드는 하늘빛
   const SKY = {
     dawn: { top: [.2, .32, .62], hor: [1.2, .8, .62], glow: [.8, .4, .22], cloud: [1.25, .8, .7], stars: 0, e: [2.6, 2.3, 2.6] },
@@ -216,12 +205,8 @@ window.GALLERY_ROOM = (() => {
   const PIN_MAX = 6;
   const list = (v) => (Array.isArray(v) ? v : typeof v === 'string' ? v.split('|') : []).map((x) => String(x).trim()).filter(Boolean);
   // 설정(또는 미리보기 주소의 값)을 쓸 수 있는 모양으로. 모르는 값은 기본값이 된다
-  // 공간에 맞는 조명들 (공간이 정하지 않았으면 모두)
-  const lightsOf = (spaceId) => { const ls = find('space', spaceId).lights; return ls ? ls.map((id) => find('light', id)) : light; };
   function pick(g) {
     const out = Object.fromEntries(Object.keys(parts).map((k) => [k, find(k, g?.[k]).id]));
-    const ok = lightsOf(out.space);
-    if (!ok.some((x) => x.id === out.light)) out.light = ok[0].id;   // 공간에 맞지 않는 조명은 그 공간의 기본 조명으로
     out.hex = /^#[0-9a-f]{6}$/i.test(g?.hex || '') ? g.hex.toLowerCase() : '#33414f';
     out.pins = list(g?.pins).slice(0, PIN_MAX);
     out.frames = list(g?.frames);
@@ -256,7 +241,7 @@ window.GALLERY_ROOM = (() => {
   // 고른 조명에 색온도·밝기를 입힌 것. 전등(핀·트랙)은 방 안을 도는 빛도 같이 물들고, 창빛의 그늘(하늘빛)은 그대로 둔다
   function lamp(sel) {
     const l = find('light', sel.light), t = find('temp', sel.temp), lv = find('level', sel.level);
-    const out = { ...l, power: l.power * lv.k, ambient: l.ambient * lv.amb, space: find('space', sel.space) };   // 창이 있는 공간이면 창빛이 그 창으로 든다 (lightU)
+    const out = { ...l, power: l.power * lv.k, ambient: l.ambient * lv.amb };
     if (t.k) {
       out.color = tempColor(t.k, l.color);
       if (l.kind < 2) { const f = tempColor(t.k, l.fill); out.fill = l.fill.map((v, i) => .3 * v + .7 * f[i]); }
@@ -277,15 +262,8 @@ window.GALLERY_ROOM = (() => {
   // 문 너머의 방은 벽 색을 조금 돌린 색으로 칠하고 (이어진 전시실마다 색이 다르듯), 이 방 조명과 같은 색의 빛을 켠다
   function spaceU(sel, l, lit) {
     const sp = find('space', sel.space), k = SKY[skyId(sel)], z4 = [0, 0, 0, 0], c = paintRGB(sel), m = Math.max(...l.color);
-    const op = [0, 1].map((i) => sp.open?.[i]), sd = [0, 1].map((i) => sp.sides?.[i]), gp = [[1, 1, .02, 0], [1, 1, .02, 0]];
-    const w = sp.win;
-    if (w) {                       // 해가 드는 창은 옆벽의 되풀이 문·창 자리 하나를 쓴다. 창살은 uSdC 로 (빛과 같은 값)
-      const i = w.side < 0 ? 0 : 1;
-      sd[i] = [w.z, w.w, w.y[0], w.y[1], w.open ? 3 : 2, w.shape || 0, w.gap];
-      gp[i] = [...w.panes, Math.max(w.bar, .012), w.blind ? 1 : 0];
-    }
+    const op = [0, 1].map((i) => sp.open?.[i]), sd = [0, 1].map((i) => sp.sides?.[i]);
     return {
-      uSdC: { v: gp.flat(), n: 4 },
       uRoom: [sp.side || 0, sp.ceil || 0, sp.thick || .45, sp.far || 8],
       uOpA: { v: op.flatMap((o) => (o ? o.slice(0, 4) : z4)), n: 4 }, uOpB: { v: op.flatMap((o) => (o ? [o[4], o[5], 0, 0] : z4)), n: 4 },
       uSdA: { v: sd.flatMap((o) => (o ? o.slice(0, 4) : z4)), n: 4 }, uSdB: { v: sd.flatMap((o) => (o ? [o[4], o[5], o[6], 0] : z4)), n: 4 },
@@ -308,19 +286,11 @@ window.GALLERY_ROOM = (() => {
       if (l.row) Object.assign(u, { uRow: [l.row.gap, l.row.high, l.row.off], uRowX: hx, uRowCut: l.row.edge.map((d) => Math.cos(rad(d))).reverse(), uRowK: l.row.power / l.power });
       return u;
     }
-    const sp = l.space;
-    if (sp?.win) {
-      // 공간의 창으로 드는 빛: 해는 k 번째 창 가운데에서 뒤 벽의 [x, y] 로 온다. 창은 옆벽 안쪽 면(x = X)과 바깥 면에서 한 번씩 봐서 벽 두께가 빛을 깎는다
-      const w = sp.win, [k, ax, ay] = sp.sun?.[l.id] || [0, 0, 1.8], X = w.side * sp.side, zc = w.z + k * w.gap;
-      const s = unit([X - ax, (w.y[0] + w.y[1]) / 2 - ay, zc]);
-      return Object.assign(u, { uLamp: s, uWinX: X, uBar: w.bar, uPaneN: w.panes, uPatch: [ax, ay], uPane: [w.z - w.w / 2, w.z + w.w / 2, w.y[0], w.y[1]],
-        uArch: [0, 2, 3][w.shape || 0], uTint: 0, uLeaf: l.leaf || [.2, 1], uWinRep: [w.gap, sp.thick || .45] });
-    }
     // 창: 벽의 점 (x, y) 에서 해 쪽으로 간 선이 창 벽 (x = X) 과 만나는 자리 (z, y). 벽에 떨어질 그림(patch)에서 거꾸로 창의 자리를 구한다
     const s = unit(l.sun), X = (l.side || -1) * l.winX, [cx, cy, w, h] = l.patch;
     const tz = (x) => ((X - x) / s[0]) * s[2], z0 = tz(cx - w / 2), z1 = tz(cx + w / 2), y = cy + ((X - cx) / s[0]) * s[1];
     return Object.assign(u, { uLamp: s, uWinX: X, uBar: l.bar, uPaneN: l.panes, uPatch: [cx, cy], uPane: [Math.min(z0, z1), Math.max(z0, z1), y - h / 2, y + h / 2],
-      uArch: l.arch ? 1 : 0, uTint: l.tint || 0, uLeaf: l.leaf || [.34, 1], uWinRep: [0, 0] });
+      uArch: l.arch ? 1 : 0, uTint: l.tint || 0, uLeaf: l.leaf || [.34, 1] });
   }
 
   // 작은 액자마다 하나씩 더하는 핀 조명 (창빛에는 없다). at: 액자 가운데 [[x, y], ...] (m). 가운데 그림이 주인공이라 조금 약하고 넓다.
@@ -369,33 +339,21 @@ vec3 jewel(vec2 id) {        // 색유리 한 칸의 색: 루비·코발트·호
   float h = paneHash(id + 3.0);
   return h < 0.2 ? vec3(1.5, 0.2, 0.14) : h < 0.42 ? vec3(0.2, 0.42, 1.7) : h < 0.62 ? vec3(1.35, 0.9, 0.16) : h < 0.78 ? vec3(0.16, 1.15, 0.5) : vec3(1.0, 0.96, 0.88);
 }
-uniform vec2 uWinRep;        // 공간의 창: 되풀이 간격 (0 이면 창 하나), 벽 두께. 벽 한 장일 때는 0
-float winM(float X, vec3 P, bool bars, out vec2 q, out vec2 cq, out vec2 cell) {   // 해 쪽으로 간 선이 x = X 면의 창 자리를 지나면 1
-  float t = max((X - P.x) / uLamp.x, 0.0);
-  q = vec2(P.z + t * uLamp.z, P.y + t * uLamp.y);
-  vec2 lo = uPane.xz, hi = uPane.yw, e = vec2(0.0055 * t + 0.002);
-  if (uWinRep.x > 0.0) q.x -= max(0.0, floor((q.x - 0.5 * (lo.x + hi.x)) / uWinRep.x + 0.5)) * uWinRep.x;   // 되풀이되는 창은 첫 창으로 접는다
+vec3 pane(vec3 P) {          // 이 자리에서 해 쪽으로 간 선이 옆 벽(x = uWinX)의 창을 지나면 1. 창살은 가는 띠, 가장자리는 창까지 거리만큼 번진다 (해의 시직경)
+  float t = (uWinX - P.x) / uLamp.x;
+  vec2 q = vec2(P.z + t * uLamp.z, P.y + t * uLamp.y), lo = uPane.xz, hi = uPane.yw, e = vec2(0.0055 * t);
   vec2 a = smoothstep(lo - e, lo + e, q) * (1.0 - smoothstep(hi - e, hi + e, q));
-  cell = (hi - lo) / uPaneN; cq = (q - lo) / cell;
-  vec2 d = abs(fract(cq + 0.5) - 0.5) * cell, b = bars ? smoothstep(vec2(uBar) - e, vec2(uBar) + e, d) : vec2(1.0);
+  vec2 cell = (hi - lo) / uPaneN, cq = (q - lo) / cell, d = abs(fract(cq + 0.5) - 0.5) * cell;
+  vec2 b = smoothstep(vec2(uBar) - e, vec2(uBar) + e, d);
   float m = a.x * a.y * b.x * b.y;
-  if (uArch > 0.5 && uArch < 1.5) {         // 칸마다 위가 둥근 아치 (반지름 = 칸 폭의 반 − 창살)
+  if (uArch > 0.5) {         // 칸마다 위가 둥근 아치 (반지름 = 칸 폭의 반 − 창살)
     float r = 0.5 * cell.x - uBar, yc = hi.y - r;
     if (q.y > yc) m *= 1.0 - smoothstep(r - e.x, r + e.x, length(vec2((fract(cq.x) - 0.5) * cell.x, q.y - yc)));
-  } else if (uArch > 1.5) {                 // 창 전체가 아치 (2) 나 동그라미 (3)
-    float r = 0.5 * (hi.x - lo.x), yc = uArch > 2.5 ? 0.5 * (lo.y + hi.y) : hi.y - r;
-    if (uArch > 2.5 || q.y > yc) m *= 1.0 - smoothstep(r - e.x, r + e.x, length(vec2(q.x - 0.5 * (lo.x + hi.x), q.y - yc)));
   }
-  return m;
-}
-vec3 pane(vec3 P) {          // 이 자리에서 해 쪽으로 간 선이 옆 벽(x = uWinX)의 창을 지나면 1. 창살은 가는 띠, 가장자리는 창까지 거리만큼 번진다 (해의 시직경)
-  vec2 q, cq, cell, q2, c2, l2;
-  float m = winM(uWinX, P, true, q, cq, cell);
-  if (uWinRep.y > 0.0 && m > 0.0) m *= winM(uWinX + sign(uWinX) * uWinRep.y, P, false, q2, c2, l2);   // 벽 두께: 바깥 면의 창 자리도 지나야 한다
   float leaf = 0.62 * paneNoise(q * 0.8 * uLeaf.y) + 0.38 * paneNoise(q * 2.1 * uLeaf.y + 7.0);   // 창밖 나뭇가지와 유리 얼룩이 빛을 가린다 (uLeaf.x 만큼)
   m *= mix(1.0 - uLeaf.x, 1.0, smoothstep(0.3, 0.62, leaf));
   if (uTint <= 0.0) return vec3(m);
-  vec2 ek = clamp(vec2(0.0055 * max((uWinX - P.x) / uLamp.x, 0.0)) / cell, 0.02, 0.5), f = fract(cq - 0.5), i0 = floor(cq - 0.5), w = smoothstep(0.5 - ek, 0.5 + ek, f);   // 이웃 칸의 색이 번져 섞인다
+  vec2 ek = clamp(e / cell, 0.02, 0.5), f = fract(cq - 0.5), i0 = floor(cq - 0.5), w = smoothstep(0.5 - ek, 0.5 + ek, f);   // 이웃 칸의 색이 번져 섞인다
   vec3 g = mix(mix(jewel(i0), jewel(i0 + vec2(1, 0)), w.x), mix(jewel(i0 + vec2(0, 1)), jewel(i0 + vec2(1, 1)), w.x), w.y);
   return m * mix(vec3(1.0), g, uTint);
 }
@@ -422,5 +380,5 @@ vec3 lightAt(vec3 P, out vec3 L) {
 }
 `;
 
-  return { ...parts, parts, find, pick, lightsOf, lamp, dimmed, paintRGB, lightWall, lightU, lightX, skyId, spaceU, glsl, PIN_MAX };
+  return { ...parts, parts, find, pick, lamp, dimmed, paintRGB, lightWall, lightU, lightX, skyId, spaceU, glsl, PIN_MAX };
 })();
