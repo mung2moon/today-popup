@@ -189,13 +189,13 @@ window.GALLERY_ROOM = (() => {
     { id: 'night', name: '밤' },
   ];
   //  top·hor: 하늘 위쪽·지평선의 밝기 (선형, 방 안의 빛과 같은 단위), glow: 지평선에 깔린 빛, cloud: 구름, stars: 별, e: 창으로 방에 드는 하늘빛
-  //  pano: 창밖 사진 (Poly Haven CC0 HDRI 를 2048×1024 JPEG 로, 하늘 띠의 가운데 밝기 0.4 로 맞춤. tools/make_gallery_assets.py),
+  //  pano: 창밖 사진 (Poly Haven CC0 HDRI 의 Tonemapped JPG 에서 위 55°~아래 35° 띠를 8192×2048 로. tools/make_gallery_assets.py),
   //  k: 사진 밝기를 방의 빛 단위로 (색을 조금 물들이기도), rot: 사진을 돌려 창으로 보일 곳 (한 바퀴 1)
   const SKY = {
-    dawn: { top: [.2, .32, .62], hor: [1.2, .8, .62], glow: [.8, .4, .22], cloud: [1.25, .8, .7], stars: 0, e: [2.6, 2.3, 2.6], pano: 'sky-dawn', k: [1.7, 1.55, 1.45], rot: .05 },
-    day: { top: [.2, .42, .95], hor: [.9, 1.05, 1.3], glow: [.15, .15, .15], cloud: [1.5, 1.5, 1.5], stars: 0, e: [4.2, 4.8, 5.8], pano: 'sky-day', k: [2, 2, 2], rot: 0 },
-    dusk: { top: [.14, .19, .46], hor: [1.5, .6, .2], glow: [1.3, .45, .1], cloud: [1.15, .42, .28], stars: 0, e: [3, 1.8, 1.3], pano: 'sky-dusk', k: [1.3, .88, .72], rot: .3 },
-    night: { top: [.004, .008, .024], hor: [.016, .026, .055], glow: [.008, .01, .018], cloud: [.02, .026, .04], stars: .5, e: [.06, .09, .2], pano: 'sky-night', k: [.05, .065, .11], rot: 0 },
+    dawn: { top: [.2, .32, .62], hor: [1.2, .8, .62], glow: [.8, .4, .22], cloud: [1.25, .8, .7], stars: 0, e: [2.6, 2.3, 2.6], pano: 'sky-dawn', k: [1.49, 1.35, 1.27], rot: .05 },
+    day: { top: [.2, .42, .95], hor: [.9, 1.05, 1.3], glow: [.15, .15, .15], cloud: [1.5, 1.5, 1.5], stars: 0, e: [4.2, 4.8, 5.8], pano: 'sky-day', k: [2.09, 2.09, 2.09], rot: 0 },
+    dusk: { top: [.14, .19, .46], hor: [1.5, .6, .2], glow: [1.3, .45, .1], cloud: [1.15, .42, .28], stars: 0, e: [3, 1.8, 1.3], pano: 'sky-dusk', k: [1.75, 1.18, .97], rot: .3 },
+    night: { top: [.004, .008, .024], hor: [.016, .026, .055], glow: [.008, .01, .018], cloud: [.02, .026, .04], stars: .5, e: [.06, .09, .2], pano: 'sky-night', k: [.3, .39, .66], rot: 0 },
   };
   const SKY_OF_LIGHT = { dusk: 'dusk', arch: 'dusk', blinds: 'dusk', morning: 'dawn', leaf: 'day', glass: 'day', moon: 'night' };
   // 그림 앞의 벤치, 창빛이 공기에 걸려 보이는 빛줄기

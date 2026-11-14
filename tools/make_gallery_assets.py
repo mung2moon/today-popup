@@ -382,44 +382,23 @@ def frames():
         fp.write('\n'.join(sources) + '\n')
 
 # --- 창밖 사진 ---------------------------------------------------------------------------------------
-# Poly Haven(CC0) 야외 HDRI 2K 를 등장방형 JPEG 2048×1024 로. 하늘 띠(지평선 위 5~30°)의 가운데 밝기를 0.4 로 맞춰 저장하고,
-# 방의 빛 단위로 바꾸는 배율은 gallery-room.js 의 SKY 에 둔다 (k)
+# Poly Haven(CC0) 야외 HDRI 의 원본 해상도 'Tonemapped JPG' (8192×4096) 에서 창으로 보이는 띠(지평선 아래 35°~위 55°)만 잘라
+# 8192×2048 JPEG 로. 화면에서 1.5배 남짓 늘어나 보인다 (2K 전체는 6배). 방의 빛 단위로 바꾸는 배율은 gallery-room.js 의 SKY 에 (k)
 PANOS = {'dawn': 'spruit_sunrise', 'day': 'symmetrical_garden_02', 'dusk': 'belfast_sunset', 'night': 'moonlit_golf'}
-
-def read_hdr(path):
-    """Radiance .hdr (RGBE, 새 RLE) → 선형 RGB float"""
-    f = open(path, 'rb')
-    while f.readline().strip():
-        pass
-    dims = f.readline().split()
-    h, w = int(dims[1]), int(dims[3])
-    data = np.frombuffer(f.read(), np.uint8)
-    out = np.zeros((h, w, 4), np.uint8)
-    p = 0
-    for y in range(h):
-        assert data[p] == 2 and data[p + 1] == 2, 'new RLE only'
-        p += 4
-        for c in range(4):
-            x = 0
-            while x < w:
-                n = int(data[p]); p += 1
-                if n > 128:
-                    n -= 128; out[y, x:x + n, c] = data[p]; p += 1
-                else:
-                    out[y, x:x + n, c] = data[p:p + n]; p += n
-                x += n
-    e = out[..., 3].astype(np.float32)
-    return out[..., :3].astype(np.float32) * np.where(e > 0, np.ldexp(1.0, (e - 136).astype(np.int32)), 0)[..., None]
+PANO_BAND = (55, -35)   # 위·아래 끝 (도)
 
 def panoramas():
+    Image.MAX_IMAGE_PIXELS = None
     for name, asset in PANOS.items():
-        f = json.loads(get(f'https://api.polyhaven.com/files/{asset}'))['hdri']['2k']['hdr']
-        rad = read_hdr(cached(f'{asset}_2k.hdr', f['url']))
-        h = rad.shape[0]
-        band = rad[int(h * (0.5 - 30 / 180)):int(h * (0.5 - 5 / 180))]
-        E = 0.4 / float(np.median(band @ np.array([.2126, .7152, .0722], np.float32)))
-        img = Image.fromarray((np.clip(rad * E, 0, 1) ** (1 / 2.2) * 255 + .5).astype(np.uint8)).resize((2048, 1024), Image.LANCZOS)
-        img.save(os.path.join(ROOT, f'sky-{name}.jpg'), quality=88, optimize=True)
+        f = json.loads(get(f'https://api.polyhaven.com/files/{asset}'))['tonemapped']
+        im = Image.open(cached(f'{asset}_tonemapped.jpg', f['url'])).convert('RGB')
+        w, h = im.size
+        y0, y1 = round(h * (90 - PANO_BAND[0]) / 180), round(h * (90 - PANO_BAND[1]) / 180)
+        band = im.crop((0, y0, w, y1)).resize((8192, 2048), Image.LANCZOS)
+        band.save(os.path.join(ROOT, f'sky-{name}.jpg'), quality=86, optimize=True)
+        sky = np.asarray(band.crop((0, 0, 8192, round(2048 * 50 / 90))), np.float32) / 255   # 하늘 띠 (5° 위까지)
+        lum = (sky ** 2.2) @ np.array([.2126, .7152, .0722], np.float32)
+        print(name, 'median sky lin', round(float(np.median(lum)), 4))
 
 if __name__ == '__main__':
     os.makedirs(ROOT, exist_ok=True)

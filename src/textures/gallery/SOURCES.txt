@@ -7,7 +7,7 @@ wall-silk.jpg, _n.jpg       Poly Haven quatrefoil_jacquard_fabric (colormass, Ri
 floor-parquet.jpg, _rough   Poly Haven herringbone_parquet (Jenelle van Heerden, Sergej Majboroda)
 floor-marble.jpg, _rough    Poly Haven floor_tiles_06 (Rob Tuytel)
 
-sky-dawn.jpg                Poly Haven spruit_sunrise (Greg Zaal)          — 창밖 사진 (HDRI 2K 를 JPEG 파노라마로)
+sky-dawn.jpg                Poly Haven spruit_sunrise (Greg Zaal)          — 창밖 사진 (Tonemapped JPG 8K 에서 위 55°~아래 35° 띠를 8192×2048 로)
 sky-day.jpg                 Poly Haven symmetrical_garden_02 (Dimitrios Savva, Jarod Guest)
 sky-dusk.jpg                Poly Haven belfast_sunset (Greg Zaal, Dimitrios Savva)
 sky-night.jpg               Poly Haven moonlit_golf (Greg Zaal)
