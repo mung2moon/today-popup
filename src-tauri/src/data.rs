@@ -25,7 +25,7 @@ pub struct Config {
     /// Gallery 방에서 고른 것 (벽·조명·배치·늘 걸어 둘 그림 주소 등). 모양과 기본값은 src/gallery-room.js 의 표와 pick 이 정하고
     /// 여기서는 그대로 보관한다 (2026-11-14 까지는 문자열 일곱 칸짜리 구조체였다. 고르기가 늘 때마다 Rust 를 고치지 않으려고 바꿨다)
     pub gallery: serde_json::Map<String, serde_json::Value>,
-    /// 테마마다 고유한 기능의 설정 (설정 창의 '○○ 꾸미기'). 테마 이름 → 값 묶음 (예: frost → photo·hand·motion).
+    /// 테마마다 고유한 기능의 설정 (설정 창의 '○○ 꾸미기'). 테마 이름 → 값 묶음 (예: court → sun).
     /// 모양은 앱 쪽 JS 가 정하고 여기서는 그대로 보관한다. 없거나 모르는 값이면 각 테마가 기본값을 쓴다
     pub looks: serde_json::Map<String, serde_json::Value>,
 }

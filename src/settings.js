@@ -15,77 +15,36 @@ function settingsHeight() {
   return setOpen ? 24 - 16 + parseFloat(getComputedStyle(sheet).getPropertyValue('--set-h')) + 48 : 0;
 }
 
-const THEME_NAMES = [['livery', 'Livery 121'], ['court', 'Court'], ['gallery', 'Gallery'], ['viola', 'Viola'], ['finestra', 'Finestra'], ['', '돌아가며']];
+const THEME_NAMES = [['livery', 'Livery 121'], ['court', 'Court'], ['gallery', 'Gallery'], ['viola', 'Viola'], ['', '돌아가며']];
 const NAME = Object.fromEntries(THEME_NAMES);
-// Finestra: 창 테마 묶음 (app.js 의 WINDOWS·windowTheme). 고른 창은 looks.finestra.pick ('cycle' 이면 잠금을 풀 때마다 다음 창)
-const WINDOW_NAMES = [['cielo', 'Cielo'], ['bianca', 'Bianca'], ['ocra', 'Ocra'], ['marina', 'Marina'], ['frost', 'Frost'], ['loggia', 'Loggia']];
-const isWindow = (t) => t === 'finestra' || OLD_WINDOW.includes(t);
 const ROOM = window.GALLERY_ROOM;
 // 쓸 액자를 고르는 칸의 이름: 메트로폴리탄 미술관 소장 기록의 연대 (gallery.js 의 FRAME_DATE 와 같다). 목록은 열 때 frames.json 에서 읽는다
 const FRAME_NAME = { 459507: '1680–1700', 189531: '17–18세기', 3826: '1700–1800', 3808: '1830–70', 460300: '세로 금박' };
 let frameFams = [];                                        // frames.json 에 있는 액자 사진 번호 (넓힌 판은 한 번호로)
 
-// 테마마다 고유한 기능 (config.looks.<테마>). 기본값은 받아 쓰는 쪽(wall.js·court-sun.js·frost.js·loggia.js·cielo.js)의 기본값과 같다.
+// 테마마다 고유한 기능 (config.looks.<테마>). 기본값은 받아 쓰는 쪽(wall.js·court-sun.js)의 기본값과 같다.
 // Gallery 전시실은 예전부터 config.gallery 에, Livery 뉴스·핀 보드는 config.news·picks 에 있다
-// Cielo 의 skies 는 랜덤으로 돌릴 날씨들 (여럿 고른다. 하나면 그 날씨로 고정). 창과 하늘만 두는 테마라 꽃잎·낙엽은 없다
-const CIELO_SKIES = ['clear', 'clouds', 'fog', 'rain', 'storm', 'snow', 'aurora', 'meteor', 'bow'];
 const LOOK0 = {
   livery: { clock: 24, date: true },
   viola: { clock: 24, date: true },
   court: { sun: 'real' },
-  frost: { photo: 'cycle', hand: 'plain', motion: true },
-  loggia: { time: 'real', season: 'real', sky: 'random', pace: 'often', motion: true },
-  cielo: { skies: CIELO_SKIES, time: 'real', season: 'real', pace: 'often', motion: true },
-  finestra: { pick: 'cycle' },
 };
-const cieloSkies = (L) => { const s = (Array.isArray(L.skies) ? L.skies : CIELO_SKIES).filter((x) => CIELO_SKIES.includes(x)); return s.length ? s : CIELO_SKIES; };
-const FROST_PHOTOS = [['twilight', '박명'], ['peaks', '설산'], ['coast', '해안'], ['lake', '호수'], ['valley', '골짜기']];   // frost.js PHOTOS 순서
 const look = (t) => ({ ...LOOK0[t], ...(cfg.looks?.[t] || {}) });
 let lookPick = null;                                       // 돌아가며 쓸 때 꾸미려고 고른 테마
 function lookTheme() {
   if (THEMES.includes(cfg.theme)) return cfg.theme;
-  if (OLD_WINDOW.includes(cfg.theme)) return 'finestra';   // 묶기 전에 고정해 둔 frost·loggia·cielo
   if (lookPick) return lookPick;
   const now = document.documentElement.dataset.theme;
-  if (OLD_WINDOW.includes(now)) return 'finestra';
   return THEMES.includes(now) ? now : THEMES[0];
 }
-// Finestra 에서 고른 창. 아직 안 골랐으면 묶기 전에 고정해 둔 테마, 그것도 없으면 돌아가며
-function finPick() {
-  const p = cfg.looks?.finestra?.pick;
-  if (p === 'cycle' || WINDOWS.includes(p)) return p;
-  return OLD_WINDOW.includes(cfg.theme) ? cfg.theme : 'cycle';
-}
-// 지금 꾸미는 창: 고른 창, 돌아가며면 지금 보이는 창 (창 테마가 아니면 Cielo)
-function finShown() {
-  const p = finPick(), r = document.documentElement;
-  if (p !== 'cycle') return p;
-  return OLD_WINDOW.includes(r.dataset.theme) ? r.dataset.scene || r.dataset.theme : 'cielo';
-}
-// 꾸미기 버튼이 바꾸는 테마: Finestra 는 그 창의 테마 (Cielo·Bianca·Ocra·Marina 는 날씨 등을 같이 쓴다)
-const lookTarget = () => { const t = lookTheme(); return t === 'finestra' ? windowTheme(finShown()) : t; };
+// 꾸미기 버튼이 바꾸는 테마
+const lookTarget = () => lookTheme();
 
 // --- 그리기 -------------------------------------------------------------------
 
 const CHECK_SVG = '<svg viewBox="0 0 12 12"><path d="M2.7 6.3l2.2 2.2 4.4-4.9"/></svg>';
 const CYCLE_SVG = '<svg viewBox="0 0 24 24"><path d="M18.6 9.4A7 7 0 0 0 6 7.6M5.4 14.6A7 7 0 0 0 18 16.4"/><path d="M18.9 4.6v4.9h-4.9M5.1 19.4v-4.9h4.9"/></svg>';
 const GREET_SVG = '<svg viewBox="0 0 24 24"><path d="M12 4.2c4.6 0 8.3 3.1 8.3 6.9S16.6 18 12 18c-1 0-2-.15-2.9-.43L5 19.6l1.3-3.3C4.7 15 3.7 13.2 3.7 11.1c0-3.8 3.7-6.9 8.3-6.9z"/><path d="M8.9 11.7c.8.95 1.85 1.45 3.1 1.45s2.3-.5 3.1-1.45"/></svg>';
-
-// Loggia 날씨 타일의 그림 (무지개는 타일 바탕이 곧 그림이다)
-const SKY_SVG = {
-  random: CYCLE_SVG,
-  clear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2M6 6l1.4 1.4M16.6 16.6L18 18M6 18l1.4-1.4M16.6 7.4L18 6"/></svg>',
-  clouds: '<svg viewBox="0 0 24 24"><path d="M7.2 18a4 4 0 0 1-.5-8 5.4 5.4 0 0 1 10.4-.9A4.5 4.5 0 0 1 17 18z"/></svg>',
-  fog: '<svg viewBox="0 0 24 24"><path d="M4 9c2.7-1.6 5.3-1.6 8 0s5.3 1.6 8 0M4 14c2.7-1.6 5.3-1.6 8 0s5.3 1.6 8 0M7 19c1.7-1 3.3-1 5 0s3.3 1 5 0"/></svg>',
-  rain: '<svg viewBox="0 0 24 24"><path d="M7.2 14.5a3.6 3.6 0 0 1-.4-7.2 5 5 0 0 1 9.6-.8 4.1 4.1 0 0 1-.1 8z"/><path d="M8.5 17.5l-1 2.5M12.5 17.5l-1 2.5M16.5 17.5l-1 2.5"/></svg>',
-  storm: '<svg viewBox="0 0 24 24"><path d="M7.2 14.5a3.6 3.6 0 0 1-.4-7.2 5 5 0 0 1 9.6-.8 4.1 4.1 0 0 1-.1 8"/><path d="M12.8 12l-2.6 4.4h3.6L11.2 21"/></svg>',
-  snow: '<svg viewBox="0 0 24 24"><path d="M12 3.5v17M4.6 7.75l14.8 8.5M19.4 7.75l-14.8 8.5M12 7l-2-2M12 7l2-2M12 17l-2 2M12 17l2 2"/></svg>',
-  aurora: '<svg viewBox="0 0 24 24"><path d="M4 19c0-6 1.5-10 3.5-13M9.5 19c0-5 1-10 3-14M15 19c0-5 1-9 3.5-12"/></svg>',
-  meteor: '<svg viewBox="0 0 24 24"><path d="M19.5 4.5L9 15M14 4.5L7 11.5M19.5 10l-5 5"/><circle cx="6.8" cy="17.2" r="2.2"/></svg>',
-  bow: '',
-  petals: '<svg viewBox="0 0 24 24"><path d="M12 5.5c3 2.4 3.6 6.4 0 9.5-3.6-3.1-3-7.1 0-9.5z"/><path d="M12 15c-3.4 2.4-6.6 1.5-8-1.7 2.3-2 5.5-1.5 8 1.7zM12 15c3.4 2.4 6.6 1.5 8-1.7-2.3-2-5.5-1.5-8 1.7z"/></svg>',
-  leaves: '<svg viewBox="0 0 24 24"><path d="M5.5 18.5C5 11 9.5 6 19 5c.4 8.5-4 14-13.5 13.5z"/><path d="M5.5 18.5L14 10"/></svg>',
-};
 
 const text = (k, v, attrs = '') => `<input type="text" data-k="${k}" value="${esc(v ?? '')}" spellcheck="false" ${attrs}>`;
 const lab = (label, note) => `<div class="lab"><b>${label}</b>${note ? `<small>${note}</small>` : ''}</div>`;
@@ -199,23 +158,8 @@ function galleryBody() {
       할 일 판·재생 정보를 '빼기'로 하면 그 자리 없이 배치를 다시 짭니다 (벽에서 Take down 으로 잠깐 내리는 것과 다릅니다).</small>`;
 }
 
-// Finestra: 창 고르기 + 그 창의 꾸미기
-const finNote = (p) => (p === 'cycle' ? '잠금을 풀 때마다 다음 창' : '이 창만 나옵니다');
-function finBody() {
-  const p = finPick(), w = finShown();
-  return `<div class="s-card">
-      <div class="s-cap"><b>창</b><small>${finNote(p)}</small></div>
-      <div class="s-tiles s-fin" role="radiogroup" aria-label="창">
-        ${tile('f-cycle', 'data-fin="cycle"', p === 'cycle', '돌아가며', CYCLE_SVG)}
-        ${WINDOW_NAMES.map(([k, n]) => tile(`f-${k}`, `data-fin="${k}"`, p === k, n)).join('')}
-      </div>
-    </div>
-    <div class="s-sub">${lookBody(windowTheme(w))}</div>`;
-}
-
 // 테마마다 고유한 기능
 function lookBody(t) {
-  if (t === 'finestra') return finBody();
   const L = look(t);
   if (t === 'livery' || t === 'viola') {
     const clock = t === 'livery'
@@ -242,55 +186,11 @@ function lookBody(t) {
       <small class="note">늘 낮은 밤에도 해가 떠 있고 그림자가 하루에 한 번 아침에서 저녁 쪽으로 돕니다. 늘 밤은 코트 조명만 켜집니다.</small>`;
   }
   if (t === 'gallery') return galleryBody();
-  if (t === 'loggia') {
-    const skies = [['random', '랜덤'], ...window.LOGGIA.STATES.map((s) => [s.id, s.ko])];
-    return `<div class="s-card">
-        <div class="s-cap"><b>날씨</b><small>랜덤: 몇 분마다 서서히 바뀝니다</small></div>
-        <div class="s-tiles s-skies" role="radiogroup" aria-label="날씨">
-          ${skies.map(([id, n]) => tile(`s-sky w-${id}`, `data-look="sky" data-v="${id}"`, L.sky === id, n, SKY_SVG[id])).join('')}
-        </div>
-        <div class="srow s-pace">${lab('바뀌는 빠르기', '가끔 15분 · 자주 4분 · 아주 자주 1분 반')}${seg('바뀌는 빠르기', 'data-look="pace"', [['slow', '가끔'], ['often', '자주'], ['fast', '아주 자주']], L.pace)}</div>
-      </div>
-      <div class="s-card">
-        ${row('시간', '실제 시간이면 지금 시각의 해와 달을 따릅니다', seg('시간', 'data-look="time"', [['real', '실제 시간'], ['dawn', '새벽'], ['day', '낮'], ['dusk', '노을'], ['night', '밤']], L.time), ' stack')}
-        ${row('계절', '해의 높이, 구름, 창밖 나무 색이 달라집니다', seg('계절', 'data-look="season"', [['real', '실제 계절'], ['spring', '봄'], ['summer', '여름'], ['autumn', '가을'], ['winter', '겨울']], L.season), ' stack')}
-        ${row('움직임', '끄면 창밖이 거의 멈추고 CPU 를 덜 씁니다.', sw('data-look="motion"', L.motion, '움직임'))}
-      </div>
-      <small class="note">오로라·유성우를 고르면 밤이 되고, 무지개를 고르면 낮이 됩니다.</small>`;
-  }
-  if (t === 'cielo') {
-    const s = cieloSkies(L), ko = Object.fromEntries(window.LOGGIA.STATES.map((x) => [x.id, x.ko]));
-    return `<div class="s-card">
-        <div class="s-cap"><b>날씨</b><small>고른 것 중에서 몇 분마다 서서히 바뀝니다. 하나만 고르면 그 날씨로 둡니다</small></div>
-        <div class="s-tiles s-skies s-multi" role="group" aria-label="날씨">
-          ${tile('s-sky w-random', 'data-look="skies" data-v="all"', s.length === CIELO_SKIES.length, '모두', SKY_SVG.random, 'checkbox')}
-          ${CIELO_SKIES.map((id) => tile(`s-sky w-${id}`, `data-look="skies" data-v="${id}"`, s.includes(id), ko[id], SKY_SVG[id], 'checkbox')).join('')}
-        </div>
-        <div class="srow s-pace"${s.length < 2 ? ' hidden' : ''}>${lab('바뀌는 빠르기', '가끔 15분 · 자주 4분 · 아주 자주 1분 반')}${seg('바뀌는 빠르기', 'data-look="pace"', [['slow', '가끔'], ['often', '자주'], ['fast', '아주 자주']], L.pace)}</div>
-      </div>
-      <div class="s-card">
-        ${row('시간', '실제 시간이면 지금 시각의 해와 달을 따릅니다', seg('시간', 'data-look="time"', [['real', '실제 시간'], ['dawn', '새벽'], ['day', '낮'], ['dusk', '노을'], ['night', '밤']], L.time), ' stack')}
-        ${row('계절', '해의 높이와 철마다 잘 나오는 날씨가 달라집니다', seg('계절', 'data-look="season"', [['real', '실제 계절'], ['spring', '봄'], ['summer', '여름'], ['autumn', '가을'], ['winter', '겨울']], L.season), ' stack')}
-        ${row('움직임', '끄면 하늘이 거의 멈추고 CPU 를 덜 씁니다.', sw('data-look="motion"', L.motion, '움직임'))}
-      </div>
-      <small class="note">철이 아닌 날씨(여름의 눈 같은 것)도 골라 두면 가끔 나옵니다. 오로라·유성우만 고르면 밤이 되고, 무지개만 고르면 낮이 됩니다.</small>`;
-  }
-  // frost
-  return `<div class="s-card">
-      <div class="s-cap"><b>창밖 사진</b><small>돌아가며: 잠금을 풀 때마다 다음 사진</small></div>
-      <div class="s-tiles" role="radiogroup" aria-label="창밖 사진">
-        ${tile('s-ph s-ph-cycle', 'data-look="photo" data-v="cycle"', L.photo === 'cycle', '돌아가며', CYCLE_SVG)}
-        ${FROST_PHOTOS.map(([f, n], i) => tile('s-ph', `data-look="photo" data-v="${i}" style="--img:url(wallpapers/frost-${f}-thumb.jpg)"`, String(L.photo) === String(i), n)).join('')}
-      </div>
-    </div>
-    <div class="s-card">
-      ${row('글씨체', '유리에 손가락으로 쓰는 시각', seg('글씨체', 'data-look="hand"', [['plain', '반듯하게'], ['wobbly', '삐뚤빼뚤']], L.hand))}
-      ${row('별과 오로라 움직임', '끄면 창밖이 멈추고 CPU 를 덜 씁니다.', sw('data-look="motion"', L.motion, '별과 오로라 움직임'))}
-    </div>`;
+  return '';
 }
 function lookHtml() {
   const t = lookTheme();
-  const pinned = THEMES.includes(cfg.theme) || OLD_WINDOW.includes(cfg.theme);
+  const pinned = THEMES.includes(cfg.theme);
   const pick = pinned ? '' : seg('꾸밀 테마', 'data-look-theme', THEMES.map((k) => [k, NAME[k].replace(' 121', '')]), t);
   return `<div class="s-head"><h3>${NAME[t]} 꾸미기</h3><small>${pick ? '돌아가며 나오는 테마마다 따로' : '이 테마에만 있는 것'}</small></div>
     ${pick}<div class="s-body">${lookBody(t)}</div>`;
@@ -303,7 +203,7 @@ function renderSettings() {
       <div class="s-card">
         <div class="s-cap"><b>테마</b></div>
         <div class="s-tiles s-themes" role="radiogroup" aria-label="테마">${THEME_NAMES.map(([k, n]) =>
-          tile(`t-${k || 'cycle'}`, `data-theme-pick="${k}"`, (cfg.theme || '') === k || (k === 'finestra' && isWindow(cfg.theme)), n, k ? '' : CYCLE_SVG)).join('')}</div>
+          tile(`t-${k || 'cycle'}`, `data-theme-pick="${k}"`, (cfg.theme || '') === k, n, k ? '' : CYCLE_SVG)).join('')}</div>
       </div>
       <div class="s-card">
         <div class="srow s-greet"><span class="s-icon">${GREET_SVG}</span>${lab('처음 인사', '잠금을 풀면 화면 가운데에 인사가 잠깐 나온 뒤 위젯이 내려옵니다.')}${sw('data-toggle="greet"', cfg.greet, '처음 인사')}</div>
@@ -369,8 +269,7 @@ function radio(btn) {
 const val = (s) => (/^-?\d+$/.test(s) ? +s : s);
 
 // 위젯·배경을 이 테마로 보여 준다 (돌아가며 쓸 때 꾸미려고 고른 테마. 다음 잠금 해제부터는 다시 돌아간다)
-// Finestra 는 고른 창 (돌아가며면 지금 보이는 창, 창 테마가 아니면 Cielo)
-const shownOf = (t) => (isWindow(t) ? { theme: windowTheme(finShown()), scene: finShown() } : { theme: t, scene: null });
+const shownOf = (t) => ({ theme: t, scene: null });
 function showTheme(t) {
   const r = document.documentElement, s = shownOf(t);
   if (r.dataset.theme === s.theme && (r.dataset.scene || null) === s.scene) return;
@@ -390,38 +289,17 @@ $('setPage').addEventListener('click', (e) => {
     commit();
   } else if ('themePick' in t.dataset) {
     const k = t.dataset.themePick;
-    if (k === 'finestra' && !cfg.looks.finestra?.pick) cfg.looks = { ...cfg.looks, finestra: { pick: finPick() } };   // 묶기 전에 고정해 둔 창은 그 창으로
     cfg.theme = k || null;
     lookPick = null;
     radio(t);
     renderLook();
     save();                                               // 테마는 기다리지 않고 바로 바꾼다
-  } else if (t.dataset.fin) {                             // Finestra 창 고르기: 고른 창을 바로 보여 준다 (돌아가며는 지금 창 그대로)
-    const w = t.dataset.fin;
-    cfg.looks = { ...cfg.looks, finestra: { ...look('finestra'), pick: w } };
-    if (OLD_WINDOW.includes(cfg.theme)) cfg.theme = 'finestra';
-    radio(t);
-    t.closest('.s-card').querySelector('.s-cap small').textContent = finNote(w);
-    showTheme('finestra');
-    $('lookSec').querySelector('.s-sub').innerHTML = lookBody(windowTheme(finShown()));
-    save();
   } else if ('lookTheme' in t.dataset) {
     lookPick = t.dataset.v;
     radio(t);
     $('lookSec').querySelector('.s-head h3').textContent = `${NAME[lookPick]} 꾸미기`;
     $('lookSec').querySelector('.s-body').innerHTML = lookBody(lookPick);
     showTheme(lookPick);
-  } else if (t.dataset.look === 'skies') {                 // Cielo 날씨: 여럿 고른다. 모두는 다 고르고, 하나는 꼭 남긴다
-    const th = lookTarget(), L = look(th), v = t.dataset.v;
-    let s = cieloSkies(L);
-    if (v === 'all') s = CIELO_SKIES;
-    else if (s.includes(v)) { if (s.length > 1) s = s.filter((x) => x !== v); }
-    else s = CIELO_SKIES.filter((x) => x === v || s.includes(x));
-    t.parentElement.querySelectorAll('[data-look="skies"]').forEach((b) =>
-      b.setAttribute('aria-checked', b.dataset.v === 'all' ? s.length === CIELO_SKIES.length : s.includes(b.dataset.v)));
-    t.closest('.s-card').querySelector('.s-pace').hidden = s.length < 2;
-    cfg.looks = { ...cfg.looks, [th]: { ...L, skies: s } };
-    save();
   } else if (t.dataset.look) {
     const th = lookTarget(), k = t.dataset.look, L = look(th);
     let v;
@@ -552,7 +430,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 function applyConfig(prev, next) {
   if (prev.theme !== next.theme) {
     pinnedTheme = next.theme;
-    if (next.theme) setTheme(shownOf(next.theme));         // 고르면 바로 그 테마로 (Finestra 는 고른 창)
+    if (next.theme) setTheme(shownOf(next.theme));         // 고르면 바로 그 테마로
     tellWall();
     requestAnimationFrame(fitWindow);                     // 테마마다 무대 폭이 달라 창을 다시 맞춘다 (안 맞추면 잘린다)
   }
@@ -565,7 +443,7 @@ function applyConfig(prev, next) {
   if (!same(prev.weather, next.weather)) refreshWeather();
   if (!same(prev.picks, next.picks)) setupPins();          // 다음에 펼칠 때 새 피드로
   if (!same(prev.gallery, next.gallery)) window.__TAURI__.event?.emit('gallery-room', next.gallery);   // 배경과 글씨가 같이 받는다
-  if (!same(prev.looks, next.looks)) {                     // 테마 꾸미기: 배경 창(wall.js·court.js·frost.js·loggia.js)이 받아 바로 다시 그린다
+  if (!same(prev.looks, next.looks)) {                     // 테마 꾸미기: 배경 창(wall.js·court.js)이 받아 바로 다시 그린다
     window.__TAURI__.event?.emit('theme-look', next.looks);
     widgetSun(next.looks);
   }

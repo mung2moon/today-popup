@@ -50,42 +50,6 @@
 }
 [data-theme="gallery"] .settings h2 { font-weight: 800; font-size: 22px; font-stretch: 112%; }
 [data-theme="gallery"] .s-head h3 { font-weight: 800; font-size: 18px; font-stretch: 112%; }
-/* Frost: 성에 낀 창. 묶음은 서리 낀 유리처럼 안쪽이 희미하게 빛나고, 모서리가 가장 둥글다 */
-[data-theme="frost"] {
-  --set-bg: var(--fr-solid); --set-ink: var(--fr-ink); --set-sub: var(--fr-sub); --set-line: var(--fr-hair);
-  --set-card: var(--fr-well); --set-card-edge: inset 0 1px 0 rgba(255, 255, 255, .06), inset 0 0 28px rgba(214, 230, 255, .045);
-  --set-field: rgba(0, 0, 0, .25); --set-well: rgba(214, 230, 255, .08);
-  --set-acc: var(--fr-ink); --set-acc-ink: var(--fr-solid); --set-ring: var(--fr-ink); --set-ring-ink: var(--fr-solid);
-  --set-r: 38px; --set-r-card: 28px; --set-tile: 24px;
-  --set-shadow: inset 0 1px 0 rgba(255, 255, 255, .07), 0 24px 48px -18px rgba(0, 0, 0, .75);
-  --set-head: 'Outfit', 'Pretendard Variable', sans-serif;
-}
-[data-theme="frost"] .settings h2 { font-weight: 300; font-size: 24px; letter-spacing: -0.01em; }
-[data-theme="frost"] .s-head h3 { font-weight: 300; font-size: 21px; }
-/* Loggia: 아치 창이 난 전시실. 타일은 작은 창 모양, 고른 것은 놋쇠, 제목은 시계와 같은 세리프 */
-[data-theme="loggia"] {
-  --set-bg: var(--lg-solid); --set-ink: var(--lg-ink); --set-sub: var(--lg-sub); --set-line: var(--lg-hair);
-  --set-card: var(--lg-well); --set-card-edge: inset 0 1px 0 rgba(224, 186, 120, .12);
-  --set-field: rgba(0, 0, 0, .25); --set-well: rgba(255, 240, 215, .08);
-  --set-acc: #d9b26a; --set-acc-ink: #17130d; --set-ring: #d9b26a; --set-ring-ink: #17130d;
-  --set-r: 36px; --set-r-card: 26px; --set-tile: 50% 50% 16px 16px / 42% 42% 16px 16px;
-  --set-shadow: inset 0 1px 0 rgba(224, 186, 120, .22), 0 24px 48px -18px rgba(0, 0, 0, .75);
-  --set-head: 'Instrument Serif', serif;
-}
-[data-theme="loggia"] .settings h2 { font-weight: 400; font-size: 30px; letter-spacing: -.01em; }
-[data-theme="loggia"] .s-head h3 { font-weight: 400; font-size: 25px; }
-/* Cielo: 깊은 방의 자두빛 그늘. 고른 것은 왼쪽 벽의 산호색, 제목은 상인방 시계와 같은 세리프 */
-[data-theme="cielo"] {
-  --set-bg: var(--ci-solid); --set-ink: var(--ci-ink); --set-sub: var(--ci-sub); --set-line: var(--ci-hair);
-  --set-card: var(--ci-well); --set-card-edge: inset 0 1px 0 rgba(232, 144, 122, .14);
-  --set-field: rgba(0, 0, 0, .25); --set-well: rgba(255, 226, 216, .08);
-  --set-acc: #e8907a; --set-acc-ink: #2a1016; --set-ring: #e8907a; --set-ring-ink: #2a1016;
-  --set-r: 34px; --set-r-card: 24px; --set-tile: 18px;
-  --set-shadow: inset 0 1px 0 rgba(232, 144, 122, .2), 0 24px 48px -18px rgba(0, 0, 0, .75);
-  --set-head: 'Instrument Serif', serif;
-}
-[data-theme="cielo"] .settings h2 { font-weight: 400; font-size: 30px; letter-spacing: -.01em; }
-[data-theme="cielo"] .s-head h3 { font-weight: 400; font-size: 25px; }
 /* Viola: 흰 스튜디오 종이. 차의 짙은 보라, 세리프 이탤릭, 가는 테두리 */
 [data-theme="viola"] {
   --set-bg: var(--vi-paper); --set-ink: var(--vi-ink); --set-sub: var(--vi-sub); --set-line: var(--vi-rule);
@@ -213,8 +177,8 @@
 
 /* 둥근 네모 타일 줄 (첨부 이미지의 App Icon 줄): 고른 것은 굵은 테두리와 체크 동그라미 */
 .s-tiles { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
-.s-tiles.s-fin { grid-template-columns: repeat(7, 1fr); gap: 9px; }                  /* Finestra 창 일곱 개 (돌아가며 + 여섯) 는 한 줄로 */
-.s-fin .s-tile { font-size: 11px; letter-spacing: -.03em; }
+.s-tiles.s-themes { grid-template-columns: repeat(5, 1fr); }   /* 테마 넷 + 돌아가며 */
+.s-tile { font-size: 11px; letter-spacing: -.03em; }
 .s-sub { display: contents; }                                                          /* Finestra 아래 그 창의 꾸미기 카드들 */
 .s-tile {
   display: grid; justify-items: center; gap: 9px; padding: 0; border: 0; background: none; color: var(--set-sub);
@@ -252,56 +216,9 @@
 .t-gallery i { background: radial-gradient(ellipse 46% 80% at 50% 10%, rgba(255, 238, 205, .5), transparent 70%),
   linear-gradient(#3c6f8f, #c98a52) 50% 46% / 26% 40% no-repeat, linear-gradient(#c9a254, #6e5020) 50% 46% / calc(26% + 8px) calc(40% + 8px) no-repeat,
   linear-gradient(#26241f 74%, #161513 74%); }
-/* Finestra: 위쪽이 그늘진 붉은 벽에 창 셋 (가운데는 바다가 보이는 아치) */
-.t-finestra i { background: linear-gradient(#86aed6, #dfe6ea) 15% 58% / 15% 28% no-repeat, linear-gradient(#86aed6, #dfe6ea) 85% 58% / 15% 28% no-repeat,
-  linear-gradient(#5a2418 0 30%, #a85a48 30%); }
-.t-finestra i::before { left: 36%; right: 36%; top: 26%; bottom: 20%; border-radius: 99px 99px 0 0; background: linear-gradient(#5f8fc4, #c9d9e6 52%, #ecc9a0 60%, #3d6f86 62%, #2c5468); }
-/* Finestra 의 창들. 돌아가며는 창마다의 색이 도는 바퀴 */
-.f-cycle i { background: conic-gradient(from 200deg, #ecebe6, #a85a48, #c86a2a, #12203a, #b4404d, #3b6ca6, #ecebe6); }
-/* 성에 낀 창 너머 초록 오로라. 아래 가장자리에 성에, 오른쪽 아래는 등불빛 */
-.t-frost i, .f-frost i { background: radial-gradient(ellipse 75% 34% at 28% 104%, rgba(214, 224, 236, .62), transparent 72%),
-  radial-gradient(ellipse 55% 30% at 88% 106%, rgba(238, 210, 176, .55), transparent 72%),
-  linear-gradient(174deg, transparent 22%, rgba(96, 232, 164, .5) 30%, rgba(96, 232, 164, .1) 44%, transparent 52%),
-  linear-gradient(#08101d, #12203a 62%, #1b2638); }
-/* 벽에 난 아치 창 하나 */
-.t-loggia i, .f-loggia i { background: linear-gradient(#3a352e 78%, #1a1714 78%); }
-.t-loggia i::before, .f-loggia i::before { left: 27%; right: 27%; top: 15%; height: 63%; border-radius: 99px 99px 0 0; background: linear-gradient(#3b6ca6, #a6c6df 60%, #f1d8a4 76%, #51603f 78%); box-shadow: 0 0 0 2px #14120f; }
-/* 한 점 투시의 방: 천장·벽·바닥이 가운데로 모이고, 끝에 상인방과 하늘 */
-.t-cielo i, .f-cielo i { background: conic-gradient(from -45deg at 50% 50%, #b4404d 0 90deg, #d98a99 90deg 180deg, #6c4352 180deg 270deg, #e9967c 270deg 360deg); }
-.t-cielo i::before, .f-cielo i::before { left: 31%; right: 31%; top: 27%; bottom: 31%; background: linear-gradient(#a8394a 0 30%, #7fb0de 30%, #cfdde8 82%, #e9e4e4); }
-/* 흰 회벽의 내리닫이 창: 밤색 창틀, 가운데 살, 하늘만 */
-.f-bianca i { background: linear-gradient(#5e2b13, #5e2b13) 50% 47% / 30% 4% no-repeat, linear-gradient(#2f6fbf, #8fbfe8) 50% 46% / 30% 46% no-repeat,
-  linear-gradient(#6e3519, #6e3519) 50% 46% / 38% 54% no-repeat, linear-gradient(#f3f2ee, #dedbd3); }
-/* 그늘진 녹빛 벽의 깊은 사각 창: 주황 문설주 사이로 하늘과 바다 */
-.f-ocra i { background: linear-gradient(90deg, #d0782e 0 16%, transparent 16% 84%, #d0782e 84%) 50% 52% / 46% 46% no-repeat,
-  linear-gradient(#4f86c6, #c4d8e8 66%, #3e6f8a 68%, #2d5670) 50% 52% / 46% 46% no-repeat, linear-gradient(#7e4428, #b46a3a 70%, #8a5233 70%); }
-/* 위쪽이 그늘진 붉은 벽의 아치 창 너머 바다 */
-.f-marina i { background: linear-gradient(#4a1d14 0 34%, #a0503e 34%); }
-.f-marina i::before { left: 32%; right: 32%; top: 20%; bottom: 16%; border-radius: 99px 99px 0 0; background: linear-gradient(#5f8fc4, #c9d9e6 50%, #ecc9a0 58%, #3d6f86 60%, #2c5468); box-shadow: -2px 0 0 #d9824f; }
 /* 흰 스튜디오의 보라색 차 */
 .t-viola i { background: url(wallpapers/viola.webp) 50% 62% / 210% auto no-repeat, #e2e1df; }
-/* Frost 창밖 사진: 작은 그림 (tools/make_frost_photos.py 가 만든다). 돌아가며는 첫 사진 위에 화살표 */
-.s-ph i { background: var(--img, none) 50% 50% / cover, #10151d; }
-.s-ph-cycle i { background: linear-gradient(rgba(8, 12, 20, .35), rgba(8, 12, 20, .35)), url(wallpapers/frost-twilight-thumb.jpg) 50% 50% / cover, #10151d; }
 
-/* Loggia 날씨: 작은 창 안의 하늘. 랜덤일 때만 빠르기 줄을 보인다 */
-.s-pace { border-top: 1px solid var(--set-line); margin-top: 16px; padding-bottom: 0; min-height: 52px; }
-.s-card:has([data-look="sky"][data-v="random"][aria-checked="false"]) .s-pace { display: none; }
-/* Cielo 날씨: 여럿 고르는 타일 열 개 (모두 + 아홉) 를 다섯씩 두 줄로. 하나만 고르면 빠르기 줄을 감춘다 */
-.s-skies.s-multi { grid-template-columns: repeat(5, 1fr); }
-.s-pace[hidden] { display: none; }
-.w-random i { background: conic-gradient(from 210deg, #3b6ca6, #e8b264, #2d2a55, #57d39b, #b7c4d2, #3b6ca6); }
-.w-clear i { background: linear-gradient(#3f76b8, #a8cbe6 78%, #e6ddc4); }
-.w-clouds i { background: radial-gradient(ellipse 62% 26% at 28% 74%, #fff, transparent 72%), radial-gradient(ellipse 55% 24% at 74% 40%, #eef2f6, transparent 72%), linear-gradient(#4f82ba, #b6cfe4); }
-.w-fog i { background: linear-gradient(#a3adb6, #d5d9dc 55%, #aeb5ba); }
-.w-rain i { background: linear-gradient(#465160, #78838f); }
-.w-storm i { background: linear-gradient(#20232d, #4c4a5c 70%, #b58a52 96%); }
-.w-snow i { background: linear-gradient(#858e9a, #cfd5dc); }
-.w-aurora i { background: linear-gradient(172deg, transparent 18%, rgba(88, 232, 160, .78) 34%, rgba(88, 232, 160, .12) 52%, transparent 62%), linear-gradient(#08101f, #16243d); }
-.w-meteor i { background: linear-gradient(#0a1022, #1b2748); }
-.w-bow i { background: radial-gradient(circle at 50% 118%, transparent 50%, #8d6fd0 51%, #4f9be0 57%, #5fcb83 63%, #f0d45a 69%, #ee7d4a 75%, transparent 77%), linear-gradient(#54606c, #8a97a3); }
-.w-petals i { background: linear-gradient(#6f9fd4, #f0dbe2); }
-.w-leaves i { background: linear-gradient(#7fa6c8, #e0b684 78%, #a8623a); }
 
 /* Gallery 전시실: 이름 — 고르는 알약들 한 줄씩. 견본은 재질 그림·색·빛 모양 */
 .s-card.rooms { padding: 6px 16px; }

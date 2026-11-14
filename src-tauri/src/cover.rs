@@ -233,20 +233,20 @@ mod tests {
     }
 
     /// 주소로 받기 (미리보기 서버가 떠 있을 때): cargo test --release -- --ignored pin_http --nocapture
-    /// 3200px 사진이 1600px JPEG 로 줄고, 두 번째는 디스크에서 같은 것을 읽는다. 그림이 아닌 주소는 None
+    /// 큰 사진(내 PC 에만 있는 livery.jpg)이 1600px JPEG 로 줄고, 두 번째는 디스크에서 같은 것을 읽는다. 그림이 아닌 주소는 None
     #[test]
     #[ignore]
     fn pin_http() {
         let base = std::env::var("PIN_BASE").unwrap_or("http://localhost:8766".into());
         let dir = std::env::temp_dir().join("tp-pin-http-test");
         let _ = std::fs::remove_dir_all(&dir);
-        let got = super::pin(&dir, &format!("{base}/wallpapers/frost-coast.jpg")).expect("받아져야 한다");
+        let got = super::pin(&dir, &format!("{base}/wallpapers/livery.jpg")).expect("받아져야 한다");
         let bytes = super::decode(got.split_once(',').unwrap().1).unwrap();
         let img = image::load_from_memory(&bytes).unwrap();
         println!("{} bytes, {}x{}", bytes.len(), img.width(), img.height());
         assert_eq!(img.width().max(img.height()), 1600);
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1, "받은 것을 디스크에 둔다");
-        assert_eq!(super::pin(&dir, &format!("{base}/wallpapers/frost-coast.jpg")), Some(got));
+        assert_eq!(super::pin(&dir, &format!("{base}/wallpapers/livery.jpg")), Some(got));
         assert!(super::pin(&dir, &format!("{base}/wall.html")).is_none(), "그림이 아닌 주소");
         assert!(super::pin(&dir, &format!("{base}/no-such.jpg")).is_none());
     }
