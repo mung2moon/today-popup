@@ -77,6 +77,7 @@ function swatch(part, x) {
   if (part === 'wall' || part === 'floor') return `<i style="background-image:url(textures/gallery/${x.tex}.jpg)"></i>`;
   if (part === 'paint') return x.rgb ? `<i style="background:rgb(${x.rgb.map((v) => Math.round(255 * Math.min(1, v * 1.6) ** (1 / 2.2))).join(',')})"></i>` : `<i class="pt-custom" style="background:${cfg.gallery.hex}"></i>`;
   if (part === 'light') return `<i class="lt-${x.id}"></i>`;
+  if (part === 'space') return `<i class="sp-${x.id}"></i>`;
   if (part === 'temp') {             // 색온도: 그 빛의 색 (가장 밝은 채널을 1 로)
     if (!x.k) return '<i class="tp-auto"></i>';
     const c = ROOM.lamp({ light: 'spot', temp: x.id, level: 'normal' }).color, m = Math.max(...c);
@@ -84,7 +85,8 @@ function swatch(part, x) {
   }
   return '';
 }
-const roomRow = ([part, label]) => `<div class="rrow"><b>${label}</b><div class="chips c-${part}" role="radiogroup" aria-label="${label}">${ROOM[part].map((x) =>
+// 조명 줄은 고른 공간에 맞는 조명만 보인다 (창이 있는 공간은 그 창으로 드는 빛만)
+const roomRow = ([part, label]) => `<div class="rrow"><b>${label}</b><div class="chips c-${part}" role="radiogroup" aria-label="${label}">${(part === 'light' ? ROOM.lightsOf(cfg.gallery.space) : ROOM[part]).map((x) =>
   `<button class="chip" role="radio" data-room="${part}" data-id="${x.id}" aria-checked="${cfg.gallery[part] === x.id}">${swatch(part, x)}${x.name}</button>`).join('')}</div></div>`;
 const roomRows = (list) => list.map(roomRow).join('');
 
@@ -122,16 +124,12 @@ function pinRows() {
 }
 function galleryBody() {
   return `<div class="s-card rooms">
-      <div class="s-cap"><b>공간</b><small>그림이 걸린 벽 둘레의 방</small></div>
-      ${roomRows([['space', '공간'], ['sky', '창밖 하늘'], ['bench', '벤치'], ['haze', '빛줄기']])}
+      <div class="s-cap"><b>공간과 빛</b><small>창이 있는 공간은 그 창으로 드는 빛만 고릅니다</small></div>
+      ${roomRows([['space', '공간'], ['light', '빛'], ['temp', '색온도'], ['level', '밝기'], ['dim', '멈추면'], ['bench', '벤치'], ['haze', '빛줄기']])}
     </div>
     <div class="s-card rooms">
       <div class="s-cap"><b>방</b><small>벽과 바닥</small></div>
       ${roomRows([['wall', '벽'], ['paint', '벽 색']])}${hslRow()}${roomRows([['floor', '바닥'], ['gloss', '바닥 반사']])}
-    </div>
-    <div class="s-card rooms">
-      <div class="s-cap"><b>조명</b><small>창빛은 벽과 바닥에 창 그림자를 떨어뜨립니다</small></div>
-      ${roomRows([['light', '조명'], ['temp', '색온도'], ['level', '밝기'], ['dim', '멈추면']])}
     </div>
     <div class="s-card rooms">
       <div class="s-cap"><b>가운데 그림</b><small>지금 듣는 곡</small></div>
@@ -154,7 +152,8 @@ function galleryBody() {
     </div>
     <small class="note">붓질의 '곡마다'는 곡 이름으로 하나를 골라 걸고, 그 밖의 것은 모든 곡을 그 붓질로 그립니다. 색온도의 '조명대로'는 조명마다 정해 둔 색입니다.
       늘 걸어 둘 그림은 인터넷 주소(http·https)나 이 PC 의 파일 경로를 적습니다. 인터넷 그림은 한 번 받아 일주일 동안 PC 에 둡니다.
-      공간의 '벽'은 벽 한 장만 보는 처음 모습이고, 나머지는 옆벽·천장·문·창이 생깁니다 (문·창이 있으면 둘레 액자가 쓸 자리가 줄어듭니다). 창밖 하늘의 '자동'은 창빛 조명이면 그 빛에, 전등이면 지금 시각에 맞춥니다. 빛줄기는 창빛 조명에서만 보입니다.
+      공간의 '벽 한 장'은 처음 모습이라 모든 빛을 쓸 수 있습니다. 창이 있는 공간은 해(달)가 그 창을 지나 벽과 바닥에 창 모양 그대로 떨어지고, 닫힌 방·이어진 방·천창은 전등만 씁니다.
+      창밖 하늘은 창빛이면 그 빛의 하늘, 전등이면 지금 시각의 하늘입니다. 문·창이 있으면 둘레 액자가 쓸 자리가 줄어듭니다. 빛줄기는 창빛에서만 보입니다.
       할 일 판·재생 정보를 '빼기'로 하면 그 자리 없이 배치를 다시 짭니다 (벽에서 Take down 으로 잠깐 내리는 것과 다릅니다).</small>`;
 }
 
@@ -311,6 +310,10 @@ $('setPage').addEventListener('click', (e) => {
     cfg.gallery[t.dataset.room] = t.dataset.id;
     radio(t);
     if (t.dataset.room === 'paint') $('setPage').querySelector('.hsl').hidden = t.dataset.id !== 'custom';
+    if (t.dataset.room === 'space') {                     // 공간을 바꾸면 빛 줄을 그 공간의 조명으로 바꾸고, 맞지 않는 조명이면 그 공간의 기본으로
+      cfg.gallery.light = ROOM.pick(cfg.gallery).light;
+      $('setPage').querySelector('.c-light').parentElement.outerHTML = roomRow(['light', '빛']);
+    }
     save();
   } else if (t.dataset.frames) {                          // Gallery 쓸 액자: 여럿 고른다. 하나는 꼭 남기고, 다 고르면 '모두'(빈 목록)로 적는다
     const f = t.dataset.frames;
