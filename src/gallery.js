@@ -420,6 +420,7 @@ vec3 portal(vec3 P, vec3 n) {
 }
 
 // 벽 한 면. q: 벽 위 자리 (가로, 높이 m), P: 세상 자리, T·N: 벽의 가로 방향과 벽이 보는 쪽. back: 그림이 걸린 뒤 벽 (액자 그림자). L·D: 이 자리에 오는 빛 (lightAt)
+vec3 trimCol() { return mix(uWallCol, vec3(luma(uWallCol)), 0.35) * 1.05 + 0.01; }   // 문틀·문설주의 칠 (벽 색을 조금 누른 것)
 vec3 wallSurf(vec2 q, vec3 P, vec3 T, vec3 N, bool back, vec3 L, vec3 D) {
   vec2 tu = (q + uWallTile.zw) / uWallTile.x, tv = mat2(0.8, 0.6, -0.6, 0.8) * q / uWallTile.y + 0.37;   // 미장은 두 배율·각도를 섞어 질감 반복을 숨긴다
   float d1 = texture(uWall, tu).r;
@@ -435,17 +436,25 @@ vec3 wallSurf(vec2 q, vec3 P, vec3 T, vec3 N, bool back, vec3 L, vec3 D) {
     ao *= 1.0 - 0.35 * exp(-(uRoom.y - q.y) / 0.3);
   }
   if (uRoom.x > 0.0) ao *= 1.0 - 0.35 * exp(-(back ? uRoom.x - abs(P.x) : P.z) / 0.3);
-  if (back) for (int i = 0; i < 2; i++) {      // 문·창의 둘레 몰딩
+  float trim = 0.0;                             // 문·창 둘레의 칠한 문틀 (케이싱): 폭 10cm, 바깥 턱·가운데 홈, 벽에 지는 그늘 줄
+  vec2 cg = vec2(0.0); float csd = 9.0;
+  if (back) for (int i = 0; i < 2; i++) {
     vec2 g; float sd = uOpB[i].x > 0.5 ? openSd(q, uOpA[i], uOpB[i].y, g) : 9.0;
-    if (sd > 0.0 && sd < 0.11 && q.y > 0.0) { dn += 0.9 * g * ridge(sd - 0.055, 0.055); dk *= 1.06; }
+    if (sd < csd) { csd = sd; cg = g; }
   }
-  else if (gOpKind > 0.5) {                     // 옆벽의 문·창도 같은 몰딩 (벽 좌표의 가로는 z 에 sg 를 곱한 쪽)
-    vec2 g; float sd = openSd(vec2(P.z, P.y), gOpR, gOpArch, g);
-    if (sd > 0.0 && sd < 0.11 && P.y > 0.0) { dn += 0.9 * vec2(T.z * g.x, g.y) * ridge(sd - 0.055, 0.055); dk *= 1.06; }
+  else if (gOpKind > 0.5) { vec2 g; csd = openSd(vec2(P.z, P.y), gOpR, gOpArch, g); cg = vec2(T.z * g.x, g.y); }   // 옆벽 (벽 좌표의 가로는 z 에 sg 를 곱한 쪽)
+  if (csd > 0.0 && csd < 0.13 && q.y > 0.0) {
+    const float cw = 0.1;
+    if (csd < cw) {
+      trim = 1.0;
+      dn = cg * (1.1 * ridge(csd - 0.016, 0.016) - 0.5 * ridge(csd - 0.05, 0.012) + 0.9 * ridge(csd - 0.08, 0.02));
+      ao *= 1.0 - 0.3 * exp(-csd / 0.006);                                    // 문설주와 만나는 안쪽 모서리
+    } else ao *= 1.0 - 0.45 * exp(-(csd - cw) / 0.012);                      // 문틀이 벽에 드리운 그늘
   }
   n = normalize(vec3(n.xy * uBump + dn, max(n.z, 0.2)));
   vec3 nw = normalize(T * n.x + vec3(0.0, 1.0, 0.0) * n.y + N * n.z);
   vec3 alb = uWallCol * dk * (1.0 + (det - 0.5) * 2.4 * uPlaster);
+  if (trim > 0.5) { nw = normalize(T * dn.x + vec3(0.0, dn.y, 0.0) + N); alb = trimCol() * (1.0 + (det - 0.5) * 0.3); }
   float sh = 1.0;
   if (back) for (int i = 0; i < 9; i++) {
     if (i >= uN) break;
@@ -491,10 +500,18 @@ vec3 floorC(vec3 P, float far, vec3 L, vec3 D) {      // 바닥. far: 문 너머
   float on = step(0.5, uCells), h1 = mix(0.5, hash(id + 3.1), on), h2 = mix(0.5, hash(id + 17.3), on), h3 = mix(0.5, hash(id + 41.7), on);
   float z = far > 0.5 ? max(P.z + uRoom.z + uRoom.w, 0.3) : max(P.z, 0.0);   // 비치는 벽까지
   vec3 E; float edge = 1.0;
-  if (far > 1.5) E = uSkyE * 0.3 + (uKind == 2 ? uLight * max(uLamp.y, 0.0) * 0.9 : vec3(0.0));   // 바깥으로 트인 곳의 문턱
-  else if (far > 0.5) E = uFarLight * (0.22 + 0.5 * exp(-z / 3.0));
-  else {
-    E = D * max(L.y, 0.0) + uAmb * 0.7 * (0.45 + 0.55 * exp(-z / 2.0)) + bounce(P) + portal(P, vec3(0.0, 1.0, 0.0));
+  vec3 Er = D * max(L.y, 0.0) + uAmb * 0.7 * (0.45 + 0.55 * exp(-max(P.z, 0.0) / 2.0)) + bounce(P) + portal(P, vec3(0.0, 1.0, 0.0));
+  if (far > 0.5) {                               // 문턱과 그 너머: 벽 안쪽 면에서 멀어질수록 이 방의 빛에서 저쪽 빛으로 넘어간다
+    vec3 Ef = far > 1.5 ? uSkyE * 0.3 + (uKind == 2 ? uLight * max(uLamp.y, 0.0) * 0.9 : vec3(0.0)) : uFarLight * (0.22 + 0.5 * exp(-z / 3.0));
+    float dd = uRoom.x > 0.0 && abs(P.x) > uRoom.x ? abs(P.x) - uRoom.x : -P.z;    // 벽 안쪽 면에서 들어간 깊이
+    E = mix(Er, Ef, smoothstep(-0.05, uRoom.z + 0.7, dd));
+    if (dd > 0.0 && dd < uRoom.z) {               // 문지방: 결이 가로로 도는 판 한 장, 두 가장자리에 줄눈
+      vec2 tw = vec2(dd / uTile * 3.0, (P.x + P.z) / uTile * 0.5 + 0.37);
+      alb = mix(alb, lin(texture(uFloor, tw).rgb) * uFloorTint * 0.85, 0.85);
+    }
+    edge = 1.0 - 0.6 * exp(-abs(dd) / 0.004) - 0.6 * exp(-abs(dd - uRoom.z) / 0.004);
+  } else {
+    E = Er;
     edge = mix(0.5, 1.0, smoothstep(0.0, 0.15, P.z));
     if (uRoom.x > 0.0) edge *= mix(0.5, 1.0, smoothstep(0.0, 0.15, uRoom.x - abs(P.x)));
     if (uBench > 0.5) { vec2 bd = max(abs(P.xz - vec2(0.0, 2.9)) - vec2(0.86, 0.2), 0.0); edge *= 1.0 - 0.7 * exp(-length(bd) / 0.07); }   // 벤치 밑의 그늘
@@ -551,9 +568,16 @@ vec3 farWall(vec2 q, vec2 pic) {
 vec3 revealC(vec3 P, vec3 n, float k, float kind, vec3 L, vec3 D) {      // 벽 두께의 옆면 (문설주·창턱): 방의 빛 + 바깥에서 드는 빛, 미장 결, 두 모서리의 그늘
   vec3 beyond = kind > 1.5 ? uSkyE * 1.5 : uFarLight * uFarCol * 1.3;
   vec2 tu = (abs(n.y) > 0.5 ? P.xz : vec2(P.x + P.z, P.y)) / uWallTile.x + 0.17;
-  vec3 alb = uWallCol * (1.0 + (texture(uWall, tu).r - 0.5) * 2.4 * uPlaster);
-  float th = uRoom.z, ao = (1.0 - 0.3 * exp(-k * th / 0.04)) * (1.0 - 0.3 * exp(-(1.0 - k) * th / 0.03));
-  return alb * (D * max(dot(n, L), 0.0) + uAmb * 0.9 + beyond * (0.12 + 0.88 * k * k)) * (0.82 + 0.18 * k) * ao;
+  float det = texture(uWall, tu).r;
+  vec3 alb = kind < 1.5 ? trimCol() * (1.0 + (det - 0.5) * 0.3) : uWallCol * (1.0 + (det - 0.5) * 2.4 * uPlaster);   // 문은 칠한 문설주, 창은 미장
+  float th = uRoom.z, ao = (1.0 - 0.35 * exp(-k * th / 0.03)) * (1.0 - 0.35 * exp(-(1.0 - k) * th / 0.03));
+  if (P.y < 0.13 && kind < 1.5) ao *= 0.85;                                  // 문설주 밑동 (걸레받이 높이)
+  ao *= mix(0.6, 1.0, smoothstep(0.0, 0.06, P.y));                            // 바닥과 만나는 곳
+  float x = k * th;                                                            // 안쪽 면에서 (m)
+  if (kind < 1.5) ao *= (1.0 - 0.3 * exp(-abs(x - 0.025) / 0.003)) * (1.0 - 0.3 * exp(-abs(th - x - 0.025) / 0.003));   // 양쪽 구슬 몰딩의 홈
+  vec3 room = D * max(dot(n, L), 0.0) + uAmb * 1.5 + 1.4 * bounce(P) + portal(P, n);   // 이 방 쪽: 벽과 같은 빛에 바닥에서 튄 빛
+  vec3 c = alb * mix(room, beyond * 0.9 + uAmb * 0.4, smoothstep(0.0, 1.0, k)) * ao;
+  return c * (1.0 + 0.5 * exp(-x / 0.006) + 0.35 * exp(-(th - x) / 0.006));     // 둥글린 모서리가 빛을 받는다
 }
 vec3 ceilC(vec3 P) {            // 천장: 벽보다 무채색에 가깝게 칠했다. 천창은 젖빛 유리 칸
   if (uSkyL.w > 0.0 && abs(P.x) < uSkyL.x && P.z > uSkyL.y && P.z < uSkyL.z) {
@@ -683,7 +707,7 @@ vec3 scene(vec3 ro, vec3 rd, bool refl) {
       k = revealHit(a2, side ? vec2(P2.z, P2.y) : P2.xy, r, arch, n2);
       if (k < 1.0) {                                        // 벽 두께의 옆면. 문턱은 바닥이다
         P = mix(P, P2, k); N = side ? vec3(0.0, n2.y, n2.x) : vec3(n2, 0.0);
-        if (n2.y > 0.5 && r.y < 0.01 && !refl) { s = 1; P.y = 0.0; far = kind > 2.5 ? 2.0 : side ? 1.0 : 0.0; } else s = 5;   // 바깥으로 트인 곳의 문턱은 바깥 빛 (far 2)
+        if (n2.y > 0.5 && r.y < 0.01 && !refl) { s = 1; P.y = 0.0; far = kind > 2.5 ? 2.0 : 1.0; } else s = 5;   // 바깥으로 트인 곳의 문턱은 바깥 빛 (far 2)
       } else if (kind > 1.5) { s = 6; q = side ? vec2(P2.z, P2.y) : P2.xy; pw = length(P2 - ro) / length(rd) / max(abs(dot(normalize(rd), side ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 0.0, 1.0))), 0.25); }   // 화면 1px = 선의 매개변수만큼 (m), 비스듬하면 늘어난다
       else {                                                // 문 너머의 방: 먼 벽·바닥·천장
         float zf = -(uRoom.z + uRoom.w), tw = side ? (sg * (uRoom.x + uRoom.z + 4.2) - ro.x) / rd.x : (zf - ro.z) / rd.z;
