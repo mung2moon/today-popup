@@ -5,7 +5,7 @@
 // 벽·바닥·조명·벽 색·붓질과 둘레 액자의 수·배치·크기는 gallery-room.js 의 표에서 고른다 (설정의 Gallery 묶음). 고르면 'gallery-room' 이벤트로 알려 준다
 // 가운데 그림 둘레에는 할 일·재생 정보 판, 늘 걸어 둘 그림, 지난 곡 그림을 살롱식으로 건다 (gallery-salon.js)
 // 미리보기(브라우저): wall.html?theme=gallery&art=<그림 주소>&key=<아무 글자>&playing=0&wall=panel&floor=marble&light=dusk&paint=green&brush=oil&salon=nine
-//   그 밖의 고르기도 같은 이름으로: &temp=2700&level=high&layout=row&gap=wide&size=large&around=small&todo=off&pins=<그림>|<그림>&pinart=plain&frames=3808|3826&paint=custom&hex=%23445566
+//   그 밖의 고르기도 같은 이름으로: &temp=2700&level=high&layout=row&gap=wide&size=120&around=60&board=80&script=70&level=40&todo=off&pins=<그림>|<그림>&pinart=plain&frames=3808|3826&paint=custom&hex=%23445566
 (() => {
   const scene = document.querySelector('.scene.gallery');
   const root = document.documentElement;
@@ -1011,7 +1011,7 @@ void main() {
   // 가운데 액자 크기: 안쪽 넓이를 GT.area × 설정의 크기로 (액자 사진 1px 이 몇 m 인가). 테두리가 넓어 무리가 들 높이를 넘으면 줄인다
   function mainMpp(fr, band) {
     const [ox0, oy0, ox1, oy1] = fr.open;
-    return Math.min(Math.sqrt((GT.area * ROOM.find('size', sel.size).k) / ((ox1 - ox0) * (oy1 - oy0))), (band[1] - band[0]) / fr.h);
+    return Math.min(Math.sqrt((GT.area * ROOM.pct2(sel.size)) / ((ox1 - ox0) * (oy1 - oy0))), (band[1] - band[0]) / fr.h);
   }
   // 가운데 그림의 크기 (자리는 geometry 가 살롱 배치로 정한다)
   function layout(W, H, fr) {
@@ -1147,14 +1147,17 @@ void main() {
   const famOf = (f) => parseInt(f.file, 10);
   const sameFrames = (frames) => (sel.frame === 'same' && cover ? frames.filter((f) => famOf(f) === famOf(cover.frame)) : null);
   // 둘레에 걸 것과 고를 수 있는 액자. fs 가 있으면 모두 그 판들에서 고른다 (그림은 비율이 가장 가까운 판).
-  // 글 판은 설정에서 뺄 수 있고, 크기는 설정의 '둘레 크기' 를 곱한다 (글 판은 글씨가 읽혀야 해서 줄이지 않는다)
+  // 글 판은 설정에서 뺄 수 있다. 크기: 그림은 설정의 '둘레 크기', 글 판은 '판 글씨' 크기를 따른다 (글씨가 들 만큼).
+  // SPEC 의 비는 가운데 그림이 보통(100%)일 때의 것 — 가운데 크기를 바꿔도 둘레는 제 크기를 지키게 그만큼 나눈다
   function salonItems(frames, fs) {
     const tf = TEXT_FR.map((n) => frames.find((f) => f.file === n)).filter(Boolean);
     const text = (fs || (tf.length ? tf : frames)).map(optOf);
-    const ka = ROOM.find('around', sel.around).k, sized = (sp, k) => ({ ...sp, area: [sp.area[0] * k, sp.area[1] * k] });
+    const km = ROOM.pct2(sel.size), ka = ROOM.pct2(sel.around), ts = (sel.board || 100) / 100;
+    const sized = (sp, k, t = 1) => ({ ...sp, area: [sp.area[0] * k / km, sp.area[1] * k / km], maxRel: sp.maxRel.map((v) => v * Math.max(1, t) / Math.sqrt(km)),
+      ...(sp.minOpen ? { minOpen: sp.minOpen.map((v) => v * t) } : {}) });
     const out = [];
-    if (sel.todo !== 'off') out.push({ id: 'todo', ...sized(SPEC.todo, Math.max(1, ka)), opts: text });
-    if (sel.info !== 'off') out.push({ id: 'info', ...sized(SPEC.info, Math.max(1, ka)), opts: text });
+    if (sel.todo !== 'off') out.push({ id: 'todo', ...sized(SPEC.todo, ts * ts, ts), opts: text });
+    if (sel.info !== 'off') out.push({ id: 'info', ...sized(SPEC.info, ts * ts, ts), opts: text });
     aroundC.forEach((c, i) => out.push({ id: `r${i + 1}`, ...sized(SPEC[`r${i + 1}`] || SPEC.rN, ka), opts: [optOf(fs ? pickFrame(fs, c.r, hash(c.key)) : c.own)], c }));
     return out;
   }
@@ -1256,9 +1259,9 @@ void main() {
   // 판 한 장 (w×h px, 1m = P px). 캔버스 왼쪽 위가 그림 자리 왼쪽 위
   function drawBoard(id, w, h, P) {
     const c = document.createElement('canvas'); c.width = w; c.height = h;
-    const g = c.getContext('2d'), m = (v) => v * P, data = boardData(id);
+    const g = c.getContext('2d'), ts = (sel.board || 100) / 100, m = (v) => v * P * ts, data = boardData(id);   // 글씨·줄 간격은 설정의 글씨 크기만큼
     ground(g, w, h, BOARD.ground[id], id === 'todo' ? 11 : 23);
-    const pad = m(.075), inner = w - 2 * pad;
+    const pad = .075 * P, inner = w - 2 * pad;
     let y = m(.1);
     g.textBaseline = 'alphabetic';
     const head = (id === 'todo' ? 'To do' : data.state).toUpperCase();   // 넓은 대문자를 띄어 쓴다. 판이 좁으면 띄우기·너비·크기 순으로 줄여 한 줄에 넣는다
@@ -1272,7 +1275,7 @@ void main() {
     g.fillStyle = BOARD.rule; g.fillRect(pad, y, inner, Math.max(1, m(.004)));
     y += m(.05);
     if (id === 'todo') {
-      const items = data.items, lh = m(.115), bs = m(.05), tx = pad + m(.085), tw = inner - m(.085), bottom = h - m(.07);
+      const items = data.items, lh = m(.115), bs = m(.05), tx = pad + m(.085), tw = inner - m(.085), bottom = h - .07 * P;
       if (!items.length) { g.font = `italic ${m(.085)}px 'Instrument Serif', 'Pretendard Variable', serif`; g.fillStyle = BOARD.mute; g.fillText('Nothing to do yet', pad, y + m(.08)); }
       g.font = `450 ${m(.08)}px 'Pretendard Variable', sans-serif`;
       let shown = 0;
@@ -1292,7 +1295,7 @@ void main() {
       if (shown < items.length) { g.font = `600 ${m(.055)}px 'Pretendard Variable', sans-serif`; g.fillStyle = BOARD.mute; g.fillText(`+${items.length - shown} more`, tx, Math.min(bottom, y + m(.06))); }
     } else if (data.title) {
       // 미술관 작품 라벨처럼 위에서부터: 제목(기울인 세리프, 세 줄 안에 드는 가장 큰 크기), 가수, 앱·길이
-      const bottom = h - m(.07), meta = [data.app, data.dur].filter(Boolean).join('  ·  ');
+      const bottom = h - .07 * P, meta = [data.app, data.dur].filter(Boolean).join('  ·  ');
       const artF = `500 ${m(.068)}px 'Pretendard Variable', sans-serif`, serif = (sz) => `italic ${m(sz)}px 'Instrument Serif', 'Pretendard Variable', serif`;
       g.font = artF;
       let al = data.artist ? wrapLines(g, data.artist, inner, 2) : [];
@@ -1339,7 +1342,7 @@ void main() {
   async function ensureBoard(sl) {
     const aw = (sl.artR[2] - sl.artR[0]) * sl.fr.w * sl.mpp, ah = (sl.artR[3] - sl.artR[1]) * sl.fr.h * sl.mpp;   // 그림 자리 (m)
     const P = LAYER / Math.max(aw, ah), w = Math.max(8, Math.round(aw * P)), h = Math.max(8, Math.round(ah * P));
-    const st = boardStyle(), sig = JSON.stringify([w, h, boardData(sl.id), st.id]);
+    const st = boardStyle(), sig = JSON.stringify([w, h, boardData(sl.id), st.id, sel.board]);
     if (boards[sl.id]?.sig === sig) return boards[sl.id].tex;
     await Promise.all(['450 20px "Pretendard Variable"', '700 20px "Archivo Wide"', 'italic 20px "Instrument Serif"'].map((f) => document.fonts.load(f).catch(() => {})));
     const c = drawBoard(sl.id, w, h, P), tex = paintBoard(c, st);

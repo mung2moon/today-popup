@@ -368,9 +368,9 @@ void main() {
   }
 
   function lay() {                                  // 줄마다 기준점 (창 CSS px)
-    const { S, SH } = view(), capB = SIZE.big.cap * S, capS = SIZE.small.cap * S;
+    const { S: S0, SH } = view(), S = S0 * (sel.script || 100) / 100, capB = SIZE.big.cap * S, capS = SIZE.small.cap * S;   // 붓글씨 크기: 설정 (밑줄 높이는 그대로)
     const gx = Math.round(innerWidth / 2 - .25 * capB);
-    const bt = Math.round(GT.centre * SH - (GT.eye - GT.hang) * S - (BASE - GT.hang) * S);   // 벽의 BASE 높이가 화면에 오는 줄 (창은 화면 위 끝에 붙어 있다)
+    const bt = Math.round(GT.centre * SH - (GT.eye - GT.hang) * S0 - (BASE - GT.hang) * S0);   // 벽의 BASE 높이가 화면에 오는 줄 (창은 화면 위 끝에 붙어 있다)
     return { S, anchor: { time: [gx, bt], date: [gx + .32 * capB, bt - capB + capS], sky: [gx + .32 * capB, bt] } };
   }
   function paths(g, L) {

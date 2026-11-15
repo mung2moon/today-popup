@@ -248,7 +248,6 @@
 .lt-leaf { background: radial-gradient(circle at 30% 34%, #2b2a25 0 21%, transparent 23%), radial-gradient(circle at 68% 58%, #2b2a25 0 19%, transparent 21%), radial-gradient(circle at 38% 78%, #2b2a25 0 13%, transparent 15%), #e8d3a2 !important; }
 .lt-moon { background: linear-gradient(162deg, transparent 30%, #8fa5e6 30% 47%, transparent 47% 51%, #8fa5e6 51% 72%, transparent 72%), #14151f !important; }
 .lt-glass { background: conic-gradient(#d65a48 0 25%, #4f78d8 0 50%, #58b07c 0 75%, #e0b44a 0) !important; }
-.tp-auto { background: linear-gradient(90deg, #f0b46a, #f3e3c8 50%, #c3d6f2) !important; }
 /* 쓸 액자: 견본은 액자 사진 */
 .c-frames .chip i { border-radius: 5px; background-size: contain; background-repeat: no-repeat; box-shadow: none; }
 /* 벽 색 직접 고르기: 색상·채도·밝기 막대 */
@@ -257,6 +256,10 @@
 .bar input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 14px; border-radius: 99px; outline: none; box-shadow: inset 0 0 0 1px rgba(128, 128, 128, .3); }
 .bar input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; border-radius: 50%; background: #fff; border: 2px solid rgba(0, 0, 0, .55); box-shadow: 0 1px 4px rgba(0, 0, 0, .45); }
 .bar input[type="range"]:focus-visible::-webkit-slider-thumb { border-color: var(--set-ring); }
+.rrow > .bar { grid-template-columns: 64px 1fr; flex: 1; min-width: 0; }
+.bar .sv { font-variant-numeric: tabular-nums; color: var(--set-text, inherit); }
+.b-level input { background: linear-gradient(90deg, rgba(128,128,128,.35) 0 2.5%, #111 2.5%, #fff 100%); }
+.b-size input, .b-around input, .b-board input, .b-script input { background: rgba(128, 128, 128, .22); }
 .b-h input { background: linear-gradient(90deg, hsl(0 var(--s) var(--l)), hsl(60 var(--s) var(--l)), hsl(120 var(--s) var(--l)), hsl(180 var(--s) var(--l)), hsl(240 var(--s) var(--l)), hsl(300 var(--s) var(--l)), hsl(360 var(--s) var(--l))); }
 .b-s input { background: linear-gradient(90deg, hsl(var(--h) 0% var(--l)), hsl(var(--h) 100% var(--l))); }
 .b-l input { background: linear-gradient(90deg, hsl(var(--h) var(--s) 4%), hsl(var(--h) var(--s) 46%), hsl(var(--h) var(--s) 88%)); }

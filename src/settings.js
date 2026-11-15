@@ -77,11 +77,6 @@ function swatch(part, x) {
   if (part === 'wall' || part === 'floor') return `<i style="background-image:url(textures/gallery/${x.tex}.jpg)"></i>`;
   if (part === 'paint') return x.rgb ? `<i style="background:rgb(${x.rgb.map((v) => Math.round(255 * Math.min(1, v * 1.6) ** (1 / 2.2))).join(',')})"></i>` : `<i class="pt-custom" style="background:${cfg.gallery.hex}"></i>`;
   if (part === 'light') return `<i class="lt-${x.id}"></i>`;
-  if (part === 'temp') {             // 색온도: 그 빛의 색 (가장 밝은 채널을 1 로)
-    if (!x.k) return '<i class="tp-auto"></i>';
-    const c = ROOM.lamp({ light: 'spot', temp: x.id, level: 'normal' }).color, m = Math.max(...c);
-    return `<i style="background:rgb(${c.map((v) => Math.round(255 * (v / m) ** (1 / 2.2))).join(',')})"></i>`;
-  }
   return '';
 }
 const roomRow = ([part, label]) => `<div class="rrow"><b>${label}</b><div class="chips c-${part}" role="radiogroup" aria-label="${label}">${ROOM[part].map((x) =>
@@ -106,6 +101,18 @@ function hslRow() {
   return `<div class="rrow hsl"${cfg.gallery.paint === 'custom' ? '' : ' hidden'}><b>직접</b><div class="bars" style="--h:${h};--s:${s}%;--l:${l}%">
     ${bar('h', '색상', 0, 360, h)}${bar('s', '채도', 0, 100, s)}${bar('l', '밝기', 4, 88, l)}</div></div>`;
 }
+// 색온도·밝기 막대: 맨 왼쪽(0)이 자동. 색온도 막대는 그 빛의 색으로 칠한다
+const tempRGB = (K) => { const c = ROOM.lamp({ light: 'spot', temp: K, level: 0 }).color, m = Math.max(...c); return `rgb(${c.map((v) => Math.round(255 * (v / m) ** (1 / 2.2))).join(',')})`; };
+// 자동이 있는 막대는 맨 왼쪽 한 칸이 자동 (lo = min - step)
+const SLIDE = Object.fromEntries(Object.entries({ temp: ['색온도', 'K', '조명대로'], level: ['밝기', '%', '자동'], size: ['크기', '%'], around: ['크기', '%'], board: ['판 글씨', '%'], script: ['붓글씨', '%'] })
+  .map(([k, [name, unit, auto]]) => { const R = ROOM.SLIDE[k]; return [k, { name, auto, step: R.step, lo: R.auto ? R.min - R.step : R.min, hi: R.max, show: (v) => `${v}${unit}` }]; }));
+const slideText = (k, v) => (v > 0 ? SLIDE[k].show(v) : SLIDE[k].auto);
+function slideRow(k) {
+  const S = SLIDE[k], v = +cfg.gallery[k] || 0;
+  const bg = k === 'temp' ? ` style="background:linear-gradient(90deg, rgba(128,128,128,.35) 0 ${(100 * 100 / (S.hi - S.lo)).toFixed(1)}%, ${[1800, 2700, 3500, 4300, 5200, 6500].map((K) => tempRGB(K)).join(', ')})"` : '';
+  return `<div class="rrow"><b>${S.name}</b><label class="bar b-${k}"><span class="sv">${slideText(k, v)}</span><input type="range" min="${S.lo}" max="${S.hi}" step="${S.step}" value="${v > 0 ? v : S.lo}" data-slide="${k}" aria-label="${S.name}"${bg}></label></div>`;
+}
+
 // 쓸 액자: 여럿 고른다 (frames 가 비어 있으면 모두). 하나는 꼭 남긴다
 const framesOn = () => (cfg.gallery.frames.length ? cfg.gallery.frames.filter((f) => frameFams.includes(f)) : frameFams);
 function frameChips() {
@@ -131,17 +138,21 @@ function galleryBody() {
     </div>
     <div class="s-card rooms">
       <div class="s-cap"><b>조명</b><small>창빛은 벽과 바닥에 창 그림자를 떨어뜨립니다</small></div>
-      ${roomRows([['light', '조명'], ['temp', '색온도'], ['level', '밝기'], ['dim', '멈추면']])}
+      ${roomRows([['light', '조명']])}${slideRow('temp')}${slideRow('level')}${roomRows([['dim', '멈추면']])}
     </div>
     <div class="s-card rooms">
       <div class="s-cap"><b>가운데 그림</b><small>지금 듣는 곡</small></div>
-      ${roomRows([['brush', '붓질'], ['size', '크기'], ['grain', '필름 결']])}
+      ${roomRows([['brush', '붓질']])}${slideRow('size')}${roomRows([['grain', '필름 결']])}
     </div>
     <div class="s-card rooms">
       <div class="s-cap"><b>둘레 액자</b><small>자리가 모자라면 오래된 곡부터 빠집니다</small></div>
       ${roomRows([['layout', '배치'], ['gap', '틈'], ['vary', '바꾸기']])}
       <div class="rrow"><b>다시 걸기</b><div class="chips"><button class="chip" data-reshuffle>배치 새로 짜기</button></div></div>
-      ${roomRows([['salon', '지난 곡'], ['around', '크기'], ['todo', '할 일 판'], ['info', '재생 정보']])}
+      ${roomRows([['salon', '지난 곡']])}${slideRow('around')}${roomRows([['todo', '할 일 판'], ['info', '재생 정보']])}
+    </div>
+    <div class="s-card rooms">
+      <div class="s-cap"><b>글씨</b><small>할 일·재생 정보 판의 글씨와 벽 위의 붓글씨</small></div>
+      ${slideRow('board')}${slideRow('script')}
     </div>
     <div class="s-card rooms">
       <div class="s-cap"><b>액자</b><small>고른 액자 안에서 그림 비율에 맞는 것을 겁니다</small></div>
@@ -152,7 +163,7 @@ function galleryBody() {
       <div class="pinbox">${pinRows()}</div>
       ${roomRows([['pinart', '그리기']])}
     </div>
-    <small class="note">붓질의 '곡마다'는 곡 이름으로 하나를 골라 걸고, 그 밖의 것은 모든 곡을 그 붓질로 그립니다. 색온도의 '조명대로'는 조명마다 정해 둔 색입니다.
+    <small class="note">붓질의 '곡마다'는 곡 이름으로 하나를 골라 걸고, 그 밖의 것은 모든 곡을 그 붓질로 그립니다. 색온도·밝기 막대를 맨 왼쪽으로 두면 자동 — 조명마다 정해 둔 색·밝기입니다.
       늘 걸어 둘 그림은 인터넷 주소(http·https)나 이 PC 의 파일 경로를 적습니다. 인터넷 그림은 한 번 받아 일주일 동안 PC 에 둡니다.
       공간의 '벽'은 벽 한 장만 보는 처음 모습이고, 나머지는 옆벽·천장·문·창이 생깁니다 (문·창이 있으면 둘레 액자가 쓸 자리가 줄어듭니다). 창밖 하늘의 '자동'은 창빛 조명이면 그 빛에, 전등이면 지금 시각에 맞춥니다. 빛줄기는 창빛 조명에서만 보입니다.
       할 일 판·재생 정보를 '빼기'로 하면 그 자리 없이 배치를 다시 짭니다 (벽에서 Take down 으로 잠깐 내리는 것과 다릅니다).</small>`;
@@ -251,6 +262,14 @@ $('setPage').addEventListener('change', (e) => {
 $('setPage').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.dataset.k) e.target.blur(); });
 // Gallery 벽 색 막대: 움직이는 동안 견본을 바꾸고, 잠깐 멈추면 저장해 벽을 다시 칠한다
 $('setPage').addEventListener('input', (e) => {
+  const k = e.target.dataset.slide;
+  if (k) {                                       // 색온도·밝기 막대: 맨 왼쪽이면 0 (자동)
+    const v = +e.target.value, val = SLIDE[k].auto && v <= SLIDE[k].lo ? 0 : v;
+    cfg.gallery[k] = val;
+    e.target.parentElement.querySelector('.sv').textContent = slideText(k, val);
+    commit();
+    return;
+  }
   if (!e.target.dataset.hsl) return;
   const box = e.target.closest('.bars'), [h, s, l] = ['h', 's', 'l'].map((k) => +box.querySelector(`[data-hsl="${k}"]`).value);
   cfg.gallery.hex = hslToHex(h, s, l);

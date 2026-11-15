@@ -104,22 +104,24 @@ window.GALLERY_ROOM = (() => {
 
   // --- 2026-11-13 에 더한 고르기 ---
   // 조명 색온도 (K). auto 는 조명마다 정해 둔 색. 밝기는 색을 바꿔도 그대로다 (lamp)
-  const temp = [
-    { id: 'auto', name: '조명대로' },
-    { id: '2200', name: '촛불 2200K', k: 2200 },
-    { id: '2700', name: '전구 2700K', k: 2700 },
-    { id: '3000', name: '3000K', k: 3000 },
-    { id: '4000', name: '4000K', k: 4000 },
-    { id: '5000', name: '5000K', k: 5000 },
-    { id: '6500', name: '한낮 6500K', k: 6500 },
-  ];
-  // 조명 밝기: k 는 조명, amb 는 방 안을 도는 빛에 곱한다
-  const level = [
-    { id: 'normal', name: '보통', k: 1, amb: 1 },
-    { id: 'low', name: '어둡게', k: .62, amb: .7 },
-    { id: 'high', name: '밝게', k: 1.45, amb: 1.5 },
-  ];
-  // 음악이 멈추면 조명을 낮출까
+  // 색온도·밝기는 막대 (숫자). 0 이 자동 — 색온도는 조명마다 정해 둔 색, 밝기는 조명마다 정해 둔 밝기
+  // 막대로 고르는 값 (숫자). auto: 0 이 자동 — 색온도는 조명마다 정해 둔 색, 밝기는 조명마다 정해 둔 밝기. 아니면 def 가 처음 값
+  //  size: 가운데 그림, around: 둘레 액자, board: 할 일·재생 정보 판의 글씨, script: 위의 붓글씨 (모두 % , 길이 기준). old: 예전 고르기 값을 옮긴다
+  const SLIDE = {
+    temp: { min: 1800, max: 6500, step: 100, auto: true },
+    level: { min: 5, max: 200, step: 5, auto: true, old: { normal: 0, low: 62, high: 145 } },
+    size: { min: 25, max: 160, step: 5, def: 100, old: { normal: 100, small: 82, large: 116 } },
+    around: { min: 25, max: 160, step: 5, def: 100, old: { normal: 100, small: 84, large: 114 } },
+    board: { min: 40, max: 170, step: 5, def: 100 },
+    script: { min: 25, max: 150, step: 5, def: 100 },
+  };
+  function slideVal(k, v) {
+    const S = SLIDE[k];
+    if (S.old && v in S.old) v = S.old[v];
+    if (!(Number.isFinite(+v) && +v > 0)) return S.auto ? 0 : S.def;
+    return Math.min(S.max, Math.max(S.min, Math.round(+v)));
+  }
+  const pct2 = (v) => (v / 100) ** 2;           // 길이 % → 넓이 배율
   const dim = [{ id: 'on', name: '어둡게' }, { id: 'off', name: '그대로' }];
   // 바닥 반사: gloss·blur 에 곱한다
   const gloss = [
@@ -130,17 +132,6 @@ window.GALLERY_ROOM = (() => {
   // 필름 결
   const grain = [{ id: 'on', name: '켬' }, { id: 'off', name: '끔' }];
   // 가운데 그림 크기: 넓이에 곱한다 (자리가 모자라면 들어가는 만큼만 커진다)
-  const size = [
-    { id: 'normal', name: '보통', k: 1 },
-    { id: 'small', name: '작게', k: .68 },
-    { id: 'large', name: '크게', k: 1.35 },
-  ];
-  // 둘레 액자 크기: 넓이 범위에 곱한다. 글 판은 글씨가 읽혀야 해서 줄이지는 않는다
-  const around = [
-    { id: 'normal', name: '보통', k: 1 },
-    { id: 'small', name: '작게', k: .7 },
-    { id: 'large', name: '크게', k: 1.3 },
-  ];
   // 둘레 배치를 짜는 방식 (gallery-salon.js 의 style)
   const layout = [
     { id: 'mix', name: '자동' },
@@ -202,7 +193,7 @@ window.GALLERY_ROOM = (() => {
   const bench = [{ id: 'off', name: '없음' }, { id: 'on', name: '벤치' }];
   const haze = [{ id: 'off', name: '끔' }, { id: 'on', name: '켬' }];
 
-  const parts = { wall, floor, light, paint, brush, salon, frame, temp, level, dim, gloss, grain, size, around, layout, gap, vary, todo, info, pinart, space, sky, bench, haze };
+  const parts = { wall, floor, light, paint, brush, salon, frame, dim, gloss, grain, layout, gap, vary, todo, info, pinart, space, sky, bench, haze };
   const find = (part, id) => parts[part].find((x) => x.id === id) || parts[part].find((x) => x.def) || parts[part][0];
   const PIN_MAX = 6;
   const list = (v) => (Array.isArray(v) ? v : typeof v === 'string' ? v.split('|') : []).map((x) => String(x).trim()).filter(Boolean);
@@ -213,6 +204,7 @@ window.GALLERY_ROOM = (() => {
     out.pins = list(g?.pins).slice(0, PIN_MAX);
     out.frames = list(g?.frames);
     out.shuffle = Math.max(0, Math.floor(+g?.shuffle || 0));
+    for (const k in SLIDE) out[k] = slideVal(k, g?.[k]);
     return out;
   }
   const rad = (d) => (d * Math.PI) / 180;
@@ -242,11 +234,11 @@ window.GALLERY_ROOM = (() => {
   }
   // 고른 조명에 색온도·밝기를 입힌 것. 전등(핀·트랙)은 방 안을 도는 빛도 같이 물들고, 창빛의 그늘(하늘빛)은 그대로 둔다
   function lamp(sel) {
-    const l = find('light', sel.light), t = find('temp', sel.temp), lv = find('level', sel.level);
-    const out = { ...l, power: l.power * lv.k, ambient: l.ambient * lv.amb };
-    if (t.k) {
-      out.color = tempColor(t.k, l.color);
-      if (l.kind < 2) { const f = tempColor(t.k, l.fill); out.fill = l.fill.map((v, i) => .3 * v + .7 * f[i]); }
+    const l = find('light', sel.light), K = +sel.temp || 0, k = (+sel.level || 0) > 0 ? sel.level / 100 : 1;
+    const out = { ...l, power: l.power * k, ambient: l.ambient * Math.pow(k, .85) };   // 방 안을 도는 빛은 조금 덜 바뀐다
+    if (K > 0) {
+      out.color = tempColor(K, l.color);
+      if (l.kind < 2) { const f = tempColor(K, l.fill); out.fill = l.fill.map((v, i) => .3 * v + .7 * f[i]); }
     }
     return out;
   }
@@ -383,5 +375,5 @@ vec3 lightAt(vec3 P, out vec3 L) {
 `;
 
   const panoOf = (sel) => SKY[skyId(sel)].pano;
-  return { ...parts, parts, find, pick, panoOf, lamp, dimmed, paintRGB, lightWall, lightU, lightX, skyId, spaceU, glsl, PIN_MAX };
+  return { ...parts, parts, find, pick, panoOf, lamp, SLIDE, pct2, dimmed, paintRGB, lightWall, lightU, lightX, skyId, spaceU, glsl, PIN_MAX };
 })();
