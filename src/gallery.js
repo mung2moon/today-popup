@@ -572,10 +572,83 @@ float boxHit(vec3 ro, vec3 rd, vec3 lo, vec3 hi, float tmin, out vec3 n) {
   n = tn == mn.x ? vec3(-sign(rd.x), 0.0, 0.0) : tn == mn.y ? vec3(0.0, -sign(rd.y), 0.0) : vec3(0.0, 0.0, -sign(rd.z));
   return (tn > tf || tn < tmin) ? -1.0 : tn;
 }
-vec3 benchC(vec3 P, vec3 n, vec3 L, vec3 D) {   // 그림 앞의 벤치: 가죽 방석을 얹은 나무 몸통
-  vec3 alb = P.y > 0.335 ? vec3(0.04, 0.028, 0.022) * (0.85 + 0.3 * paneNoise(P.xz * 30.0)) : vec3(0.075, 0.046, 0.026) * (0.8 + 0.4 * paneNoise(vec2(P.x * 3.0, P.y * 60.0 + P.z * 60.0)));
-  if (n.y > 0.5) alb *= 1.0 - 0.35 * (1.0 - smoothstep(0.0, 0.012, abs(abs(P.x) - 0.3)));        // 방석 이음매
-  return alb * (D * max(dot(n, L), 0.0) + uAmb * 0.8 + bounce(P) + portal(P, n)) * (n.y < -0.5 ? 0.2 : 1.0);
+// 그림 앞의 벤치: 단추로 누빈 가죽 방석(가운데가 조금 부푼다)을 호두나무 틀에 얹었다. 다리 넷, H 자 가로대. 거리 함수로 그린다
+float sdRB(vec3 p, vec3 b, float r) { vec3 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0) - r; }
+vec2 benchSd(vec3 P) {                          // x: 거리 (m), y: 0 가죽 · 1 나무
+  vec3 p = P - vec3(0.0, 0.0, 2.9);
+  float bul = 0.016 * max(1.0 - p.x * p.x / 0.81, 0.0) * max(1.0 - p.z * p.z / 0.053, 0.0);
+  float cu = sdRB(p - vec3(0.0, 0.3975 + 0.5 * bul, 0.0), vec3(0.9, 0.0525 + 0.5 * bul, 0.23), 0.035);
+  float w = sdRB(p - vec3(0.0, 0.318, 0.0), vec3(0.86, 0.027, 0.2), 0.006);                       // 방석을 받는 틀
+  float tw = 0.021 + 0.013 * clamp(p.y / 0.29, 0.0, 1.0);                                          // 아래로 가늘어지는 다리
+  w = min(w, sdRB(vec3(abs(p.x) - 0.79, p.y - 0.146, abs(p.z) - 0.165), vec3(tw, 0.146, tw), 0.004));
+  w = min(w, sdRB(p - vec3(0.0, 0.085, 0.0), vec3(0.79, 0.013, 0.013), 0.004));                   // 가운데 가로대
+  w = min(w, sdRB(vec3(abs(p.x) - 0.79, p.y - 0.085, p.z), vec3(0.015, 0.013, 0.165), 0.004));      // 양 끝 가로대
+  return cu < w ? vec2(cu, 0.0) : vec2(w, 1.0);
+}
+// 선이 벤치에 닿는 곳 (rd 의 매개변수. 없으면 -1). 상자에 먼저 닿는 곳에서 시작해 거리 함수를 따라간다
+float benchHit(vec3 ro, vec3 rd, float tmin, out vec3 n, out float mat) {
+  vec3 nb; n = vec3(0.0, 1.0, 0.0); mat = 0.0;
+  float t0 = boxHit(ro, rd, vec3(-0.95, 0.0, 2.64), vec3(0.95, 0.48, 3.16), tmin, nb);
+  if (t0 < 0.0) {                                // 상자 안에서 출발 (바닥에 비친 상을 찍는 선)
+    vec3 a = ro + rd * max(tmin, 0.0);
+    if (any(lessThan(a, vec3(-0.95, 0.0, 2.64))) || any(greaterThan(a, vec3(0.95, 0.48, 3.16)))) return -1.0;
+    t0 = max(tmin, 0.0);
+  }
+  float L = length(rd); vec3 d = rd / L; float t = t0 * L, hit = -1.0;
+  for (int i = 0; i < 80; i++) {
+    vec3 x = ro + d * t; vec2 h = benchSd(x);
+    if (h.x < 0.0004 + 0.0004 * t) { hit = t; mat = h.y; break; }
+    t += h.x;
+    if (any(lessThan(x, vec3(-0.97, -0.02, 2.62))) || any(greaterThan(x, vec3(0.97, 0.5, 3.18)))) break;
+  }
+  if (hit < 0.0) return -1.0;
+  vec3 x = ro + d * hit; n = vec3(0.0);
+  for (int i = 0; i < 4; i++) {                  // 기울기 (네 점)
+    vec3 e = 0.5773 * (2.0 * vec3((((i + 3) >> 1) & 1), ((i >> 1) & 1), (i & 1)) - 1.0);
+    n += e * benchSd(x + e * 0.0006).x;
+  }
+  n = normalize(n);
+  return hit / L;
+}
+vec3 benchC(vec3 P, vec3 n, vec3 L, vec3 D, vec3 rd, float mat) {
+  vec3 p = P - vec3(0.0, 0.0, 2.9), V = -normalize(rd);
+  float ao = 1.0;
+  for (int i = 1; i <= 4; i++) { float h = 0.012 * float(i * i); ao -= (h - benchSd(P + n * h).x) * (0.9 / float(i * i)) / 0.012 * 0.12; }
+  ao = clamp(ao, 0.0, 1.0) * (0.35 + 0.65 * smoothstep(0.0, 0.12, P.y));      // 바닥 가까이는 어둡다
+  vec3 alb, Fs; float rough;
+  if (mat < 0.5) {                                // 가죽: 짙은 코냑색. 위는 마름모로 누비고 단추를 박았다
+    vec2 gu = abs(n.y) > 0.5 ? p.xz : abs(n.z) > 0.5 ? p.xy : p.zy;               // 면마다 그 면의 좌표로 (줄무늬가 안 생기게)
+    float g = paneNoise(gu * 70.0) * 0.55 + paneNoise(gu * 210.0 + 5.0) * 0.45;
+    alb = vec3(0.1, 0.046, 0.022) * (0.8 + 0.32 * g);
+    rough = 0.36; Fs = vec3(0.045);
+    if (n.y > 0.55 && abs(p.x) < 0.84 && abs(p.z) < 0.185) {
+      float a = p.x / 0.15 + p.z / 0.16 + 0.5, b = p.x / 0.15 - p.z / 0.16 + 0.5;
+      float la = abs(fract(0.5 * (a - 1.0) + 0.5) - 0.5) * 2.0, lb = abs(fract(0.5 * b + 0.5) - 0.5) * 2.0;   // 마름모 주름까지 (칸 단위)
+      float cr = min(la, lb), fade = smoothstep(0.84, 0.74, abs(p.x)) * smoothstep(0.185, 0.15, abs(p.z));
+      vec2 bA = vec2(floor((p.x + 0.75) / 0.3 + 0.5) * 0.3 - 0.75, -0.08), bB = vec2(floor((p.x + 0.6) / 0.3 + 0.5) * 0.3 - 0.6, 0.08);
+      vec2 dA = p.xz - bA, dB = p.xz - bB, db = dot(dA, dA) < dot(dB, dB) ? dA : dB;
+      float r = length(db);
+      n = normalize(n + fade * vec3(-db.x, 0.0, -db.y) / max(r, 1e-3) * 0.55 * exp(-r / 0.045));     // 단추 쪽으로 꺼진다
+      ao *= 1.0 - fade * (0.45 * exp(-cr / 0.05) + 0.5 * exp(-r / 0.014));
+      if (r < 0.009 && fade > 0.5) { alb = vec3(0.05, 0.026, 0.015); rough = 0.25; }                   // 가죽 싼 단추
+      ao *= 1.0 - fade * 0.15 * (1.0 - smoothstep(0.02, 0.07, r));
+    }
+    float pip = smoothstep(0.006, 0.0, abs(length(max(abs(p.xz) - vec2(0.9, 0.23) + 0.035, 0.0)) - 0.035) * step(0.405, P.y));
+    ao *= 1.0 - 0.2 * pip;                         // 위 가장자리의 테두리 솔기
+  } else {                                        // 호두나무: 길이 방향 결, 니스
+    vec3 gp = abs(n.x) > 0.6 ? vec3(p.z, p.y, p.x) : p;
+    float gr = paneNoise(vec2(gp.x * 6.0, (gp.y + gp.z) * 140.0 + paneNoise(gp.xz * 4.0) * 6.0));
+    alb = mix(vec3(0.075, 0.042, 0.022), vec3(0.04, 0.022, 0.012), smoothstep(0.35, 0.8, gr));
+    rough = 0.22; Fs = vec3(0.04);
+  }
+  vec3 H = normalize(L + V);
+  float nl = max(dot(n, L), 0.0), nh = max(dot(n, H), 0.0), nv = max(dot(n, V), 1e-3);
+  float a2 = rough * rough * rough * rough, dd = nh * nh * (a2 - 1.0) + 1.0;
+  vec3 F = Fs + (1.0 - Fs) * pow(1.0 - max(dot(H, V), 0.0), 5.0);
+  vec3 spec = F * a2 / (3.14159 * dd * dd) * 0.25 / max(nl * nv, 0.05) * nl;                       // GGX (가림은 대충)
+  vec3 amb = uAmb * 0.8 + bounce(P) + portal(P, n);
+  vec3 Fv = Fs + (1.0 - Fs) * pow(1.0 - nv, 5.0);
+  return (alb * (D * nl + amb * ao) + D * spec * ao + amb * Fv * ao * 0.6 * (1.0 - rough)) * (n.y < -0.5 ? 0.25 : 1.0);
 }
 
 // 선 하나가 방에서 만나는 것의 색. refl: 바닥에 비칠 상 (바닥 밑에 뒤집어 둔 카메라에서 위로 가는 선. 바닥은 없는 것으로 친다)
@@ -587,12 +660,9 @@ vec3 scene(vec3 ro, vec3 rd, bool refl) {
   if (uRoom.y > 0.0 && rd.y > 0.0) { float u = (uRoom.y - ro.y) / rd.y; if (u < t) { t = u; s = 2; } }
   if (uRoom.x > 0.0 && abs(rd.x) > 1e-6) { float u = (sign(rd.x) * uRoom.x - ro.x) / rd.x; if (u < t) { t = u; s = rd.x < 0.0 ? 3 : 4; } }
   vec3 P = ro + rd * t, N = vec3(0.0, 0.0, 1.0);
-  int s0;
+  int s0; float bmat = 0.0;
   if (uBench > 0.5) {
-    vec3 n1, n2;
-    float t1 = boxHit(ro, rd, vec3(-0.92, 0.33, 2.66), vec3(0.92, 0.45, 3.14), tmin, n1);     // 방석
-    float t2 = boxHit(ro, rd, vec3(-0.8, 0.0, 2.74), vec3(0.8, 0.33, 3.06), tmin, n2);        // 몸통
-    if (t2 > 0.0 && (t1 < 0.0 || t2 < t1)) { t1 = t2; n1 = n2; }
+    vec3 n1; float t1 = benchHit(ro, rd, tmin, n1, bmat);
     if (t1 > 0.0 && t1 < t) { t = t1; s = 9; P = ro + rd * t; N = n1; }
   }
   s0 = s; gOpKind = 0.0;
@@ -645,7 +715,7 @@ vec3 scene(vec3 ro, vec3 rd, bool refl) {
   }
   else if (s == 7) c = farWall(q, pic);
   else if (s == 8) c = uFarCol * uFarLight * 0.3;
-  else c = benchC(P, N, L, D);
+  else c = benchC(P, N, L, D, rd, bmat);
   if (uHaze > 0.0 && uKind == 2 && !refl) {                 // 창빛이 공기 속 먼지에 걸려 보이는 빛줄기
     vec3 acc = vec3(0.0);
     for (int i = 0; i < 8; i++) acc += pane(ro + rd * t * ((float(i) + hash(gFr + float(i) * 7.3)) / 8.0));
