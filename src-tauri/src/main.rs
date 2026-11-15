@@ -249,11 +249,12 @@ fn watch_outside(on: bool) {
 /// 창을 주 모니터 위쪽 가운데에 둔다. 크기는 논리 픽셀(CSS px).
 /// 숨김 상태에서는 작게 줄여 바탕화면 클릭을 덜 가로챈다.
 #[tauri::command]
-fn place(window: WebviewWindow, width: f64, height: f64) -> Result<(), String> {
+fn place(window: WebviewWindow, width: f64, height: f64, right: Option<bool>) -> Result<(), String> {
     let mon = window.primary_monitor().map_err(|e| e.to_string())?.ok_or("모니터 없음")?;
     let k = mon.scale_factor();
     let (w, h) = ((width * k).round() as i32, (height * k).round() as i32);
-    let x = mon.position().x + (mon.size().width as i32 - w) / 2;
+    // 보통은 화면 위 가운데. right 면 오른쪽 위 (설정 서랍)
+    let x = mon.position().x + if right.unwrap_or(false) { mon.size().width as i32 - w } else { (mon.size().width as i32 - w) / 2 };
     let hwnd = window.hwnd().map_err(|e| e.to_string())?;
     desktop::place(HWND(hwnd.0 as _), x, mon.position().y, w, h);
     Ok(())

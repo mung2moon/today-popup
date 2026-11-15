@@ -1,6 +1,6 @@
 /*
- * 설정 창. 패널 오른쪽 위의 '설정' 알약(또는 화면 구석 손잡이)에서 커지며 판이 된다 (clip-path 를 알약 모양에서 판 모양으로).
- * 판은 테마와 상관없이 560px 폭으로 무대 가운데에 뜨는 한 쪽짜리다 (테마를 바꿔도 크기가 그대로).
+ * 설정 창. 패널 오른쪽 위의 '설정' 알약(또는 화면 구석 손잡이)을 누르면 화면 오른쪽에서 서랍처럼 밀려 나온다 (가운데를 가리지 않게, 조금 비친다).
+ * 서랍은 테마와 상관없이 560px 폭, 작업 표시줄 위까지의 높이인 한 쪽짜리다 (테마를 바꿔도 크기가 그대로).
  * 곡선 위주: 둥근 판·둥근 묶음 카드·동그란 닫기 단추·알약 스위치와 알약 고르기·둥근 네모 타일.
  * 색·재질·글꼴과 곡선의 성격은 테마마다 아래 토큰으로 정한다. 알약 모양은 숨기기 알약(.tuck)과 같은 규칙을 그대로 받는다.
  */
@@ -77,20 +77,17 @@
 
 /* --- 판 -------------------------------------------------------------------- */
 .settings {
-  position: absolute; left: 50%; width: 560px; translate: -50% 0; top: -16px; height: var(--set-h); z-index: 5;
+  position: fixed; right: 16px; top: 16px; width: 560px; height: calc(100vh - 32px); z-index: 5;   /* 화면 오른쪽 서랍 (settings.js 의 SET_GAP) */
   display: grid; grid-template-columns: 1fr; grid-template-rows: auto 1fr;
-  background: var(--btn-bg, var(--set-bg)); color: var(--set-ink);
+  background: color-mix(in srgb, var(--set-bg) 78%, transparent); color: var(--set-ink);   /* 조금 비친다: 뒤가 바뀌는 것을 느낄 수 있게 */
   border: var(--set-border); border-radius: var(--set-r);
-  clip-path: var(--from, inset(0 round var(--set-r)));
-  transition: clip-path .42s var(--ease-in), background .3s var(--ease-in) .1s;
+  transform: translateX(calc(100% + 24px));
+  transition: transform .42s var(--ease-in);
 }
 .settings[hidden] { display: none; }
-.settings.on {
-  clip-path: inset(0 round var(--set-r)); background: var(--set-bg);
-  transition: clip-path .6s var(--ease-out), background .35s var(--ease-out);
-}
-/* 다 펼쳐지면 잘라 내기를 풀어 그림자를 보여준다 (잘라 내는 동안엔 그림자도 잘린다) */
-.settings.settled { clip-path: none; box-shadow: var(--set-shadow); transition: box-shadow .3s, background .35s var(--ease-out); }
+.settings.on { transform: none; transition: transform .55s var(--ease-out); }
+.settings.settled { box-shadow: var(--set-shadow); transition: box-shadow .3s; }
+.settings .s-card { background: color-mix(in srgb, var(--set-card) 72%, transparent); }
 
 .settings > * { opacity: 0; transition: opacity .12s; }
 .settings.on > * { opacity: 1; transition: opacity .3s var(--ease-out) .2s; }

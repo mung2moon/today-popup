@@ -306,12 +306,16 @@ const fullHeight = () => {
   more.style.setProperty('--more-max', `${moreMax()}px`);
   return openHeight() + more.offsetHeight;
 };
-const place = (width, height) => invoke('place', { width, height });
+// 창을 놓는다 (화면 위 가운데). 설정 서랍이 열려 있으면 늘 화면 오른쪽에 서랍 크기로 (다른 곳에서 창 크기를 다시 맞춰도)
+const place = (width, height) => {
+  const sw = window.settingsWidth?.() || 0;
+  return sw ? invoke('place', { width: sw, height: window.settingsHeight(), right: true }) : invoke('place', { width, height, right: false });
+};
 
 function fitWindow() {
   if (stage.classList.contains('hidden')) return;
   const h = expanded || stage.classList.contains('peeking') || stage.classList.contains('dragging') ? fullHeight() : openHeight();
-  place(Math.max(openW(), window.settingsWidth?.() || 0), Math.max(h, window.settingsHeight?.() || 0));   // 설정 창이 열려 있으면 그 크기까지
+  place(openW(), h);
 }
 
 // --- 열기·숨기기·펼치기 ---------------------------------------------------------

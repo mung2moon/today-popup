@@ -4,16 +4,15 @@
 // 바꾸는 즉시 config.json 에 저장하고 위젯·배경에 반영한다. 다시 켤 필요가 없다.
 const gear = $('gear');
 const sheet = $('settings');
+document.body.appendChild(sheet);   // 무대(가운데 정렬로 옮겨 놓은 상자) 밖으로: 서랍은 창 오른쪽에 붙는다
 let cfg = null;
 let setOpen = false;
 let saveTimer;
 
-// 창 크기: 판은 테마와 상관없이 같은 폭으로 무대 가운데에 뜬다. 높이 = 위 여백 24 + 판 높이 + 그림자 여유 (판이 패널 위로 16px 올라가 있다)
-const SET_W = 560;
-function settingsWidth() { return setOpen ? SET_W + 60 : 0; }
-function settingsHeight() {
-  return setOpen ? 24 - 16 + parseFloat(getComputedStyle(sheet).getPropertyValue('--set-h')) + 48 : 0;
-}
+// 창 크기: 설정은 화면 오른쪽에서 나오는 서랍 (폭 560 + 여백, 높이는 작업 표시줄 위까지). 가운데 벽이 가려지지 않아 바뀌는 것을 보며 고른다
+const SET_W = 560, SET_GAP = 16;
+function settingsWidth() { return setOpen ? SET_W + 2 * SET_GAP : 0; }
+function settingsHeight() { return setOpen ? screen.availHeight : 0; }
 
 const THEME_NAMES = [['livery', 'Livery 121'], ['court', 'Court'], ['gallery', 'Gallery'], ['viola', 'Viola'], ['', '돌아가며']];
 const NAME = Object.fromEntries(THEME_NAMES);
@@ -483,19 +482,14 @@ async function openSettings() {
   if (expanded || stage.classList.contains('peeking') || stage.classList.contains('dragging')) { resetSheet(); emptySheet(); }
   setOpen = true;
   stage.classList.add('setting');
-  await place(Math.max(openW(), settingsWidth()), Math.max(openHeight(), settingsHeight()));
+  await place(settingsWidth(), settingsHeight());
   await wait(30);
   moreOpen = false;
   renderSettings();
   $('setPage').scrollTop = 0;
-  // 알약 자리·모양에서 시작한다 (알약이 판 밖에 있으면 판 오른쪽 위 모서리에서)
+  // 화면 오른쪽 밖에서 밀려 들어온다
   sheet.classList.remove('on', 'settled');
   sheet.hidden = false;
-  const r = sheet.getBoundingClientRect();
-  const g = gear.getBoundingClientRect();
-  const gl = Math.min(Math.max(g.left, r.left), r.right - g.width), gt = Math.min(Math.max(g.top, r.top), r.bottom - g.height);
-  sheet.style.setProperty('--btn-bg', getComputedStyle(gear).backgroundColor);
-  sheet.style.setProperty('--from', `inset(${gt - r.top}px ${r.right - gl - g.width}px ${r.bottom - gt - g.height}px ${gl - r.left}px round ${g.height / 2}px)`);
   void sheet.offsetWidth;
   await frame();
   if (!setOpen) return;
