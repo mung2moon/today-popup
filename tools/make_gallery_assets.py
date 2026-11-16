@@ -384,8 +384,40 @@ def frames():
 # --- 창밖 사진 ---------------------------------------------------------------------------------------
 # Poly Haven(CC0) 야외 HDRI 의 원본 해상도 'Tonemapped JPG' (8192×4096) 에서 창으로 보이는 띠(지평선 아래 35°~위 55°)만 잘라
 # 8192×2048 JPEG 로. 화면에서 1.5배 남짓 늘어나 보인다 (2K 전체는 6배). 방의 빛 단위로 바꾸는 배율은 gallery-room.js 의 SKY 에 (k)
-PANOS = {'dawn': 'spruit_sunrise', 'day': 'symmetrical_garden_02', 'dusk': 'belfast_sunset', 'night': 'moonlit_golf'}
+PANOS = {'dawn': 'bryanston_park_sunrise', 'day': 'evening_meadow', 'dusk': 'sunset_meadow_path', 'night': 'dikhololo_night'}
 PANO_BAND = (55, -35)   # 위·아래 끝 (도)
+
+def pano_layers(band):
+    """창밖이 움직이게 하는 데 쓰는 판 둘 (4096×1024 띠에서).
+    하늘만 남긴 판: 하늘이 아닌 곳(나무·땅)을 둘레 하늘 색으로 메운 것 — 구름을 흘릴 때 나무 뒤에서도 하늘이 나온다.
+    가림판: R 하늘, G 바람에 흔들릴 것(풀·나무)의 흔들림 크기"""
+    rgb = np.asarray(band, np.float32) / 255; H, W, _ = rgb.shape
+    Y = rgb @ np.array([.299, .587, .114], np.float32)
+    hz = round(H * PANO_BAND[0] / (PANO_BAND[0] - PANO_BAND[1]))               # 지평선 줄
+    ref = ndi.gaussian_filter1d(np.median(Y[:H // 4], 0), 60, mode='wrap')     # 기둥마다 하늘 밝기
+    # 하늘: 그 기둥의 하늘 밝기에 가깝고(나무·땅은 어둡다) 지평선 조금 아래까지, 위 끝에서 이어진 것만
+    cand = Y > .62 * ref[None]
+    cand[hz + 12:] = False
+    lab, _ = ndi.label(np.concatenate([cand, cand[:, :8]], 1))                 # 좌우가 이어진 사진
+    sky = np.isin(lab, np.unique(lab[0][lab[0] > 0]))[:, :W]
+    sky = ndi.binary_fill_holes(sky | (np.arange(H)[:, None] < 4))
+    sky[hz + 12:] = False
+    known = ndi.binary_erosion(sky, iterations=2).astype(np.float32)
+    src = rgb * known[..., None]; fill = src.copy(); done = known > 0
+    for sg in (2, 4, 8, 16, 32, 64, 128, 256):                                 # 가까운 하늘부터 점점 넓게 흐려 메운다
+        num = np.stack([ndi.gaussian_filter(src[..., c], (sg, sg), mode=('nearest', 'wrap')) for c in range(3)], -1)
+        den = ndi.gaussian_filter(known, (sg, sg), mode=('nearest', 'wrap'))
+        ok = (den > .02) & ~done
+        fill[ok] = num[ok] / den[ok][:, None]; done |= ok
+    fill[~done] = fill[done].mean(0)
+    # 흔들릴 것: 하늘이 아닌 것 중 초록이거나 어두운 것 (벽돌·표지판·자갈길처럼 붉거나 밝은 회색은 뺀다). 지평선 위로 올라갈수록 크게
+    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    veg = ndi.binary_opening((~sky) & (((g >= r * .97) & (g >= b * .97)) | (Y < .22)), iterations=1)
+    up = np.clip((hz - np.arange(H)[:, None]) / (H * .08), 0, 1)
+    amp = ndi.gaussian_filter(veg.astype(np.float32) * (.3 + .7 * up), 2.5)
+    mask = np.stack([ndi.gaussian_filter(sky.astype(np.float32), .8), amp, np.zeros_like(amp)], -1)
+    u8 = lambda a: Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype(np.uint8))
+    return u8(fill), u8(mask)
 
 def panoramas():
     Image.MAX_IMAGE_PIXELS = None
@@ -396,6 +428,9 @@ def panoramas():
         y0, y1 = round(h * (90 - PANO_BAND[0]) / 180), round(h * (90 - PANO_BAND[1]) / 180)
         band = im.crop((0, y0, w, y1)).resize((8192, 2048), Image.LANCZOS)
         band.save(os.path.join(ROOT, f'sky-{name}.jpg'), quality=86, optimize=True)
+        fill, mask = pano_layers(band.resize((4096, 1024), Image.LANCZOS))
+        fill.save(os.path.join(ROOT, f'sky-{name}-fill.jpg'), quality=86, optimize=True)
+        mask.save(os.path.join(ROOT, f'sky-{name}-mask.jpg'), quality=90, optimize=True)
         sky = np.asarray(band.crop((0, 0, 8192, round(2048 * 50 / 90))), np.float32) / 255   # 하늘 띠 (5° 위까지)
         lum = (sky ** 2.2) @ np.array([.2126, .7152, .0722], np.float32)
         print(name, 'median sky lin', round(float(np.median(lum)), 4))

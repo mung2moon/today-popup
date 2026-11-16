@@ -234,6 +234,54 @@ void main() {
   const FS_COPY = `uniform sampler2D uSrc;
 void main() { o = texture(uSrc, v); }`;
 
+  // 창밖 (방 셰이더와 창밖만 그리는 셰이더가 같이 쓴다): 등장방형 사진의 띠 (지평선 위 55° ~ 아래 35°) 를 방향으로 읽는다 — 창마다, 보는 자리마다 다른 곳이 보인다.
+  // 움직임 (uTime): 풀·나무는 가림판(G)만큼 바람에 흔들리고, 하늘(R)은 두 장을 번갈아 밀며 섞어 구름이 끝없이 흐르는 것처럼 보인다 (제자리에서 uAnim.x 도 안에서만 움직인다)
+  const SKY_GLSL = `uniform sampler2D uPano, uFill, uMask;   // 사진, 나무·땅을 하늘 색으로 메운 판, 가림판 (R 하늘, G 흔들릴 것)
+uniform vec3 uPanoK;                     // 사진의 밝기 (방의 빛 단위로)
+uniform vec4 uAnim;                      // 구름이 흐르는 폭 (도), 주기 (초), 흔들림 (도), 별의 깜박임
+uniform float uPanoRot, uTime;
+const vec3 GLASS_TINT = vec3(0.84, 0.87, 0.86);
+float skyN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
+vec3 skyAny(vec2 u, float lod) {         // 하늘만: 하늘이 아닌 곳은 메운 판에서
+  return mix(textureLod(uFill, u, max(lod - 1.0, 0.0)).rgb, textureLod(uPano, u, lod).rgb, textureLod(uMask, u, 0.0).r);
+}
+vec3 skyC(vec3 d) {
+  d = normalize(d);
+  vec2 u = vec2(fract(0.5 + atan(d.x, -d.z) / 6.28318 + uPanoRot), clamp((acos(clamp(d.y, -1.0, 1.0)) / 3.14159 - 0.19444) * 2.0, 0.0005, 0.9995));
+  float lod = max(0.0, log2(1304.0 / uF)) + (uPass == 0 ? 1.0 : 0.0);   // 사진 1px 이 화면에서 몇 px 인가 (8192px 가 한 바퀴)
+  float t = uTime;
+  // 바람: 잎 무더기(0.4° 쯤)마다 박자가 다르고, 돌풍이 지나가며 세졌다 약해진다
+  vec2 cell = u * vec2(900.0, 225.0);
+  float n1 = skyN(cell), n2 = skyN(cell * 0.37 + 7.0), gust = 0.55 + 0.45 * sin(t * 0.31 + u.x * 31.0 + 2.0 * sin(t * 0.113));
+  vec2 sw = vec2(sin(t * 1.9 + n1 * 6.283) * 0.6 + sin(t * 3.3 + n2 * 6.283) * 0.4, 0.45 * sin(t * 2.4 + n2 * 6.283 + 1.3));
+  u += sw * (textureLod(uMask, u, 0.0).g * uAnim.z * gust) * vec2(1.0 / 360.0, 1.0 / 90.0);
+  vec3 c = textureLod(uPano, u, lod).rgb;
+  float m = textureLod(uMask, u, 0.0).r;
+  if (m > 0.003) {
+    float ph = fract(t / uAnim.y + 0.4 * skyN(u * vec2(28.0, 7.0)));           // 곳곳의 박자를 어긋나게 (한꺼번에 흐려졌다 또렷해지지 않게)
+    vec2 fv = vec2(uAnim.x / 360.0 * (0.35 + 0.65 * clamp(1.0 - u.y / 0.6111, 0.0, 1.0)), 0.0);   // 높은 구름일수록 많이 흐른다
+    vec3 sk = mix(skyAny(u - fv * (ph - 0.5), lod), skyAny(u - fv * (fract(ph + 0.5) - 0.5), lod), abs(2.0 * ph - 1.0));
+    if (uAnim.w > 0.0) {                                                          // 별: 둘레보다 밝은 점이 저마다 깜박인다
+      float h = hash(floor(u * vec2(2731.0, 683.0)));
+      sk *= 1.0 + uAnim.w * 0.6 * sin(t * (1.5 + 3.0 * h) + h * 40.0) * smoothstep(0.03, 0.2, luma(c) - luma(textureLod(uFill, u, 1.0).rgb));
+    }
+    c = mix(c, sk, m);
+  }
+  return lin(c) * uPanoK;
+}
+// 열린 곳·창 너머: 벽 밖 몇 m 는 이 방 바닥과 같은 돌을 깐 마당(바깥 빛을 받는다), 멀어질수록 사진의 땅으로 넘어간다
+vec3 outside(vec3 ro, vec3 d) {
+  vec3 c = skyC(d);
+  if (d.y >= 0.0) return c;
+  vec3 G = ro + d * (-ro.y / d.y);
+  float dw = max(uRoom.x > 0.0 ? abs(G.x) - uRoom.x - uRoom.z : -1e9, -G.z - uRoom.z);   // 벽 바깥 면에서 떨어진 거리
+  if (dw > 9.0) return c;
+  vec3 alb = lin(texture(uFloor, vec2(G.x / uTile + 0.5, G.z / uTile)).rgb) * uFloorTint * 0.85;
+  vec3 E = uSkyE * 0.3 * (0.55 + 0.45 * smoothstep(0.0, 1.2, dw)) + (uKind == 2 ? uLight * max(uLamp.y, 0.0) * 0.9 : vec3(0.0));
+  return mix(alb * E, c, smoothstep(3.0, 8.5, dw));
+}`;
+
   // 방: uPass 0 = 바닥에 비칠 상(바닥 밑에 뒤집어 둔 카메라, 반 해상도), 1 = 최종 그림
   const FS_ROOM = `precision highp sampler2DArray;
 uniform vec2 uRes, uFull;
@@ -253,11 +301,10 @@ uniform vec4 uRoom;                  // 옆벽까지 x (0 이면 없음), 천장
 uniform vec4 uOpA[2], uOpB[2];       // 뒤 벽의 문·창 둘: (x0, y0, x1, y1), (종류 0 없음·1 문·2 창, 아치, 0, 0)
 uniform vec4 uSdA[2], uSdB[2];       // 옆벽(0 왼쪽·1 오른쪽)에 되풀이되는 문·창: (첫 가운데 z, 폭, 아래 y, 위 y), (종류, 아치, 간격, 0)
 uniform vec4 uSkyL;                  // 천창: 반폭 x, z0, z1, 밝기 (0 이면 없음)
-uniform vec3 uSkyTop, uSkyHor, uSkyGlow, uSkyCloud, uSkyE, uFarCol, uFarLight;
+uniform vec3 uSkyE, uFarCol, uFarLight;   // 창으로 드는 하늘빛, 옆방의 벽 색·빛
 uniform vec2 uFarArt;                // 옆방 두 벽(왼쪽 문·오른쪽 문 너머)에 걸 그림: 걸린 액자 번호 (-1 이면 없음)   // 창밖 하늘 (위·지평선·지평선의 빛·구름), 창으로 드는 하늘빛, 문 너머 방의 벽 색·조명
-uniform float uStars, uBench, uHaze, uPanoRot;
-uniform vec3 uPanoK;                 // 창밖 사진의 밝기 (방의 빛 단위로), 돌림
-uniform sampler2D uPano;             // 창밖 사진 (등장방형 파노라마)
+uniform float uBench, uHaze;
+float gHole;                         // 이 화소가 창밖을 얼마나 비추나 (0~1). 최종 그림에서는 그만큼 뚫어 두고, 뒤에서 창밖만 따로 움직여 그린다 (FS_OUT)
 vec2 gFr;                            // 지금 화소 (최종 해상도 px, 위에서부터)
 vec4 gOpR; float gOpArch, gOpKind;   // 옆벽 화소에서 가장 가까운 문·창 (scene 이 정한다. 둘레 몰딩을 그린다)
 uniform sampler2D uWall, uWallN, uFloor, uFloorR, uRefl, uFr0, uArt0;
@@ -351,53 +398,63 @@ float revealHit(vec2 a, vec2 b, vec4 r, float arch, out vec2 n) {
   n = -g;
   return lo;
 }
-vec3 skyC(vec3 d) {            // 창밖 사진: 등장방형 파노라마의 띠 (지평선 위 55° ~ 아래 35°). 방향으로 읽는다 — 창마다, 보는 자리마다 다른 곳이 보인다
-  d = normalize(d);
-  vec2 u = vec2(fract(0.5 + atan(d.x, -d.z) / 6.28318 + uPanoRot), clamp((acos(clamp(d.y, -1.0, 1.0)) / 3.14159 - 0.19444) * 2.0, 0.0005, 0.9995));
-  float lod = max(0.0, log2(1304.0 / uF)) + (uPass == 0 ? 1.0 : 0.0);   // 사진 1px 이 화면에서 몇 px 인가 (8192px 가 한 바퀴)
-  return lin(textureLod(uPano, u, lod).rgb) * uPanoK;
+${SKY_GLSL}
+// 창 (유리를 낀 것): 벽 바깥 면 쪽에 끼운 나무 창. 두께가 있는 틀·창짝·창살을 거리 함수로 따라가 맞힌다 — 비스듬히 보면 옆면이 보인다.
+// 창 좌표 p = (벽 위 가로, 높이, 바깥 면에서 방 쪽으로 들어온 깊이 m). 유리는 깊이 5cm 에 있다
+float sdB2(vec2 p, vec2 b) { vec2 q = abs(p) - b; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0); }
+vec4 gWr; float gWarch;              // 지금 창이 난 곳
+float winSd(vec3 p) {
+  vec2 g; float e = -openSd(p.xy, gWr, gWarch, g);                              // 뚫린 곳 가장자리에서 안쪽으로
+  float d = max(e - 0.045, abs(p.z - 0.05) - 0.05);                              // 문틀: 폭 4.5cm, 깊이 10cm
+  d = min(d, sdB2(vec2(e - 0.068, p.z - 0.05), vec2(0.024, 0.028)) - 0.006);     // 창짝의 울거미 (둥글린 모)
+  float wd = gWr.z - gWr.x, top = gWarch > 0.5 && gWarch < 1.5 ? gWr.w - 0.5 * wd : gWr.w;   // 아치가 시작되는 높이
+  float nx = max(2.0, floor(wd / 0.5 + 0.5)), cx = wd / nx, ny = max(2.0, floor((top - gWr.y) / 0.62 + 0.5)), cy = (top - gWr.y) / ny;
+  float dv = abs((fract((p.x - gWr.x) / cx + 0.5) - 0.5) * cx);                  // 세로 살 (아치 속까지 올라간다)
+  float dh = p.y < top + 0.02 ? abs((fract((p.y - gWr.y) / cy + 0.5) - 0.5) * cy) : 9.0;   // 가로 살 (아치가 시작되는 줄까지)
+  if (gWarch > 1.5) { dv = abs(p.x - 0.5 * (gWr.x + gWr.z)); dh = abs(p.y - 0.5 * (gWr.y + gWr.w)); }   // 둥근 창은 열십자
+  return min(d, sdB2(vec2(min(dv, dh), p.z - 0.05), vec2(0.008, 0.018)) - 0.005);   // 창살: 폭 2.6cm, 깊이 4.6cm
 }
-// 열린 곳·창 너머: 벽 밖 몇 m 는 이 방 바닥과 같은 돌을 깐 마당(바깥 빛을 받는다), 멀어질수록 사진의 땅으로 넘어간다
-vec3 outside(vec3 ro, vec3 d) {
-  vec3 c = skyC(d);
-  if (d.y >= 0.0) return c;
-  vec3 G = ro + d * (-ro.y / d.y);
-  float dw = max(uRoom.x > 0.0 ? abs(G.x) - uRoom.x - uRoom.z : -1e9, -G.z - uRoom.z);   // 벽 바깥 면에서 떨어진 거리
-  if (dw > 9.0) return c;
-  vec2 tu = vec2(G.x / uTile + 0.5, G.z / uTile);
-  vec3 alb = lin(texture(uFloor, tu).rgb) * uFloorTint * 0.85;
-  vec3 E = uSkyE * 0.3 * (0.55 + 0.45 * smoothstep(0.0, 1.2, dw)) + (uKind == 2 ? uLight * max(uLamp.y, 0.0) * 0.9 : vec3(0.0));
-  return mix(alb * E, c, smoothstep(3.0, 8.5, dw));
-}
-// 창: 바깥 둘레를 따라 도는 창틀, 창살(가운데 세로 살, 아치가 시작되는 곳까지의 가로 살. 둥근 창은 열십자), 유리.
-// q: 창이 있는 면 위 자리, r·arch: 뚫린 곳, rd·Nw: 보는 방향·벽이 방을 보는 쪽, pw: 이 자리에서 화면 1px 의 크기 (m), view: 유리 너머 (일렁인 방향으로 읽은 것)
-vec3 glaze(vec2 q, vec4 r, float arch, vec3 rd, vec3 Nw, float pw, vec3 view) {
-  vec2 g; float sd = -openSd(q, r, arch, g);
-  float fw = 0.085, bw = 0.024, hw = 0.5 * (r.z - r.x), cx = 0.5 * (r.x + r.z);
-  float top = arch > 0.5 && arch < 1.5 ? r.w - hw : r.w;                     // 아치가 시작되는 높이
-  float n = max(2.0, floor((top - r.y) / 0.8)), cell = (top - r.y) / n;
-  float dv = abs(q.x - cx), dh = q.y < top + 0.5 * bw ? abs((fract((q.y - r.y) / cell + 0.5) - 0.5) * cell) : 9.0;
-  if (arch > 1.5) dh = abs(q.y - 0.5 * (r.y + r.w));
-  float db = min(dv, dh);
-  float mf = smoothstep(fw - pw, fw + pw, sd), mb = smoothstep(bw - pw, bw + pw, db);
-  vec3 paint = vec3(0.7, 0.6, 0.47);                                           // 흰 칠을 한 나무 틀
-  // 창틀: 바깥쪽 평평한 면 → 유리 쪽으로 기우는 몰딩. 유리에 닿는 쪽이 바깥 빛을 받고, 벽과 만나는 곳과 유리 턱은 그늘 줄
-  float u = clamp(sd / fw, 0.0, 1.0), bev = smoothstep(0.5, 1.0, u);
-  float step1 = smoothstep(0.32, 0.36, u) * (1.0 - smoothstep(0.36, 0.42, u));   // 몰딩의 턱 하나 (가는 빛줄)
-  vec3 frameC = paint * (uAmb * (1.0 - 0.3 * bev) + uSkyE * (0.05 + 0.32 * bev * bev + 0.12 * step1))
-              * (1.0 - 0.55 * exp(-sd / 0.008)) * (1.0 - 0.5 * exp(-(fw - sd) / 0.005)) * (1.0 - 0.25 * smoothstep(0.42, 0.46, u) * (1.0 - smoothstep(0.46, 0.55, u)));
-  // 창살: 둥근 단면. 가운데가 방 빛을, 양옆이 바깥 빛을 받는다
-  float t = clamp(db / bw, 0.0, 1.0);
-  vec3 barC = paint * (uAmb * (0.55 + 0.6 * sqrt(1.0 - t * t)) + uSkyE * 0.28 * smoothstep(0.5, 0.95, t)) * (1.0 - 0.45 * smoothstep(0.92, 1.0, t));
-  // 유리: 너머가 조금 어둡고, 방이 비친다 (스칠수록 많이), 먼지가 바깥 빛에 뜬다. 틀·살 둘레는 그늘
-  vec3 v = normalize(rd);
-  float F = 0.04 + 0.96 * pow(1.0 - abs(dot(v, Nw)), 5.0);
-  float dust = paneNoise(q * 11.0) * paneNoise(q * 2.3 + 4.0);
-  vec3 refl = (uWallCol * 2.2 + 0.25) * (uAmb + uSkyE * 0.06) * (0.8 + 0.4 * paneNoise(q * 0.9 + 2.0));
-  float sheen = smoothstep(0.0, 0.5, sin((q.x * 0.8 + q.y) * 1.7 + 1.3)) * 0.6 + 0.4;   // 방 쪽 밝은 곳이 비스듬히 비친다
-  vec3 glass = view * vec3(0.84, 0.87, 0.86) * (1.0 - F) + refl * (0.1 + F) * sheen + uSkyE * 0.035 * dust;
-  glass *= 1.0 - 0.3 * exp(-max(min(sd - fw, db - bw), 0.0) / 0.012);
-  return mix(sd < fw ? frameC : barC, glass, mf * mb);
+// 벽 안쪽 면의 qi 에서 바깥 면의 qo 로 가는 선 (길이 seg m) 이 창에서 만나는 것. 돌려주는 값: 틀·유리에 비친 것의 색 (선형, 가린 만큼 곱한 것), 가린 정도 (1 - 창밖이 비치는 정도)
+// Nw·Tw: 벽이 방을 보는 쪽·벽 위 가로, pw: 이 자리에서 화면 1px 의 크기 (m),
+// dk: 유리에 비친 것의 세기. 최종 그림은 창밖과 톤 매핑 뒤에 겹쳐지므로, 밝은 창밖 위에서 뿌옇게 뜨지 않게 창밖이 밝을수록 줄인다
+vec4 window(vec2 qi, vec2 qo, float seg, vec4 r, float arch, vec3 rd, vec3 Nw, vec3 Tw, float pw, float dk) {
+  float th = uRoom.z, t = 1.0 - 0.11 / th, dmin = 1e9, tm = t; bool hit = false;
+  gWr = r; gWarch = arch;
+  for (int i = 0; i < 44; i++) {
+    float d = winSd(vec3(mix(qi, qo, t), th * (1.0 - t)));
+    if (d < dmin) { dmin = d; tm = t; }
+    if (d < 0.0004) { hit = true; break; }
+    t += d / seg;
+    if (t > 1.0) break;
+  }
+  float cov = hit ? 1.0 : clamp(1.0 - dmin / pw, 0.0, 1.0);                       // 스쳐 지나간 선은 그만큼만 (가장자리가 계단지지 않게)
+  // 유리: 스칠수록 방이 비치고, 틀·살 둘레에 먼지가 끼어 바깥 빛에 뿌옇다
+  vec3 V = -normalize(rd);
+  vec2 qg = mix(qi, qo, 1.0 - 0.05 / th);
+  float F = 0.04 + 0.96 * pow(1.0 - abs(dot(V, Nw)), 5.0);
+  float grime = 0.2 * exp(-max(winSd(vec3(qg, 0.05)), 0.0) / 0.02) + 0.14 * paneNoise(qg * 2.6) * paneNoise(qg * 19.0);
+  vec3 room = (uWallCol * 2.2 + 0.25) * (uAmb + uSkyE * 0.05) * (0.75 + 0.5 * paneNoise(qg * 0.9 + 2.0));
+  float sheen = 0.4 + 0.6 * smoothstep(0.0, 0.5, sin((qg.x * 0.8 + qg.y) * 1.7 + 1.3));   // 방의 밝은 곳이 비스듬히 비친다
+  vec4 res = vec4((room * (F + 0.07) * sheen + uSkyE * 0.05 * grime) * dk, 1.0 - (1.0 - F) * (1.0 - 0.6 * grime));
+  if (cov <= 0.0) return res;
+  // 틀·살: 흰 칠을 한 나무. 방을 보는 면은 방의 빛, 옆면은 창밖의 빛을 받는다 (역광이라 앞은 어둡고 옆이 밝다)
+  vec3 p = vec3(mix(qi, qo, tm), th * (1.0 - tm)), n = vec3(0.0);
+  for (int i = 0; i < 4; i++) {
+    vec3 e = 0.5773 * (2.0 * vec3((((i + 3) >> 1) & 1), ((i >> 1) & 1), (i & 1)) - 1.0);
+    n += e * winSd(p + e * 0.0007);
+  }
+  n = normalize(n);
+  float ao = 1.0;
+  for (int i = 1; i <= 3; i++) { float h = 0.008 * float(i * i); ao -= (h - winSd(p + n * h)) / h * 0.22 / float(i); }
+  ao = clamp(ao, 0.25, 1.0);
+  vec3 Vl = vec3(dot(V, Tw), V.y, dot(V, Nw)), sunL = vec3(dot(uLamp, Tw), uLamp.y, dot(uLamp, Nw));
+  vec3 alb = vec3(0.74, 0.71, 0.64) * (0.92 + 0.16 * paneNoise(vec2(p.x + p.y, p.z + p.x - p.y) * 60.0));
+  vec3 skyR = uSkyE * 0.2;                                                        // 창밖의 밝기 어림
+  vec3 E = (mix(uAmb, vec3(luma(uAmb)), 0.6) * 1.3 + skyR * 0.12) * (0.5 + 0.5 * n.z) + skyR * (0.5 - 0.5 * n.z) * 1.6;   // 방 쪽 빛은 색을 덜고 (푸른 그늘빛에 틀이 파랗게 뜨지 않게), 창밖 빛이 조금 돌아 든다
+  if (uKind == 2 && sunL.z < 0.0) E += uLight * max(dot(n, sunL), 0.0) * 0.5;
+  vec3 R = reflect(-Vl, n);
+  vec3 spec = skyR * (0.04 + 0.96 * pow(1.0 - max(dot(n, Vl), 0.0), 5.0)) * smoothstep(0.05, -0.35, R.z) * 0.8;   // 반광 칠에 비친 하늘
+  return mix(res, vec4((alb * E + spec) * ao, 1.0), cov);
 }
 // 문·창·천창으로 드는 빛 (하늘빛, 옆방의 빛): 뚫린 곳마다 그 가운데에 놓인 넓은 광원 하나로 친다
 vec3 areaE(vec3 P, vec3 n, vec3 c, vec3 ns, float A, vec3 col) {
@@ -691,7 +748,7 @@ vec3 scene(vec3 ro, vec3 rd, bool refl) {
   }
   s0 = s; gOpKind = 0.0;
   float sg = s == 3 ? -1.0 : 1.0, k = 0.0, kind = 0.0, far = 0.0;
-  vec2 q = P.xy, pic = vec2(-99.0); vec4 r = vec4(0.0); float arch = 0.0, pw = 0.0;
+  vec2 q = P.xy, qi = P.xy, pic = vec2(-99.0); vec4 r = vec4(0.0); float arch = 0.0, pw = 0.0, seg = 1.0;
   if (s == 0 || s == 3 || s == 4) {                         // 벽의 문과 창: 지나가면 그 너머의 것으로 바꾼다
     bool side = s != 0; vec2 g, a2 = side ? vec2(P.z, P.y) : P.xy;
     if (side) {
@@ -708,7 +765,7 @@ vec3 scene(vec3 ro, vec3 rd, bool refl) {
       if (k < 1.0) {                                        // 벽 두께의 옆면. 문턱은 바닥이다
         P = mix(P, P2, k); N = side ? vec3(0.0, n2.y, n2.x) : vec3(n2, 0.0);
         if (n2.y > 0.5 && r.y < 0.01 && !refl) { s = 1; P.y = 0.0; far = kind > 2.5 ? 2.0 : 1.0; } else s = 5;   // 바깥으로 트인 곳의 문턱은 바깥 빛 (far 2)
-      } else if (kind > 1.5) { s = 6; q = side ? vec2(P2.z, P2.y) : P2.xy; pw = length(P2 - ro) / length(rd) / max(abs(dot(normalize(rd), side ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 0.0, 1.0))), 0.25); }   // 화면 1px = 선의 매개변수만큼 (m), 비스듬하면 늘어난다
+      } else if (kind > 1.5) { s = 6; q = side ? vec2(P2.z, P2.y) : P2.xy; qi = a2; seg = length(P2 - P); pw = length(P2 - ro) / length(rd) / max(abs(dot(normalize(rd), side ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 0.0, 1.0))), 0.25); }   // 화면 1px = 선의 매개변수만큼 (m), 비스듬하면 늘어난다
       else {                                                // 문 너머의 방: 먼 벽·바닥·천장
         float zf = -(uRoom.z + uRoom.w), tw = side ? (sg * (uRoom.x + uRoom.z + 4.2) - ro.x) / rd.x : (zf - ro.z) / rd.z;
         s = 7;
@@ -730,12 +787,12 @@ vec3 scene(vec3 ro, vec3 rd, bool refl) {
     if (back && uN > 0) c = framed(P.xy, c);
   }
   else if (s == 5) c = revealC(P, N, k, kind, L, D);
-  else if (s == 6) {                                        // 창·트인 곳 너머. 유리 너머는 칸마다 조금씩 일렁인다 (손으로 편 옛 유리)
-    bool gl = kind < 2.5;
+  else if (s == 6) {                                        // 창·트인 곳 너머. 최종 그림에서는 뚫어 두고 (gHole), 바닥에 비칠 상에는 지금의 창밖을 그려 넣는다
     vec3 Nw = s0 == 0 ? vec3(0.0, 0.0, 1.0) : vec3(-sg, 0.0, 0.0), Tw = s0 == 0 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 0.0, 1.0);
-    vec2 wob = gl ? (vec2(paneNoise(q * vec2(2.5, 7.0) + floor(q * vec2(1.6, 1.2)) * 3.7), paneNoise(q * vec2(7.0, 2.5) + 11.0)) - 0.5) * 0.006 : vec2(0.0);
-    c = outside(ro, normalize(rd) + Tw * wob.x + vec3(0.0, wob.y, 0.0));
-    if (gl) c = glaze(q, r, arch, rd, Nw, pw, c);
+    vec4 w = kind < 2.5 ? window(qi, q, seg, r, arch, rd, Nw, Tw, pw, refl ? 1.0 : 0.55 / (1.0 + 2.5 * luma(uSkyE))) : vec4(0.0);
+    c = w.rgb;
+    if (refl) c += (1.0 - w.a) * outside(ro, normalize(rd)) * (kind < 2.5 ? GLASS_TINT : vec3(1.0));
+    else gHole = 1.0 - w.a;
   }
   else if (s == 7) c = farWall(q, pic);
   else if (s == 8) c = uFarCol * uFarLight * 0.3;
@@ -756,6 +813,7 @@ void main() {
   // 카메라는 눈높이에서 벽을 똑바로 본다. 비칠 상(uPass 0)은 바닥 밑에 뒤집어 둔 카메라로 그려서, 바닥이 화면 줄 2·uYf − y 에서 읽는다
   // (벽 한 장일 때는 벽을 바닥선에서 접은 것과 같고, 옆벽·문 너머처럼 깊이가 다른 것도 제자리에 비친다)
   bool refl = uPass == 0;
+  gHole = 0.0;
   vec3 ro = vec3(0.0, refl ? -uEye : uEye, uDist);
   vec3 rd = vec3(fr.x - 0.5 * uFull.x, refl ? 2.0 * uYf - fr.y - uYh : uYh - fr.y, -uF);
   vec3 c = scene(ro, rd, refl);
@@ -764,6 +822,26 @@ void main() {
   c *= max(0.0, 1.0 - uVig * dot(e, e));
   c = pow(aces(c * uExpo), vec3(1.0 / 2.2));
   float n = mix(40.0, 215.0, hash(gl_FragCoord.xy + uSeed)) / 255.0;            // Court 와 같은 필름 결 (겹치기)
+  c = mix(c, mix(2.0 * c * n, 1.0 - 2.0 * (1.0 - c) * (1.0 - n), step(0.5, c)), uGrain);
+  o = vec4(c, max(1.0 - gHole, max(c.r, max(c.g, c.b))));   // 창밖이 비칠 곳은 그만큼 투명하게 (색은 이미 가린 만큼 곱한 것)
+}`;
+
+  // 창밖만 그린다: 최종 그림의 뚫린 곳 뒤에서 1초에 스무 번 남짓 다시 그린다 (구름이 흐르고 풀·나무가 흔들린다). 카메라·노출·필름 결은 방과 같게
+  const FS_OUT = `uniform vec2 uFull;
+uniform float uYh, uF, uEye, uDist, uTile, uExpo, uGrain, uVig, uSeed, uGlass;
+uniform vec3 uFloorTint, uSkyE, uLight, uLamp;
+uniform vec4 uRoom;
+uniform int uKind, uPass;
+uniform sampler2D uFloor;
+${SKY_GLSL}
+vec3 aces(vec3 x) { return clamp(x * (2.51 * x + 0.03) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
+void main() {
+  vec2 fr = vec2(gl_FragCoord.x, uFull.y - gl_FragCoord.y);
+  vec3 c = outside(vec3(0.0, uEye, uDist), normalize(vec3(fr.x - 0.5 * uFull.x, uYh - fr.y, -uF))) * mix(vec3(1.0), GLASS_TINT, uGlass);
+  vec2 e = (fr / uFull - vec2(0.5, 0.55)) * vec2(uFull.x / uFull.y, 1.0);
+  c *= max(0.0, 1.0 - uVig * dot(e, e));
+  c = pow(aces(c * uExpo), vec3(1.0 / 2.2));
+  float n = mix(40.0, 215.0, hash(gl_FragCoord.xy + uSeed)) / 255.0;
   c = mix(c, mix(2.0 * c * n, 1.0 - 2.0 * (1.0 - c) * (1.0 - n), step(0.5, c)), uGrain);
   o = vec4(c, 1.0);
 }`;
@@ -857,11 +935,13 @@ void main() {
   async function ensureGL() {
     if (gl) return;
     cv = document.createElement('canvas');
-    gl = cv.getContext('webgl2', { alpha: false, antialias: false, depth: false, preserveDrawingBuffer: true, powerPreference: 'low-power' });
+    cv.className = 'on live';                           // 창밖을 움직여 그리는 판으로도 쓴다: 맨 아래에 깔고, 최종 그림(뚫린 곳이 투명한 2D 캔버스)을 그 위에 얹는다
+    scene.prepend(cv);
+    gl = cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, preserveDrawingBuffer: true, powerPreference: 'low-power' });
     if (!gl || !gl.getExtension('EXT_color_buffer_float')) throw new Error('WebGL2 + float targets needed');
     ANISO = gl.getExtension('EXT_texture_filter_anisotropic');
     vao = gl.createVertexArray();
-    P = { prep: compile(FS_PREP), tensor: compile(FS_TENSOR), tblur: compile(FS_TBLUR), kuwa: compile(FS_KUWA), stroke: compile(FS_STROKE), dabs: compile(FS_DABS), finish: compile(FS_FINISH), copy: compile(FS_COPY), room: compile(FS_ROOM) };
+    P = { prep: compile(FS_PREP), tensor: compile(FS_TENSOR), tblur: compile(FS_TBLUR), kuwa: compile(FS_KUWA), stroke: compile(FS_STROKE), dabs: compile(FS_DABS), finish: compile(FS_FINISH), copy: compile(FS_COPY), room: compile(FS_ROOM), out: compile(FS_OUT) };
     const one = document.createElement('canvas'); one.width = one.height = 1;
     T = { none: imgTex(one, { wrap: gl.CLAMP_TO_EDGE }) };
     frArr = arrayTex(); artArr = arrayTex();
@@ -876,9 +956,9 @@ void main() {
     }
     const pn = ROOM.panoOf(sel);                       // 창밖 사진: 지금 하늘의 것 하나만 올려 둔다
     if (T.panoName !== pn) {
-      const a = await load(`${dir}${pn}.jpg`);
-      if (T.pano) gl.deleteTexture(T.pano);
-      Object.assign(T, { pano: imgTex(a, { aniso: 8 }), panoName: pn });
+      const [a, b, c] = await Promise.all([load(`${dir}${pn}.jpg`), load(`${dir}${pn}-fill.jpg`), load(`${dir}${pn}-mask.jpg`)]);
+      for (const k of ['pano', 'fill', 'mask']) if (T[k]) gl.deleteTexture(T[k]);
+      Object.assign(T, { pano: imgTex(a, { aniso: 8 }), fill: imgTex(b), mask: imgTex(c), panoName: pn });
     }
     if (T.floorName !== f.tex) {
       const [a, b] = await Promise.all([load(`${dir}${f.tex}.jpg`), load(`${dir}${f.tex}_rough.jpg`)]);
@@ -1403,7 +1483,7 @@ void main() {
       uDeco: { int: wl.deco || 0 }, uDecoP: wl.decoP || [0, 0, 0, 0],
       uTile: fl.tile, uCells: fl.cells, uFloorTint: fl.tint, uGloss: fl.gloss * gs.k, uF0: gs.f0, uBlurK: fl.blur * gs.blur,
       uExpo: li.exposure, uGrain: sel.grain === 'off' ? 0 : GT.grain, uVig: li.vignette, uSeed: Math.random() * 100,
-      uWall: T.wall, uWallN: T.wallN, uFloor: T.floor, uFloorR: T.floorR, uPano: T.pano,
+      uWall: T.wall, uWallN: T.wallN, uFloor: T.floor, uFloorR: T.floorR, uPano: T.pano, uFill: T.fill, uMask: T.mask, uTime: liveTime(),
     }, ROOM.lightX(li, G.lamps), ROOM.spaceU(sel, li, lit));
     skyWas = ROOM.skyId(sel);
     const col = (k, n) => ({ v: Array.from({ length: 9 }, (_, i) => list[i]?.[k] || Array(n).fill(0)).flat(), n });
@@ -1419,8 +1499,50 @@ void main() {
     const out = document.createElement('canvas'); out.width = W; out.height = H;
     out.getContext('2d').drawImage(cv, 0, 0);
     drop(half);
+    live = { u, W, H, rects: liveRects(W, H, L) };      // 같은 판에 바로 창밖을 다시 그려 둔다 (화면에는 이 둘이 겹쳐 보인다)
+    liveFrame(true);
+    liveKick();
     return out;
   }
+
+  // --- 창밖의 움직임: 창·트인 곳이 화면에서 차지하는 네모들만 1초에 스무 번 남짓 다시 그린다 (가려져 있거나 배터리면 쉰다) -----
+  let live = null, liveRaf = 0, liveAt = 0;
+  const liveTime = () => (performance.now() / 1000) % 7200;
+  function liveRects(W, H, L) {
+    const sp = ROOM.find('space', sel.space), th = sp.thick || .45, out = [];
+    const add = (xs, ys, zs) => {
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+      for (const X of xs) for (const Y of ys) for (const Z of zs) {
+        const d = Math.max(L.uDist - Z, .4), x = W / 2 + (X * L.uF) / d, y = L.uYh - ((Y - L.uEye) * L.uF) / d;
+        x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+      }
+      x0 = Math.max(0, Math.floor(x0) - 2); y0 = Math.max(0, Math.floor(y0) - 2); x1 = Math.min(W, Math.ceil(x1) + 2); y1 = Math.min(H, Math.ceil(y1) + 2);
+      if (x1 > x0 && y1 > y0) out.push([x0, y0, x1, y1]);
+    };
+    for (const o of sp.open || []) if (o && o[4] >= 2) add([o[0], o[2]], [o[1], o[3]], [0, -th]);
+    (sp.sides || []).forEach((o, i) => {
+      if (!o || o[4] < 2) return;
+      const sg = i ? 1 : -1;
+      for (let zc = o[0], k = 0; zc - o[1] / 2 < L.uDist - .4 && k < 8; zc += o[6], k++) add([sg * sp.side, sg * (sp.side + th)], [o[2], o[3]], [zc - o[1] / 2, zc + o[1] / 2]);
+    });
+    return out;
+  }
+  function liveFrame(full) {
+    if (!gl || !live) return;
+    const u = Object.assign({}, live.u, { uTime: liveTime() });
+    if (full) { gl.disable(gl.SCISSOR_TEST); run(P.out, null, u); return; }
+    gl.enable(gl.SCISSOR_TEST);
+    for (const [x0, y0, x1, y1] of live.rects) { gl.scissor(x0, live.H - y1, x1 - x0, y1 - y0); run(P.out, null, u); }
+    gl.disable(gl.SCISSOR_TEST);
+  }
+  function liveLoop(ts) {
+    liveRaf = 0;
+    if (!gl || !live || !live.rects.length || !active()) return;
+    const b = document.body.classList;
+    if (!busy && !b.contains('paused') && !b.contains('battery') && ts - liveAt > 45) { liveAt = ts; liveFrame(false); }
+    liveRaf = requestAnimationFrame(liveLoop);
+  }
+  const liveKick = () => { if (!liveRaf) liveRaf = requestAnimationFrame(liveLoop); };
 
   // --- 언제 그리나: 테마가 gallery 일 때, 곡·재생 상태·화면 크기가 바뀌면. 화면이 가려져 있으면 다시 보일 때 --------------
 
@@ -1464,7 +1586,7 @@ void main() {
   }
   // 새 그림을 위에 올려 서서히 나타나게 하고, 아래 그림은 다 덮인 뒤 메모리째 버린다
   function show(c) {
-    const old = [...scene.querySelectorAll('canvas')];
+    const old = [...scene.querySelectorAll('canvas:not(.live)')];
     scene.append(c);
     requestAnimationFrame(() => requestAnimationFrame(() => c.classList.add('on')));
     setTimeout(() => old.forEach((x) => { x.remove(); x.width = x.height = 0; }), 1600);
@@ -1474,7 +1596,7 @@ void main() {
     if (active() || !gl) return;
     scene.querySelectorAll('canvas').forEach((c) => { c.remove(); c.width = c.height = 0; });
     gl.getExtension('WEBGL_lose_context')?.loseContext();
-    gl = null; cv.width = cv.height = 0; cv = null; art = null; frameTex = null; T = {};
+    gl = null; cv.width = cv.height = 0; cv = null; live = null; art = null; frameTex = null; T = {};
     frameTexes.clear(); boards = {}; recentArt.clear(); frArr = artArr = layerFb = null;   // 텍스처는 벽·바닥 그림과 함께 GL 과 같이 사라진다
   }
 

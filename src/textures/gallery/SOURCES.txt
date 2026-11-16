@@ -7,10 +7,11 @@ wall-silk.jpg, _n.jpg       Poly Haven quatrefoil_jacquard_fabric (colormass, Ri
 floor-parquet.jpg, _rough   Poly Haven herringbone_parquet (Jenelle van Heerden, Sergej Majboroda)
 floor-marble.jpg, _rough    Poly Haven floor_tiles_06 (Rob Tuytel)
 
-sky-dawn.jpg                Poly Haven spruit_sunrise (Greg Zaal)          — 창밖 사진 (Tonemapped JPG 8K 에서 위 55°~아래 35° 띠를 8192×2048 로)
-sky-day.jpg                 Poly Haven symmetrical_garden_02 (Dimitrios Savva, Jarod Guest)
-sky-dusk.jpg                Poly Haven belfast_sunset (Greg Zaal, Dimitrios Savva)
-sky-night.jpg               Poly Haven moonlit_golf (Greg Zaal)
+sky-dawn.jpg                Poly Haven bryanston_park_sunrise (Dario Barresi)   — 창밖 사진 (Tonemapped JPG 8K 에서 위 55°~아래 35° 띠를 8192×2048 로)
+sky-day.jpg                 Poly Haven evening_meadow (Alexander Scholten)
+sky-dusk.jpg                Poly Haven sunset_meadow_path (Elvis Posa)
+sky-night.jpg               Poly Haven dikhololo_night (Greg Zaal)
+sky-*-fill.jpg, -mask.jpg   위 사진에서 만든 것: 나무·땅을 하늘 색으로 메운 판, 가림판 (R 하늘, G 흔들릴 풀·나무) — 창밖을 움직이는 데 쓴다
 
 frames/ — The Metropolitan Museum of Art, Open Access (CC0). 흑백 사진은 금박/흑단 색으로 옮겼고, -w 판은 장식 띠를 이어 붙여 넓힌 것
 459507   Frame, ca. 1680–1700 — Robert Lehman Collection  https://www.metmuseum.org/art/collection/search/459507

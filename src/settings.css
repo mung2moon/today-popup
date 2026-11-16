@@ -79,7 +79,7 @@
 .settings {
   position: fixed; right: 16px; top: 16px; width: 560px; height: calc(100vh - 32px); z-index: 5;   /* 화면 오른쪽 서랍 (settings.js 의 SET_GAP) */
   display: grid; grid-template-columns: 1fr; grid-template-rows: auto 1fr;
-  background: color-mix(in srgb, var(--set-bg) 52%, transparent); color: var(--set-ink);   /* 비친다: 뒤가 바뀌는 것을 보며 고르게. 카드가 겹친 곳은 약 65% */
+  background: color-mix(in srgb, var(--set-bg) 34%, transparent); color: var(--set-ink);   /* 비친다: 뒤가 바뀌는 것을 보며 고르게. 카드가 겹친 곳은 약 45% */
   border: var(--set-border); border-radius: var(--set-r);
   transform: translateX(calc(100% + 24px));
   transition: transform .42s var(--ease-in);
@@ -87,7 +87,7 @@
 .settings[hidden] { display: none; }
 .settings.on { transform: none; transition: transform .55s var(--ease-out); }
 .settings.settled { box-shadow: var(--set-shadow); transition: box-shadow .3s; }
-.settings .s-card { background: color-mix(in srgb, var(--set-card) 28%, transparent); }
+.settings .s-card { background: color-mix(in srgb, var(--set-card) 16%, transparent); }
 
 .settings > * { opacity: 0; transition: opacity .12s; }
 .settings.on > * { opacity: 1; transition: opacity .3s var(--ease-out) .2s; }
