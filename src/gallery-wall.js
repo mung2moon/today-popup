@@ -587,7 +587,7 @@ void main() {
     gl.uniform3fv(u.uDeep, DEEP); gl.uniform3fv(u.uLite, LITE);
     gl.uniform1f(u.uS, S); gl.uniform1f(u.uYh, Yh); gl.uniform1f(u.uEye, GT.eye); gl.uniform1f(u.uDist, GT.dist);
     gl.uniform1f(u.uVig, li.vignette); gl.uniform1f(u.uExpo, li.exposure); gl.uniform1f(u.uGrain, sel.grain === 'off' ? 0 : GT.grain);
-    for (const [k, v] of Object.entries({ ...ROOM.lightU(li, lv, mainAt || GT.hang), ...ROOM.lightX(li, lamps) })) {   // 가운데 그림을 겨눈 조명과 둘레 액자의 핀 조명 (바탕과 같은 빛)
+    for (const [k, v] of Object.entries({ ...ROOM.lightU(li, lv, mainAt || GT.hang, sel), ...ROOM.lightX(li, lamps) })) {   // 가운데 그림을 겨눈 조명과 둘레 액자의 핀 조명 (바탕과 같은 빛)
       if (u[k] == null) continue;
       if (typeof v === 'number') gl.uniform1f(u[k], v);
       else if ('int' in v) gl.uniform1i(u[k], v.int);

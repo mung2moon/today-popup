@@ -239,7 +239,7 @@ void main() { o = texture(uSrc, v); }`;
   const SKY_GLSL = `uniform sampler2D uPano, uFill, uMask;   // 사진, 나무·땅을 하늘 색으로 메운 판, 가림판 (R 하늘, G 흔들릴 것)
 uniform vec3 uPanoK;                     // 사진의 밝기 (방의 빛 단위로)
 uniform vec4 uAnim;                      // 구름이 흐르는 폭 (도), 주기 (초), 흔들림 (도), 별의 깜박임
-uniform float uPanoRot, uTime;
+uniform float uPanoRot, uPanoZ, uTime;   // 돌림, 넓혀 보기 (창 하나에 사진이 몇 배 넓게 담기나)
 const vec3 GLASS_TINT = vec3(0.84, 0.87, 0.86);
 float skyN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
@@ -248,8 +248,10 @@ vec3 skyAny(vec2 u, float lod) {         // 하늘만: 하늘이 아닌 곳은 �
 }
 vec3 skyC(vec3 d) {
   d = normalize(d);
-  vec2 u = vec2(fract(0.5 + atan(d.x, -d.z) / 6.28318 + uPanoRot), clamp((acos(clamp(d.y, -1.0, 1.0)) / 3.14159 - 0.19444) * 2.0, 0.0005, 0.9995));
-  float lod = max(0.0, log2(1304.0 / uF)) + (uPass == 0 ? 1.0 : 0.0);   // 사진 1px 이 화면에서 몇 px 인가 (8192px 가 한 바퀴)
+  // 넓혀 보기: 창은 눈에서 멀고 작아 사진의 10° 남짓만 보인다. 방향의 각을 uPanoZ 배로 벌려 유명한 곳이 한눈에 들게 한다 (멀리 있는 풍경처럼 작아진다)
+  float el = clamp(asin(clamp(d.y, -1.0, 1.0)) * uPanoZ, -1.5, 1.5);
+  vec2 u = vec2(fract(0.5 + atan(d.x, -d.z) * uPanoZ / 6.28318 + uPanoRot), clamp((0.5 - el / 3.14159 - 0.19444) * 2.0, 0.0005, 0.9995));
+  float lod = max(0.0, log2(1304.0 * uPanoZ / uF)) + (uPass == 0 ? 1.0 : 0.0);   // 사진 1px 이 화면에서 몇 px 인가 (8192px 가 한 바퀴)
   float t = uTime;
   // 바람: 잎 무더기(0.4° 쯤)마다 박자가 다르고, 돌풍이 지나가며 세졌다 약해진다
   vec2 cell = u * vec2(900.0, 225.0);
@@ -379,15 +381,6 @@ void wallDeco(vec2 p, out float k, out vec2 dn) {
 }
 
 // --- 공간: 문·창 ------------------------------------------------------------
-float openSd(vec2 q, vec4 r, float arch, out vec2 g) {   // 뚫린 곳의 테두리까지 (안쪽 −). g: 테두리에서 바깥을 보는 방향. 아치는 위가 반원
-  vec2 c = vec2(0.5 * (r.x + r.z), 0.5 * (r.y + r.w)), hf = vec2(0.5 * (r.z - r.x), 0.5 * (r.w - r.y));
-  float yc = r.w - hf.x;
-  if (arch > 0.5 && q.y > yc) { vec2 d = q - vec2(c.x, yc); float l = length(d); g = d / max(l, 1e-4); return l - hf.x; }
-  vec2 d = abs(q - c) - hf;
-  if (arch > 0.5) d.y = r.y - q.y;
-  g = d.x > d.y ? vec2(sign(q.x - c.x), 0.0) : vec2(0.0, sign(q.y - c.y));
-  return max(d.x, d.y);
-}
 // 벽 두께를 지나는 선분 a→b (벽 좌표) 가 문설주·턱에 닿는 자리 (0~1. 1 이면 그대로 지나간다). n: 닿은 면이 보는 쪽
 float revealHit(vec2 a, vec2 b, vec4 r, float arch, out vec2 n) {
   vec2 g; n = vec2(0.0);
@@ -623,7 +616,7 @@ vec3 farWall(vec2 q, vec2 pic) {
   return c;
 }
 vec3 revealC(vec3 P, vec3 n, float k, float kind, vec3 L, vec3 D) {      // 벽 두께의 옆면 (문설주·창턱): 방의 빛 + 바깥에서 드는 빛, 미장 결, 두 모서리의 그늘
-  vec3 beyond = kind > 1.5 ? uSkyE * 1.5 : uFarLight * uFarCol * 1.3;
+  vec3 beyond = kind > 1.5 ? uSkyE * 0.55 : uFarLight * uFarCol * 1.3;   // 창 둘레의 벽 두께: 하늘빛을 받되 창보다 눈에 띄지 않게
   vec2 tu = (abs(n.y) > 0.5 ? P.xz : vec2(P.x + P.z, P.y)) / uWallTile.x + 0.17;
   float det = texture(uWall, tu).r;
   vec3 alb = kind < 1.5 ? trimCol() * (1.0 + (det - 0.5) * 0.3) : uWallCol * (1.0 + (det - 0.5) * 2.4 * uPlaster);   // 문은 칠한 문설주, 창은 미장
@@ -1477,7 +1470,7 @@ void main() {
   function room(W, H, lit, G, list) {
     const L = G.L;
     const wl = ROOM.find('wall', sel.wall), fl = ROOM.find('floor', sel.floor), li = ROOM.lamp(sel), gs = ROOM.find('gloss', sel.gloss);
-    const u = Object.assign({}, L, ROOM.lightU(li, lit, G.mainAt), {
+    const u = Object.assign({}, L, ROOM.lightU(li, lit, G.mainAt, sel), {
       uFull: [W, H], uShadow: li.shadow, uSoft: li.soft,
       uWallCol: ROOM.paintRGB(sel), uWallTile: [...wl.tile, ...wl.off], uWallOne: wl.one, uBump: wl.bump, uPlaster: wl.plaster,
       uDeco: { int: wl.deco || 0 }, uDecoP: wl.decoP || [0, 0, 0, 0],

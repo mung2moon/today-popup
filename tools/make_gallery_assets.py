@@ -384,7 +384,8 @@ def frames():
 # --- 창밖 사진 ---------------------------------------------------------------------------------------
 # Poly Haven(CC0) 야외 HDRI 의 원본 해상도 'Tonemapped JPG' (8192×4096) 에서 창으로 보이는 띠(지평선 아래 35°~위 55°)만 잘라
 # 8192×2048 JPEG 로. 화면에서 1.5배 남짓 늘어나 보인다 (2K 전체는 6배). 방의 빛 단위로 바꾸는 배율은 gallery-room.js 의 SKY 에 (k)
-PANOS = {'dawn': 'bryanston_park_sunrise', 'day': 'evening_meadow', 'dusk': 'sunset_meadow_path', 'night': 'dikhololo_night'}
+# 유명한 곳으로 (2026-11-25): 새벽 베네치아 산마르코 소광장의 해돋이, 낮 로마 콜로세움, 노을 베네치아 석호의 해넘이, 밤 바티칸 성 베드로 광장
+PANOS = {'dawn': 'venice_sunrise', 'day': 'colosseum', 'dusk': 'venice_sunset', 'night': 'st_peters_square_night'}
 PANO_BAND = (55, -35)   # 위·아래 끝 (도)
 
 def pano_layers(band):
@@ -410,9 +411,9 @@ def pano_layers(band):
         ok = (den > .02) & ~done
         fill[ok] = num[ok] / den[ok][:, None]; done |= ok
     fill[~done] = fill[done].mean(0)
-    # 흔들릴 것: 하늘이 아닌 것 중 초록이거나 어두운 것 (벽돌·표지판·자갈길처럼 붉거나 밝은 회색은 뺀다). 지평선 위로 올라갈수록 크게
+    # 흔들릴 것: 하늘이 아닌 것 중 뚜렷이 초록인 것 (잎). 건물·돌·그늘은 흔들리면 안 되니 어둡다고 넣지 않는다. 지평선 위로 올라갈수록 크게
     r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
-    veg = ndi.binary_opening((~sky) & (((g >= r * .97) & (g >= b * .97)) | (Y < .22)), iterations=1)
+    veg = ndi.binary_opening((~sky) & (g - np.maximum(r, b) > .02) & (Y < .75), iterations=1)
     up = np.clip((hz - np.arange(H)[:, None]) / (H * .08), 0, 1)
     amp = ndi.gaussian_filter(veg.astype(np.float32) * (.3 + .7 * up), 2.5)
     mask = np.stack([ndi.gaussian_filter(sky.astype(np.float32), .8), amp, np.zeros_like(amp)], -1)
