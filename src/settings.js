@@ -14,7 +14,7 @@ const SET_W = 560, SET_GAP = 16;
 function settingsWidth() { return setOpen ? SET_W + 2 * SET_GAP : 0; }
 function settingsHeight() { return setOpen ? screen.availHeight : 0; }
 
-const THEME_NAMES = [['livery', 'Livery 121'], ['court', 'Court'], ['gallery', 'Gallery'], ['viola', 'Viola'], ['', '돌아가며']];
+const THEME_NAMES = [['livery', 'Livery 121'], ['court', 'Court'], ['gallery', 'Gallery'], ['viola', 'Viola'], ['satellite', 'Satellite'], ['', '돌아가며']];
 const NAME = Object.fromEntries(THEME_NAMES);
 const ROOM = window.GALLERY_ROOM;
 // 쓸 액자를 고르는 칸의 이름: 메트로폴리탄 미술관 소장 기록의 연대 (gallery.js 의 FRAME_DATE 와 같다). 목록은 열 때 frames.json 에서 읽는다
@@ -196,6 +196,7 @@ function lookBody(t) {
       <small class="note">늘 낮은 밤에도 해가 떠 있고 그림자가 하루에 한 번 아침에서 저녁 쪽으로 돕니다. 늘 밤은 코트 조명만 켜집니다.</small>`;
   }
   if (t === 'gallery') return galleryBody();
+  if (t === 'satellite') return '<small class="note">지금은 배경만 있습니다. 이 배경에 맞는 기능은 따로 만들어 더합니다.</small>';
   return '';
 }
 function lookHtml() {

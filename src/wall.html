@@ -27,6 +27,9 @@
 <!-- Gallery: 미술관 벽에 지금 듣는 곡의 커버를 유화로 그려 옛 액자에 건다. gallery.js 가 곡·재생 상태가 바뀔 때 캔버스에 그린다 -->
 <div class="scene gallery"></div>
 
+<!-- Satellite: 토성 고리 위를 지나는 카시니 탐사선 (NASA 3D 모델). satellite.js 가 three.js 로 그린다 -->
+<div class="scene satellite"></div>
+
 
 <script src="wall.js"></script>
 <script src="court-sun.js"></script>
@@ -35,5 +38,7 @@
 <script src="gallery-room.js"></script>
 <script src="gallery-salon.js"></script>
 <script src="gallery.js"></script>
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.min.js" } }</script>
+<script type="module" src="satellite.js"></script>
 </body>
 </html>
