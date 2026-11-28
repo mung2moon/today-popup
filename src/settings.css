@@ -16,16 +16,6 @@
   --set-head: inherit;
   --set-h: 600px;
 }
-/* Livery 121: 밤의 차고. 경주용 차의 파란 줄무늬 색, 경기장 트랙 같은 알약 */
-[data-theme="livery"] {
-  --set-bg: #141518; --set-ink: #f3f5f8; --set-sub: rgba(243, 245, 248, .6); --set-line: rgba(255, 255, 255, .12);
-  --set-card: rgba(255, 255, 255, .05); --set-field: rgba(0, 0, 0, .32); --set-well: rgba(255, 255, 255, .08);
-  --set-acc: #2a7bea; --set-acc-ink: #fff; --set-ring: #2a7bea; --set-ring-ink: #fff;
-  --set-r: 36px; --set-r-card: 26px;
-  --set-shadow: 0 30px 60px -20px rgba(0, 0, 0, .7); --set-head: 'Anton', sans-serif;
-}
-[data-theme="livery"] .settings h2 { font-weight: 400; font-style: italic; font-size: 26px; text-transform: uppercase; }
-[data-theme="livery"] .s-head h3 { font-weight: 400; font-style: italic; font-size: 21px; text-transform: uppercase; letter-spacing: .01em; }
 /* Court: 붉은 흙 코트. 묶음은 흙에 칠한 크림색 라인처럼 둥근 테두리, 판 위쪽에 둥글게 휜 테이프 */
 [data-theme="court"] {
   --set-bg: var(--ct-solid); --set-ink: var(--ct-ink); --set-sub: var(--ct-sub); --set-line: var(--ct-hair);
@@ -62,19 +52,6 @@
 }
 [data-theme="gallery"] .settings h2 { font-weight: 800; font-size: 22px; font-stretch: 112%; }
 [data-theme="gallery"] .s-head h3 { font-weight: 800; font-size: 18px; font-stretch: 112%; }
-/* Viola: 흰 스튜디오 종이. 차의 짙은 보라, 세리프 이탤릭, 가는 테두리 */
-[data-theme="viola"] {
-  --set-bg: var(--vi-paper); --set-ink: var(--vi-ink); --set-sub: var(--vi-sub); --set-line: var(--vi-rule);
-  --set-card: #fff; --set-card-edge: inset 0 0 0 .5px rgba(36, 22, 33, .16);
-  --set-field: rgba(36, 22, 33, .03); --set-well: rgba(36, 22, 33, .06);
-  --set-acc: var(--vi-plum); --set-acc-ink: var(--vi-paper); --set-ring: var(--vi-plum); --set-ring-ink: var(--vi-paper);
-  --set-r: 34px; --set-r-card: 26px; --set-tile: 26px;
-  --set-shadow: 0 0 0 .5px rgba(36, 22, 33, .12), 0 26px 44px -24px rgba(36, 22, 33, .5);
-  --set-head: 'Instrument Serif', serif;
-}
-[data-theme="viola"] .settings h2 { font-weight: 400; font-style: italic; font-size: 30px; letter-spacing: -.01em; }
-[data-theme="viola"] .s-head h3 { font-weight: 400; font-style: italic; font-size: 25px; }
-
 /* --- 설정 알약: 숨기기 알약과 같은 모양, 오른쪽 위 가장자리 ---------------------- */
 .tuck.gear { left: auto; right: 32px; translate: none; width: 28px; height: 28px; top: -14px; padding: 0; justify-content: center; font-size: 0; gap: 0; }
 .gear svg { width: 13px; height: 13px; }
@@ -217,7 +194,6 @@
 
 /* 테마 타일의 그림 */
 .t-cycle i { background: conic-gradient(from 200deg, #e9eef6, #c9b8f5, #dcf35b, #63d79b, #f6dc1f, #ff8a00, #1677ff, #e9eef6); }
-.t-livery i { background: url(wallpapers/livery.jpg) 50% 70% / cover, #2b2a29; }
 .t-court i { background: linear-gradient(90deg, transparent 49%, rgba(255, 255, 255, .9) 49% 51%, transparent 51%) 50% 42% / 64% 46% no-repeat,
   linear-gradient(#7ba54a, #7ba54a) 50% 42% / calc(64% - 4px) calc(46% - 4px) no-repeat, linear-gradient(#f2f0e8, #f2f0e8) 50% 42% / 64% 46% no-repeat, #b8543f; }
 .t-court i::before { left: 50%; translate: -50% 0; bottom: 8px; content: '12:40'; font: 800 12px/1 'Archivo Wide', sans-serif; letter-spacing: .03em; color: #efe9dc; text-shadow: 0 -5px 0 rgba(30, 30, 60, .35); }
@@ -228,8 +204,6 @@
 /* 비스듬한 토성 고리 띠와 청록빛 간극 */
 .t-satellite i { background: linear-gradient(145deg, #050404 18%, #6e3410 18.5%, #e9a542 26%, #b2581a 33%, #f0c46a 40%, #0f2a2b 41%, #123334 50%, #0f2a2b 51%,
   #f3cf7a 52%, #c7651d 62%, #f0b552 72%, #8f3f12 82%, #050404 92%); }
-/* 흰 스튜디오의 보라색 차 */
-.t-viola i { background: url(wallpapers/viola.webp) 50% 62% / 210% auto no-repeat, #e2e1df; }
 
 
 /* Gallery 전시실: 이름 — 고르는 알약들 한 줄씩. 견본은 재질 그림·색·빛 모양 */

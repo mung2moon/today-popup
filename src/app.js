@@ -561,7 +561,7 @@ more.addEventListener('click', (e) => {
 // --- 테마 -------------------------------------------------------------------
 
 // 잠금을 풀 때마다 다음 테마로. 주소에 ?theme=이름 을 붙이면 그 테마로 고정 (미리보기용)
-const THEMES = ['livery', 'court', 'gallery', 'viola', 'satellite'];
+const THEMES = ['court', 'gallery', 'satellite'];   // Livery 121·Viola 는 2026-11-28 사용자 요청으로 지움
 // 테마 이름 → 실제로 그릴 테마와 장면
 const resolveTheme = (t) => ({ theme: t, scene: null });
 function setTheme({ theme, scene }) {

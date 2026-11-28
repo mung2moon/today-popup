@@ -14,7 +14,7 @@ const SET_W = 560, SET_GAP = 16;
 function settingsWidth() { return setOpen ? SET_W + 2 * SET_GAP : 0; }
 function settingsHeight() { return setOpen ? screen.availHeight : 0; }
 
-const THEME_NAMES = [['livery', 'Livery 121'], ['court', 'Court'], ['gallery', 'Gallery'], ['viola', 'Viola'], ['satellite', 'Satellite'], ['', '돌아가며']];
+const THEME_NAMES = [['court', 'Court'], ['gallery', 'Gallery'], ['satellite', 'Satellite'], ['', '돌아가며']];
 const NAME = Object.fromEntries(THEME_NAMES);
 const ROOM = window.GALLERY_ROOM;
 // 쓸 액자를 고르는 칸의 이름: 메트로폴리탄 미술관 소장 기록의 연대 (gallery.js 의 FRAME_DATE 와 같다). 목록은 열 때 frames.json 에서 읽는다
@@ -22,10 +22,8 @@ const FRAME_NAME = { 459507: '1680–1700', 189531: '17–18세기', 3826: '1700
 let frameFams = [];                                        // frames.json 에 있는 액자 사진 번호 (넓힌 판은 한 번호로)
 
 // 테마마다 고유한 기능 (config.looks.<테마>). 기본값은 받아 쓰는 쪽(wall.js·court-sun.js)의 기본값과 같다.
-// Gallery 전시실은 예전부터 config.gallery 에, Livery 뉴스·핀 보드는 config.news·picks 에 있다
+// Gallery 전시실은 예전부터 config.gallery 에, 펼친 영역의 뉴스·핀 보드는 config.news·picks 에 있다 ('더 보기')
 const LOOK0 = {
-  livery: { clock: 24, date: true },
-  viola: { clock: 24, date: true },
   court: { sun: 'real' },
 };
 const look = (t) => ({ ...LOOK0[t], ...(cfg.looks?.[t] || {}) });
@@ -171,25 +169,6 @@ function galleryBody() {
 // 테마마다 고유한 기능
 function lookBody(t) {
   const L = look(t);
-  if (t === 'livery' || t === 'viola') {
-    const clock = t === 'livery'
-      ? row('차 뒤 시계', '패널을 닫으면 차 뒤에서 솟는 큰 시계', seg('시계', 'data-look="clock"', [[24, '24시간'], [12, '12시간']], L.clock))
-      : row('벽 시계', '차 뒤 흰 벽에 인쇄된 큰 시계', seg('시계', 'data-look="clock"', [[24, '24시간'], [12, '12시간']], L.clock));
-    let html = `<div class="s-card">${clock}${row('날짜', '시계 위의 요일과 날짜', sw('data-look="date"', L.date, '날짜'))}</div>`;
-    if (t === 'livery') {
-      html += `<div class="s-card fields">
-        ${field('뉴스 세 칸', `<div class="feeds news-rows">${cfg.news.map((n, i) =>
-          `<div class="row">${text(`news.${i}.label`, n.label, 'placeholder="이름"')}${text(`news.${i}.query`, n.query, 'placeholder="검색어"')}</div>`).join('')}</div>`,
-          '패널을 펼치면 나옵니다. Google 뉴스 검색어: <code>@world</code> 세계 주요 기사, <code>when:7d</code> 최근 7일, <code>site:</code> 사이트 지정.')}
-        ${field('핀 보드 피드', `<div class="feeds">${cfg.picks.map((p, i) =>
-          `<div class="row">${text(`picks.${i}.source`, p.source, 'placeholder="이름"')}${text(`picks.${i}.url`, p.url, 'placeholder="RSS 주소"')}`
-          + `<button class="mini del" data-del="${i}" aria-label="지우기">✕</button></div>`).join('')}</div>`
-          + '<div><button class="mini" data-add>+ 피드 추가</button></div>',
-          '펼친 영역의 핀 보드가 이 RSS 피드들의 기사 사진으로 채워집니다.')}
-      </div>`;
-    }
-    return html;
-  }
   if (t === 'court') {
     return `<div class="s-card">${row('해', '숫자 조형물의 그림자와 코트의 빛',
       seg('해', 'data-look="sun"', [['real', '실제 해 따라'], ['day', '늘 낮'], ['night', '늘 밤']], L.sun), ' stack')}</div>
@@ -202,7 +181,7 @@ function lookBody(t) {
 function lookHtml() {
   const t = lookTheme();
   const pinned = THEMES.includes(cfg.theme);
-  const pick = pinned ? '' : seg('꾸밀 테마', 'data-look-theme', THEMES.map((k) => [k, NAME[k].replace(' 121', '')]), t);
+  const pick = pinned ? '' : seg('꾸밀 테마', 'data-look-theme', THEMES.map((k) => [k, NAME[k]]), t);
   return `<div class="s-head"><h3>${NAME[t]} 꾸미기</h3><small>${pick ? '돌아가며 나오는 테마마다 따로' : '이 테마에만 있는 것'}</small></div>
     ${pick}<div class="s-body">${lookBody(t)}</div>`;
 }
@@ -222,7 +201,7 @@ function renderSettings() {
     </section>
     <section class="sec look" id="lookSec">${lookHtml()}</section>
     <details class="sec more-set"${moreOpen ? ' open' : ''}>
-      <summary>더 보기 <small>이름 · 날씨 지역 · 할 일 파일 · 폴더 · 아이콘 뒤 배경</small></summary>
+      <summary>더 보기 <small>이름 · 날씨 지역 · 할 일 파일 · 폴더 · 아이콘 뒤 배경 · 뉴스 · 핀 보드</small></summary>
       <div class="more-body">
       <div class="s-card">
         ${row('이름', '인사말에 나옵니다.', text('name', cfg.name, 'class="short"'))}
@@ -239,6 +218,16 @@ function renderSettings() {
         '할 일은 이 파일 맨 위 기록의 "다음에 할 것" 입니다. 고치면 1분 안에 위젯에 반영됩니다.')}
       ${field('프로젝트 폴더', `<div class="row with-btn">${text('projects_dir', cfg.projects_dir)}<button class="mini" data-open="projects">열기</button></div>`,
         '이 폴더 안 각 프로젝트의 README 3번째 줄을 상태로 읽습니다.')}
+      <div class="s-card fields">
+        ${field('뉴스 세 칸', `<div class="feeds news-rows">${cfg.news.map((n, i) =>
+          `<div class="row">${text(`news.${i}.label`, n.label, 'placeholder="이름"')}${text(`news.${i}.query`, n.query, 'placeholder="검색어"')}</div>`).join('')}</div>`,
+          '패널을 펼치면 나옵니다. Google 뉴스 검색어: <code>@world</code> 세계 주요 기사, <code>when:7d</code> 최근 7일, <code>site:</code> 사이트 지정.')}
+        ${field('핀 보드 피드', `<div class="feeds">${cfg.picks.map((p, i) =>
+          `<div class="row">${text(`picks.${i}.source`, p.source, 'placeholder="이름"')}${text(`picks.${i}.url`, p.url, 'placeholder="RSS 주소"')}`
+          + `<button class="mini del" data-del="${i}" aria-label="지우기">✕</button></div>`).join('')}</div>`
+          + '<div><button class="mini" data-add>+ 피드 추가</button></div>',
+          '펼친 영역의 핀 보드가 이 RSS 피드들의 기사 사진으로 채워집니다.')}
+      </div>
       </div>
     </details>`;
 }
