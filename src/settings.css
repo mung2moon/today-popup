@@ -38,6 +38,18 @@
 }
 [data-theme="court"] .settings h2 { font-weight: 800; font-stretch: 87.5%; font-size: 26px; letter-spacing: -0.01em; }
 [data-theme="court"] .s-head h3 { font-weight: 800; font-stretch: 87.5%; font-size: 19px; }
+/* Satellite: 토성 고리 그늘의 우주. 고리의 호박색, 간극의 청록, 탐사선 원격 측정 같은 고정폭 글꼴 */
+[data-theme="satellite"] {
+  --set-bg: #0e0b09; --set-ink: #f1e6d6; --set-sub: rgba(241, 230, 214, .58); --set-line: rgba(241, 230, 214, .11);
+  --set-card: rgba(255, 196, 120, .05); --set-card-edge: inset 0 0 0 1px rgba(233, 160, 59, .14);
+  --set-field: rgba(0, 0, 0, .3); --set-well: rgba(255, 220, 180, .07);
+  --set-acc: #e9a03b; --set-acc-ink: #160f08; --set-ring: #e9a03b; --set-ring-ink: #160f08;
+  --set-r: 30px; --set-r-card: 22px; --set-tile: 18px;
+  --set-shadow: inset 0 1px 0 rgba(233, 160, 59, .22), 0 26px 52px -18px rgba(0, 0, 0, .75);
+  --set-head: 'Plex Mono', ui-monospace, monospace;
+}
+[data-theme="satellite"] .settings h2 { font-weight: 500; font-size: 20px; letter-spacing: .04em; text-transform: uppercase; }
+[data-theme="satellite"] .s-head h3 { font-weight: 500; font-size: 16px; letter-spacing: .04em; text-transform: uppercase; }
 /* Gallery: 미술관. 타일은 아치 벽감, 고른 것은 액자 금빛 */
 [data-theme="gallery"] {
   --set-bg: var(--gl-solid); --set-ink: var(--gl-ink); --set-sub: var(--gl-sub); --set-line: var(--gl-hair);
@@ -213,6 +225,9 @@
 .t-gallery i { background: radial-gradient(ellipse 46% 80% at 50% 10%, rgba(255, 238, 205, .5), transparent 70%),
   linear-gradient(#3c6f8f, #c98a52) 50% 46% / 26% 40% no-repeat, linear-gradient(#c9a254, #6e5020) 50% 46% / calc(26% + 8px) calc(40% + 8px) no-repeat,
   linear-gradient(#26241f 74%, #161513 74%); }
+/* 비스듬한 토성 고리 띠와 청록빛 간극 */
+.t-satellite i { background: linear-gradient(145deg, #050404 18%, #6e3410 18.5%, #e9a542 26%, #b2581a 33%, #f0c46a 40%, #0f2a2b 41%, #123334 50%, #0f2a2b 51%,
+  #f3cf7a 52%, #c7651d 62%, #f0b552 72%, #8f3f12 82%, #050404 92%); }
 /* 흰 스튜디오의 보라색 차 */
 .t-viola i { background: url(wallpapers/viola.webp) 50% 62% / 210% auto no-repeat, #e2e1df; }
 

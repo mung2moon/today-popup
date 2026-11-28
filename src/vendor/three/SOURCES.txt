@@ -1,0 +1,7 @@
+three.js r170 (MIT, LICENSE 참고) — https://cdn.jsdelivr.net/npm/three@0.170.0
+- three.module.min.js            build/three.module.min.js
+- GLTFLoader.js                  examples/jsm/loaders/GLTFLoader.js (BufferGeometryUtils 가져오는 경로만 './' 로 바꿈)
+- DRACOLoader.js                 examples/jsm/loaders/DRACOLoader.js
+- BufferGeometryUtils.js         examples/jsm/utils/BufferGeometryUtils.js
+- draco/draco_decoder.wasm, draco/draco_wasm_wrapper.js   examples/jsm/libs/draco/gltf/
+인터넷 없이도 Satellite 배경이 뜨도록 앱 안에 둔다.

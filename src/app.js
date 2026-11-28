@@ -338,7 +338,7 @@ window.__TAURI__.event?.listen('wall-ready', tellWall);
 // 처음에는 배경 창을 만든 뒤에 만든다 (창 둘을 한꺼번에 만들면 가끔 시작하지 못했다)
 const BARE = ['gallery', 'court'];             // 판 없이 배경 위에 직접 그리는 테마
 // 위젯 없이 배경과 시계만 쓰는 테마 (README '앞으로 테마 만드는 원칙'). 평소엔 창을 거의 없애고, 설정을 열 때만 키운다
-const WALL_ONLY = [];             // 지금은 없다 (Finestra 의 창들이 그랬다. 2026-11-14 삭제)
+const WALL_ONLY = ['satellite'];  // Satellite: 배경을 먼저 만들고 기능은 그 배경에 맞춰 나중에 (README '테마는 서로 독립')
 const wallOnly = () => WALL_ONLY.includes(document.documentElement.dataset.theme);
 // 설정을 닫은 뒤 settings.js 가 부른다: 배경만 쓰는 테마면 다시 숨고 true (창 크기는 hide 가 정한다)
 window.afterSettings = () => {
@@ -561,7 +561,7 @@ more.addEventListener('click', (e) => {
 // --- 테마 -------------------------------------------------------------------
 
 // 잠금을 풀 때마다 다음 테마로. 주소에 ?theme=이름 을 붙이면 그 테마로 고정 (미리보기용)
-const THEMES = ['livery', 'court', 'gallery', 'viola'];
+const THEMES = ['livery', 'court', 'gallery', 'viola', 'satellite'];
 // 테마 이름 → 실제로 그릴 테마와 장면
 const resolveTheme = (t) => ({ theme: t, scene: null });
 function setTheme({ theme, scene }) {
@@ -642,7 +642,8 @@ async function welcome(delay = 300) {
   setTheme(nextTheme(cfg?.looks));              // 패널이 숨어 있을 때 바꾼다
   tellWall();                                   // 배경도 같은 테마로. 인사 중에는 시계를 띄우지 않는다
   refresh();                                    // 자리를 비운 사이 바뀐 WORKLOG 반영
-  if (cfg?.greet !== false) await intro($('name').textContent, delay);   // 설정에서 인사를 끄면 위젯만 내려온다
+  // 설정에서 인사를 끄면 위젯만 내려온다. 배경만 쓰는 테마는 공통 인사도 쓰지 않는다 (테마는 서로 독립)
+  if (cfg?.greet !== false && !wallOnly()) await intro($('name').textContent, delay);
   if (wallOnly()) await place(1, 1);            // 배경만 쓰는 테마: 인사 뒤에 위젯을 내리지 않는다
   else await open();
   welcoming = false;

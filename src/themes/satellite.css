@@ -1,0 +1,20 @@
+/*
+ * SATELLITE: 토성 고리 위를 지나는 카시니 탐사선 (배경은 wall 의 satellite.js). 배경만 쓰는 테마.
+ * 다른 테마와 나누는 것은 설정 손잡이와 설정 서랍의 배치뿐이다. 판·날개·더 보기·숨기기 손잡이를 모두 감추고,
+ * 설정은 화면 오른쪽 위 구석 손잡이(corner.html)로 열고, 닫으면 창이 다시 사라진다 (app.js WALL_ONLY).
+ * 기능(시계 등)은 배경이 자리 잡은 뒤에 이 배경에 맞춰 따로 만든다.
+ */
+[data-theme="satellite"] { background: transparent; }
+[data-theme="satellite"] body { background: transparent; }
+
+[data-theme="satellite"] .stage { width: 800px; }
+[data-theme="satellite"] .panel-wrap { height: 150px; transform: none !important; opacity: 1 !important; transition: none !important; }
+[data-theme="satellite"] .panel,
+[data-theme="satellite"] .wing,
+[data-theme="satellite"] .handle-row,
+[data-theme="satellite"] .totop,
+[data-theme="satellite"] .more,
+[data-theme="satellite"] .hotzone,
+[data-theme="satellite"] .tuck:not(.gear) { display: none !important; }
+[data-theme="satellite"] .tuck.gear { opacity: 0 !important; pointer-events: none; }   /* 설정 서랍이 나오는 자리로만 쓴다 */
+[data-theme="satellite"] .settings { color-scheme: dark; }
