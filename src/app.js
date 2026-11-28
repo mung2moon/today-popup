@@ -80,7 +80,7 @@ function render(t) {
   scrollFade(todos);
 
   const projects = $('projects');
-  projects.innerHTML = t.projects.map((p) => `<li>${esc(p.name)} <span class="s ${p.kind}">${esc(p.label)}</span></li>`).join('');
+  projects.innerHTML = t.projects.map((p) => `<li><span class="n">${esc(p.name)}</span> <span class="s ${p.kind}">${esc(p.label)}</span></li>`).join('');
   scrollFade(projects);
 
   // 상태별 개수 막대 (테마에 따라 보여준다)
@@ -119,6 +119,7 @@ function tick() {
   if (minute === lastMinute) return;
   lastMinute = minute;
   $('clock').innerHTML = `<span class="h">${pad(d.getHours())}</span><span class="c">:</span><span class="m">${pad(d.getMinutes())}</span>`;
+  $('clock').dataset.t = `${pad(d.getHours())}:${pad(d.getMinutes())}`;   // Riso: 어긋나게 겹쳐 찍는 분홍 판
   $('date').textContent = d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'long' });
   $('greet').textContent = { morning: 'Good Morning', afternoon: 'Good Afternoon', evening: 'Good Evening', night: 'Good Evening' }[partOfDay(d.getHours())];
 }
@@ -561,7 +562,7 @@ more.addEventListener('click', (e) => {
 // --- 테마 -------------------------------------------------------------------
 
 // 잠금을 풀 때마다 다음 테마로. 주소에 ?theme=이름 을 붙이면 그 테마로 고정 (미리보기용)
-const THEMES = ['livery', 'court', 'gallery', 'viola'];
+const THEMES = ['livery', 'court', 'gallery', 'viola', 'riso'];
 // 테마 이름 → 실제로 그릴 테마와 장면
 const resolveTheme = (t) => ({ theme: t, scene: null });
 function setTheme({ theme, scene }) {

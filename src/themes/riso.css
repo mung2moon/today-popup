@@ -1,0 +1,309 @@
+/*
+ * RISO: 두 가지 잉크(형광 분홍·페더럴 블루)로 찍은 리소그래프 인쇄물 테마 (배경은 wall.css 의 Riso).
+ * 위젯은 거친 재생지에 찍은 전단 한 장이다. 잉크는 두 색뿐이고, 둘이 겹친 곳은 곱하기로 보라가 된다.
+ * 큰 글자(시각·남은 개수)는 분홍 판이 파랑 판보다 살짝 어긋나 찍혀 있다 (리소 특유의 판 어긋남).
+ * 글꼴: 넓고 굵은 Archivo Wide + 고정폭 Plex Mono. 모서리는 전부 각지다.
+ */
+@font-face { font-family: 'Archivo Wide'; font-weight: 100 900; font-stretch: 62% 125%; font-display: block; src: url(../fonts/ArchivoVar.woff2) format('woff2'); }
+@font-face { font-family: 'Plex Mono'; font-weight: 400; font-display: block; src: url(../fonts/PlexMono.woff2) format('woff2'); }
+@font-face { font-family: 'Plex Mono'; font-weight: 500; font-display: block; src: url(../fonts/PlexMono-Medium.woff2) format('woff2'); }
+
+[data-theme="riso"] {
+  --ri-paper: #f3eee3;               /* 재생지 */
+  --ri-blue: #2f4fa8;                /* 페더럴 블루 잉크 — 종이 위 6.5:1 */
+  --ri-pink: #ff4fa3;                /* 형광 분홍 잉크 (글자가 아니라 면·강조에만) */
+  --ri-sub: var(--ri-blue);          /* 보조 글자도 같은 파랑 잉크 (농도를 낮추면 회색 잉크가 된다). 위계는 크기·굵기·대문자로 */
+  --ri-over: #2f186b;                /* 파랑이 분홍 위에 겹쳐 찍힌 보라 = 두 잉크 곱 — 분홍 위 글자는 이 색 (분홍 위 파랑 2.5:1 → 보라 4.7:1 이상) */
+  --ri-rule: #2f4fa8;                /* 줄도 잉크 그대로 찍는다 (옅은 색은 회색으로 보인다) */
+  --ri-shift: 3px 2px;               /* 분홍 판 어긋남. 위젯·배경·면·글자 모두 이 값 하나 (실제 리소는 판마다 어긋남이 하나다) */
+  --ri-dot: radial-gradient(circle, var(--ri-blue) 38%, transparent 42%) 0 0 / 4px 4px;   /* 옅은 면은 망점으로 */
+  --ink: var(--ri-blue); --ink-2: var(--ri-blue); --ink-3: var(--ri-sub); --well: transparent;
+  --ri-pad: 18px;
+  --ri-head: 34px;
+  --wide: 'Archivo Wide', 'Pretendard Variable', sans-serif;
+  --mono: 'Plex Mono', 'Pretendard Variable', monospace;
+  --sk-base: rgba(47, 79, 168, .08);
+  --sk-hi: rgba(255, 255, 255, .8);
+  color: var(--ri-blue);
+}
+[data-theme="riso"] body { color: var(--ri-blue); }
+
+/* --- 종이 한 장: 세 조각을 틈 없이 붙인다. 종이 결은 잡음, 가장자리에 분홍 띠를 살짝 어긋나게 찍는다 --------- */
+[data-theme="riso"] .stage { width: 1120px; }
+[data-theme="riso"] .panel-wrap { grid-template-columns: 224px 1fr 224px; gap: 0; }
+[data-theme="riso"] .tuck.gear { right: calc(224px + 18px); }
+[data-theme="riso"] .glass {
+  padding: 0 var(--ri-pad) var(--ri-pad); border-radius: 0; border: 0;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .32 0 0 0 0 .28 0 0 0 0 .2 0 0 0 .2 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E"),
+    var(--ri-paper);
+  /* 테두리도 파랑 잉크 한 줄. 세 조각이 맞닿는 쪽은 안쪽 줄 하나만 */
+  box-shadow: 0 -1px var(--ri-blue), 0 1px var(--ri-blue);
+}
+[data-theme="riso"] .wing { padding: 0 var(--ri-pad) var(--ri-pad); }
+[data-theme="riso"] .wing.left { box-shadow: inset -1px 0 var(--ri-rule), -1px 0 var(--ri-blue), 0 -1px var(--ri-blue), 0 1px var(--ri-blue), -1px -1px var(--ri-blue), -1px 1px var(--ri-blue); }
+[data-theme="riso"] .wing.right { box-shadow: inset 1px 0 var(--ri-rule), 1px 0 var(--ri-blue), 0 -1px var(--ri-blue), 0 1px var(--ri-blue), 1px -1px var(--ri-blue), 1px 1px var(--ri-blue); }
+[data-theme="riso"] .wing.left, [data-theme="riso"] .wing.right { transition-delay: 0s; }
+
+/* 칸 머리: 분홍 잉크 띠 위에 파랑 고정폭 대문자. 띠는 칸 끝까지 이어진다 */
+[data-theme="riso"] .card h2,
+[data-theme="riso"] .greet,
+[data-theme="riso"] .mu-head {
+  height: var(--ri-head); margin: 0 calc(-1 * var(--ri-pad)) 16px; padding: 0 var(--ri-pad);
+  display: flex; align-items: center; gap: 0;
+  border-bottom: 2px solid var(--ri-blue);
+  font: 500 10px/1 var(--mono); letter-spacing: .24em; text-transform: uppercase; color: var(--ri-blue);
+}
+[data-theme="riso"] .card h2 { font-size: 0; }
+[data-theme="riso"] .card h2::before, [data-theme="riso"] .card h2::after { font-size: 10px; letter-spacing: .24em; }
+[data-theme="riso"] .card h2::after { content: attr(data-en); }
+/* 칸 번호: 분홍 잉크 네모에 찍힌 숫자 */
+[data-theme="riso"] .card.projects h2::before { content: 'A'; }
+[data-theme="riso"] .greet::before { content: 'B'; }
+[data-theme="riso"] .card.todo h2::before { content: 'C'; }
+[data-theme="riso"] .mu-head::before { content: 'D'; }
+[data-theme="riso"] .card h2::before, [data-theme="riso"] .greet::before, [data-theme="riso"] .mu-head::before {
+  display: inline-grid; place-items: center; width: 18px; height: 18px; flex: none; letter-spacing: 0 !important; text-indent: 0;
+  margin-right: 10px; background: var(--ri-pink); color: var(--ri-over); font: 500 10px/1 var(--mono);
+}
+
+/* --- 판: 왼쪽 칸(인사·시각·날씨·남은 개수) | 오른쪽 칸(다음에 할 것) -------------------------------------- */
+[data-theme="riso"] .panel { grid-template-columns: 240px 1fr; gap: 0; padding: 0; }
+[data-theme="riso"] .hello { padding: 0 var(--ri-pad) var(--ri-pad); box-shadow: inset -1px 0 var(--ri-rule); }
+/* 인사 줄은 "GOOD MORNING, JIMIN" 이 한 글줄로 붙게 flex 를 쓰지 않는다 */
+[data-theme="riso"] .greet { display: block; line-height: calc(var(--ri-head) - 2px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+[data-theme="riso"] .greet::before { display: inline-grid; vertical-align: middle; }
+[data-theme="riso"] .greet b { font-weight: 500; color: var(--ri-blue); }
+/* 시각: 파랑 판 위에 분홍 판이 어긋나 겹친다 (text-shadow 를 곱하기로) */
+/* 시각: 파랑 판 위에 같은 글자의 분홍 판(::after, app.js 가 data-t 에 넣는다)을 어긋나게 곱하기로 겹친다 → 겹친 곳만 보라 */
+[data-theme="riso"] .clock {
+  position: relative; align-self: flex-start; margin-top: 2px; font: 800 56px/.9 var(--wide); font-stretch: 125%; letter-spacing: -.02em;
+  color: var(--ri-blue); font-variant-numeric: tabular-nums;
+}
+[data-theme="riso"] .clock::after {
+  content: attr(data-t); position: absolute; left: 0; top: 0; translate: var(--ri-shift); color: var(--ri-pink);
+  mix-blend-mode: multiply; pointer-events: none;
+}
+[data-theme="riso"] .date { margin-top: 12px; font: 500 10.5px/1.4 var(--mono); letter-spacing: .2em; text-transform: uppercase; color: var(--ri-blue); }
+[data-theme="riso"] .weather { margin-top: 14px; gap: 10px; min-height: 0; }
+[data-theme="riso"] .weather svg { width: 24px; height: 24px; stroke: var(--ri-blue); stroke-width: 1.6; }
+[data-theme="riso"] .weather .temp { font: 800 26px/1 var(--wide); font-stretch: 112%; color: var(--ri-blue); }
+[data-theme="riso"] .weather .desc { font: 400 10.5px/1.45 var(--mono); letter-spacing: .04em; color: var(--ri-sub); }
+/* 머리글(오늘 할 일 N가지)은 남은 개수와 겹치고, 보이면 판이 위젯 자리(화면 위 36%)를 넘는다 */
+[data-theme="riso"] .headline { display: none; }
+[data-theme="riso"] .count {
+  display: flex; align-items: baseline; gap: 8px; margin-top: auto; padding-top: 18px;
+  font: 500 10px/1 var(--mono); letter-spacing: .2em; text-transform: uppercase; color: var(--ri-sub);
+}
+[data-theme="riso"] .count b { font: 800 44px/.8 var(--wide); font-stretch: 125%; letter-spacing: -.02em; color: var(--ri-blue); }
+[data-theme="riso"] .count .done { display: flex; align-items: baseline; gap: 6px; margin-left: auto; }
+[data-theme="riso"] .count .done b { font-size: 20px; text-shadow: none; color: var(--ri-blue); box-shadow: inset 0 -6px var(--ri-pink); padding: 0 1px; }
+/* 진행 줄: 분홍 잉크 면 */
+[data-theme="riso"] .progress { display: block; height: 8px; margin-top: 12px; background: none; box-shadow: inset 0 0 0 1px var(--ri-blue); }
+[data-theme="riso"] .progress i { display: block; height: 100%; background: var(--ri-pink); mix-blend-mode: multiply; transition: width .6s var(--ease-out); }
+
+[data-theme="riso"] .card { background: none; border-radius: 0; box-shadow: none; padding: 0 var(--ri-pad); min-width: 0; }
+
+/* 다음에 할 것: 번호 · 제목 · 네모 칸. 줄은 파랑 점선 */
+[data-theme="riso"] .todo ul { counter-reset: ri-todo; max-height: 252px; margin: -4px calc(-1 * var(--ri-pad)) 0; padding: 0 var(--ri-pad); }
+[data-theme="riso"] .todo li {
+  gap: 10px; align-items: baseline; min-height: 0; padding: 7px 0; border-radius: 0;
+  font-size: 13.5px; line-height: 1.45; color: var(--ri-blue); border-bottom: 1px dotted var(--ri-rule);
+}
+[data-theme="riso"] .todo li:not(.group) { counter-increment: ri-todo; }
+[data-theme="riso"] .todo li:not(.group)::before {
+  content: counter(ri-todo, decimal-leading-zero); flex: none; width: 18px;
+  font: 500 10px/1 var(--mono); letter-spacing: .04em; color: var(--ri-blue);
+}
+[data-theme="riso"] .todo li .t { flex: 1 1 auto; min-width: 0; }
+[data-theme="riso"] .todo li:hover .t { color: var(--ri-over); text-decoration: underline 2px var(--ri-pink); text-underline-offset: 3px; }
+[data-theme="riso"] .todo li.group {
+  padding: 1px .1em 1px .3em; border-bottom: 0; font: 500 10px/1 var(--mono); letter-spacing: .2em; text-transform: uppercase; color: var(--ri-blue);
+  align-self: flex-start; width: fit-content; margin-top: 10px; padding: 1px .1em 1px .3em; letter-spacing: .2em;
+  background: linear-gradient(transparent 45%, var(--ri-pink) 45%);   /* 형광펜: 글자 폭만큼, 아래 절반 */
+}
+[data-theme="riso"] .todo li.group:first-child { margin-top: 0; }
+[data-theme="riso"] .box {
+  order: 2; width: 14px; height: 14px; border-radius: 0; border: 1.5px solid var(--ri-blue); align-self: center; translate: 0 1px;
+}
+[data-theme="riso"] .box svg { width: 10px; height: 10px; stroke: var(--ri-blue); stroke-width: 2.6; }
+[data-theme="riso"] .todo li.done .box { background: var(--ri-pink); border-color: var(--ri-blue); }
+[data-theme="riso"] .todo li.done .t { color: var(--ri-sub); text-decoration: line-through 2px var(--ri-pink); }
+[data-theme="riso"] .todo b { font-weight: 700; }
+[data-theme="riso"] .todo code { font-family: var(--mono); font-size: 11.5px; background: none; box-shadow: inset 0 -.5em var(--ri-pink); border-radius: 0; color: var(--ri-blue); }
+[data-theme="riso"] .todo .empty { padding: 4px 0 12px; font: 800 18px/1.3 var(--wide); color: var(--ri-sub); }
+
+/* --- 왼쪽 탭: 프로젝트. 상태는 잉크 농도(망점)로: 진행 중=분홍 면, 대기=분홍 망점, 계획=빈 네모, 끝=파랑 면 ------- */
+[data-theme="riso"] .wing .card.projects { padding: 0; }
+[data-theme="riso"] .wing .card.projects h2 { padding: 0 var(--ri-pad); margin-bottom: 10px; }
+[data-theme="riso"] .projects ul { margin: 0 calc(-1 * var(--ri-pad)); padding: 0 var(--ri-pad); }
+[data-theme="riso"] .projects li {
+  min-height: 0; padding: 6px 0; border-radius: 0; gap: 10px; font-size: 12.5px; color: var(--ri-blue);
+  border-bottom: 1px dotted var(--ri-rule);
+}
+[data-theme="riso"] .projects li:hover { background: none; color: var(--ri-over); }
+[data-theme="riso"] .projects .s {
+  display: inline-flex; align-items: center; gap: 6px; padding: 0; border-radius: 0; background: none;
+  font: 500 10px/1 var(--mono); letter-spacing: .02em; color: var(--ri-sub);
+}
+[data-theme="riso"] .projects .s::before { content: ''; width: 8px; height: 8px; flex: none; box-shadow: inset 0 0 0 1.5px var(--ri-blue); }
+[data-theme="riso"] .s.active { color: var(--ri-blue); }
+[data-theme="riso"] .s.active::before { background: var(--ri-pink); box-shadow: none; }
+[data-theme="riso"] .s.wait::before { background: radial-gradient(circle, var(--ri-pink) 40%, transparent 45%) 0 0 / 3px 3px; box-shadow: inset 0 0 0 1px var(--ri-pink); }
+[data-theme="riso"] .s.paused, [data-theme="riso"] .s.done { color: var(--ri-sub); }
+[data-theme="riso"] .s.paused::before { background: linear-gradient(135deg, transparent 44%, var(--ri-blue) 44% 58%, transparent 58%); }
+[data-theme="riso"] .s.done::before { background: var(--ri-blue); box-shadow: none; }
+[data-theme="riso"] .wing-soon { color: var(--ri-sub); border: 1.5px dotted var(--ri-rule); border-radius: 0; opacity: 1; }
+
+/* --- 오른쪽 탭: 지금 재생 중. 커버는 두 잉크로 다시 찍은 듯 (파랑 단색 + 분홍 겹침) ------------------------------ */
+[data-theme="riso"] .music { gap: 10px; }
+[data-theme="riso"] .mu-head { justify-content: flex-start; opacity: 1; margin-bottom: 6px; }
+[data-theme="riso"] .mu-head span { font-size: 10px; }
+[data-theme="riso"] .mu-head em { margin-left: auto; font: 400 10px/1 var(--mono); letter-spacing: .04em; text-transform: none; color: var(--ri-sub); }
+/* 커버: 사진의 밝기만 받아 파랑 한 색으로 다시 찍는다 (luminosity), 분홍 판은 어긋난 면 */
+[data-theme="riso"] .mu-art { border-radius: 0; filter: url(#ri-duo); box-shadow: 0 0 0 1px var(--ri-blue); }
+[data-theme="riso"] .mu-art:not(.empty) { outline: 0; }
+[data-theme="riso"] .mu-art.empty { filter: none; background: var(--ri-dot), var(--ri-paper); }
+[data-theme="riso"] .mu-art.empty::after { background: var(--ri-pink); opacity: 1; }
+[data-theme="riso"] .mu-title { font: 800 14px/1.25 var(--wide); font-stretch: 100%; padding: 2px 0 0; color: var(--ri-blue); }
+[data-theme="riso"] .mu-title.roll { padding-left: 10px; margin-left: -10px; }
+[data-theme="riso"] .music.idle .mu-title { opacity: 1; color: var(--ri-sub); }
+[data-theme="riso"] .mu-artist { margin-top: -2px; font: 500 10px/1.3 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ri-sub); opacity: 1; }
+[data-theme="riso"] .mu-bar { height: 6px; border-radius: 0; background: none; box-shadow: inset 0 0 0 1px var(--ri-blue); }
+[data-theme="riso"] .mu-bar i { background: var(--ri-pink); mix-blend-mode: multiply; }
+[data-theme="riso"] .mu-ctl { justify-content: space-between; padding: 0 6px; }
+[data-theme="riso"] .mu-ctl button { color: var(--ri-blue); }
+[data-theme="riso"] .mu-ctl .mu-play { border-radius: 0; color: var(--ri-paper); background: var(--ri-blue); box-shadow: var(--ri-shift) 0 var(--ri-pink); }
+[data-theme="riso"] .mu-ctl .mu-play:hover { background: var(--ri-over); }
+
+/* --- 손잡이: 파랑 잉크 띠 ----------------------------------------------------------------------------- */
+[data-theme="riso"] .tuck {
+  height: 24px; padding: 0 12px; border-radius: 0; background: var(--ri-blue); color: var(--ri-paper);
+  font: 500 10px/1 var(--mono); letter-spacing: .2em; text-transform: uppercase; box-shadow: var(--ri-shift) 0 var(--ri-pink);
+}
+[data-theme="riso"] .tuck path { stroke: var(--ri-paper); }
+[data-theme="riso"] .tuck.gear { width: 24px; height: 24px; top: -12px; padding: 0; }
+[data-theme="riso"] .tuck:not(.gear) { font-size: 0; gap: 0; }
+[data-theme="riso"] .tuck:not(.gear)::after { content: 'Hide'; font-size: 10px; margin-left: 8px; }
+[data-theme="riso"] .reveal {
+  height: 30px; padding: 0 14px 0 6px; gap: 10px; border-radius: 0; font-size: 0 !important;
+  background: var(--ri-paper); color: var(--ri-blue);
+  box-shadow: 0 0 0 1px var(--ri-blue), var(--ri-shift) 0 1px var(--ri-pink);
+}
+[data-theme="riso"] .reveal .dot { min-width: 20px; height: 20px; border-radius: 0; background: var(--ri-blue); color: var(--ri-paper); font: 500 11px/1 var(--mono); }
+[data-theme="riso"] .reveal::after { content: 'Today'; font: 500 10.5px/1 var(--mono); letter-spacing: .24em; margin-right: -.24em; text-transform: uppercase; }
+[data-theme="riso"] .grabber::before { height: 4px; border-radius: 0; background: var(--ri-blue); }
+[data-theme="riso"] .grabber:hover::before, [data-theme="riso"] .armed .grabber::before { background: var(--ri-pink); }
+[data-theme="riso"] .grabber::after { border-radius: 0; background: var(--ri-blue); font: 500 10px/1 var(--mono); letter-spacing: .12em; padding: 5px 9px; }
+
+/* --- 펼친 영역: 뉴스·핀은 따로 찍은 쪽지 ----------------------------------------------------------------- */
+[data-theme="riso"] .more.glass { padding: 1px 4px 4px 1px; margin: 0 -4px 0 -1px; background: none; box-shadow: none; overflow-x: hidden; overflow-y: auto; }
+[data-theme="riso"] .tile, [data-theme="riso"] .pin {
+  border-radius: 0; background: var(--ri-paper); color: var(--ri-blue);
+  box-shadow: 0 0 0 1px var(--ri-blue), var(--ri-shift) 0 1px var(--ri-pink);
+}
+[data-theme="riso"] .news .tile { padding: 14px 16px 16px; }
+[data-theme="riso"] .tile em, [data-theme="riso"] .pin em { font: 500 9.5px/1.3 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--ri-blue); }
+[data-theme="riso"] .news .tile span { font: 800 15px/1.25 var(--wide); font-stretch: 105%; }
+[data-theme="riso"] .pin .ph { margin: 8px 8px 0; background: var(--ri-dot), var(--ri-paper); }
+[data-theme="riso"] .pin .ph img { filter: url(#ri-duo); }
+[data-theme="riso"] .totop { border-radius: 0; background: var(--ri-blue); color: var(--ri-paper); }
+[data-theme="riso"] .pull-hint { border-radius: 0; font: 500 10px/1 var(--mono); letter-spacing: .2em; text-transform: uppercase; color: var(--ri-blue); }
+[data-theme="riso"] .armed .pull-hint { background: var(--ri-blue); color: var(--ri-paper); }
+
+/* --- 인사: 넓고 굵은 파랑 글자에 분홍 띠 ------------------------------------------------------------- */
+[data-theme="riso"] .intro { place-content: start center; padding-top: 15vh; color: var(--ri-blue); }
+[data-theme="riso"] .intro h1 {
+  font: 800 92px/1 var(--wide); font-stretch: 125%; letter-spacing: -.02em; color: var(--ri-blue);
+  text-shadow: none;
+}
+[data-theme="riso"] .intro .line {
+  height: 8px; width: 180px; margin: 24px auto 0; border-radius: 0; filter: none; -webkit-mask-image: none; mask-image: none; background: var(--ri-pink);
+}
+[data-theme="riso"] .intro p { margin-top: 18px; font: 500 12px/1 var(--mono); letter-spacing: .4em; text-transform: uppercase; color: var(--ri-blue); text-shadow: none; }
+
+/* --- 설정 서랍: 비치지 않는 재생지, 모든 곡선을 각지게, 그림자 대신 분홍 판 어긋남 -------------------------------- */
+[data-theme="riso"] .settings { background: var(--ri-paper); }
+[data-theme="riso"] .settings .s-card { background: transparent; }
+[data-theme="riso"] :is(.settings .x, .s-icon, .switch, .s-seg, .s-seg button, .s-tile .badge, .more-set summary, .settings .mini) { border-radius: 0; }
+[data-theme="riso"] .switch::after, [data-theme="riso"] .s-seg::before { border-radius: 0; }
+[data-theme="riso"] :is(.settings .x, .s-icon) { background: none; box-shadow: inset 0 0 0 1px var(--ri-blue); }
+[data-theme="riso"] .switch::after { box-shadow: none; background: var(--ri-paper); }
+[data-theme="riso"] .switch { background: var(--ri-dot), var(--ri-paper); box-shadow: inset 0 0 0 1px var(--ri-blue); }
+[data-theme="riso"] .switch[aria-checked="true"] { background: var(--ri-blue); }
+[data-theme="riso"] .s-seg { background: transparent; box-shadow: inset 0 0 0 1px var(--ri-blue); }
+[data-theme="riso"] .s-seg::before { box-shadow: none; }
+[data-theme="riso"] .s-tile .badge { box-shadow: 0 0 0 2px var(--ri-paper); }
+
+/* 넘친 목록을 흐리게 가리지 않는다 (흐린 줄은 대비가 떨어진다). 넘침은 아래 테두리 대신 굵은 파랑 줄로 알린다 */
+[data-theme="riso"] :is(.todo, .projects) ul.fade { -webkit-mask-image: none; mask-image: none; box-shadow: inset 0 -2px var(--ri-blue); }
+/* 칸 첫 줄 높이 맞추기: 머리 밑 16px 뒤 같은 자리에서 시작 */
+[data-theme="riso"] .wing .card.projects h2 { margin-bottom: 16px; }
+/* 손잡이 말풍선·접기 안내도 잉크 색으로 */
+[data-theme="riso"] .grabber::after { color: var(--ri-paper); }
+[data-theme="riso"] .pull-hint { font-size: 0; }
+[data-theme="riso"] .pull-hint::after { content: '↑ Fold'; font-size: 10px; }
+
+/* --- 3회차 검증 반영 ------------------------------------------------------------------------------- */
+/* 분홍 위에 찍힌 글자는 겹친 보라 */
+[data-theme="riso"] .todo li.group, [data-theme="riso"] .count .done b, [data-theme="riso"] .todo code { color: var(--ri-over); }
+[data-theme="riso"] .clock .c { color: var(--ri-blue); }
+/* 목록은 줄 높이를 고정하고 보이는 높이를 그 배수로: 줄 중간에서 잘리지 않는다 (할 일 34px × 7, 프로젝트 28px × 7) */
+[data-theme="riso"] .todo ul { max-height: 238px; margin-top: 0; }
+[data-theme="riso"] .todo li { height: 34px; padding: 0; overflow: hidden; }
+[data-theme="riso"] .todo li.group {
+  height: 34px; width: fit-content; margin: 0; padding: 0 .1em 7px .3em; align-items: flex-end;
+  background: linear-gradient(var(--ri-pink), var(--ri-pink)) 0 calc(100% - 6px) / 100% 7px no-repeat;   /* 형광펜: 글자 폭, 아래 절반 */
+}
+[data-theme="riso"] .wing .card.projects ul { flex: none; max-height: 196px; margin-top: 0; }
+[data-theme="riso"] .projects li { height: 28px; padding: 0; }
+/* 재생이 없을 때: 흐리게(opacity) 대신 망점 테두리 */
+[data-theme="riso"] .music.idle .mu-ctl, [data-theme="riso"] .music.idle .mu-bar { opacity: 1; }
+[data-theme="riso"] .music.idle .mu-ctl .mu-play { background: var(--ri-dot), var(--ri-paper); color: var(--ri-blue); box-shadow: inset 0 0 0 1px var(--ri-blue); }
+/* 진행 막대: 채움을 테두리 안쪽으로 (테두리가 보라로 바뀌지 않게) */
+[data-theme="riso"] .progress i, [data-theme="riso"] .mu-bar i { margin: 1px; height: calc(100% - 2px); max-width: calc(100% - 2px); }
+/* 손잡이 말풍선도 영어 대문자 */
+[data-theme="riso"] .grabber::after { content: 'More'; text-transform: uppercase; }
+[data-theme="riso"] .expanded .grabber::after { content: 'Fold'; }
+[data-theme="riso"] .reveal { padding-right: 8px; }
+[data-theme="riso"] .greet { letter-spacing: .16em; }
+/* 설정 서랍도 같은 종이 결, 옅은 바탕 칸은 없앤다 */
+[data-theme="riso"] .settings {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .32 0 0 0 0 .28 0 0 0 0 .2 0 0 0 .2 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E"), var(--ri-paper);
+  --set-well: transparent; --set-field: transparent;
+}
+
+/* --- 4회차 검증 반영 ------------------------------------------------------------------------------- */
+/* 긴 글은 한 줄에서 말줄임 (고정 줄 높이 안에서 두 줄로 넘치지 않게) */
+[data-theme="riso"] .todo li { align-items: center; }
+[data-theme="riso"] .todo li .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+[data-theme="riso"] .box { translate: none; }
+[data-theme="riso"] .todo li.done .box svg { stroke: var(--ri-over); }
+[data-theme="riso"] .projects li { display: flex; align-items: center; white-space: nowrap; overflow: hidden; }
+[data-theme="riso"] .projects .s { flex: none; margin-left: auto; }
+[data-theme="riso"] .projects .n { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* 묶음 이름: 가운데 정렬, 형광펜은 글자 아래 절반 */
+[data-theme="riso"] .todo li.group { align-items: center; padding: 0 .1em 0 .3em; background-position: 0 16px; background-size: 100% 5px; }
+/* 목록 높이는 남는 칸 높이를 줄 높이 배수로 내림한 값 (CSS round): 마지막 줄이 늘 온전하다. 넘침 표시 줄은 없앤다 */
+[data-theme="riso"] .card.todo { display: flex; flex-direction: column; min-height: 0; padding-bottom: 18px; }
+[data-theme="riso"] .card.todo ul { flex: 1 1 0; min-height: 0; max-height: none; height: round(down, 100%, 34px); }
+[data-theme="riso"] .wing .card.projects { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+[data-theme="riso"] .wing .card.projects ul { flex: 1 1 0; min-height: 0; max-height: none; height: round(down, 100%, 28px); }
+[data-theme="riso"] :is(.todo, .projects) ul.fade { box-shadow: inset 0 -2px var(--ri-blue); }   /* 숨은 줄이 있다는 표시 */
+/* D칸 머리가 눌리지 않게 */
+[data-theme="riso"] .mu-head { flex: none; }
+/* 재생 없음: 종이 바탕 + 점선 테두리 (망점 위에 파랑 삼각형이 묻히지 않게) */
+[data-theme="riso"] .music.idle .mu-ctl .mu-play { background: var(--ri-paper); box-shadow: none; outline: 1px dashed var(--ri-blue); outline-offset: -1px; }
+/* 숨김 알약: 숨긴 글자가 flex 간격을 두 번 먹지 않게 */
+[data-theme="riso"] .reveal { gap: 0; }
+[data-theme="riso"] .reveal::after { margin-left: 10px; }
+/* 인사: 화면 폭에 맞춰 줄이고, 줄 간격을 띄운다 */
+[data-theme="riso"] .intro h1 { font-size: clamp(48px, 6.4vw, 92px); line-height: 1.12; }
+
+/* --- 5회차 검증 반영 ------------------------------------------------------------------------------- */
+/* D칸: 커버만 줄어들고 제목·막대·단추는 제 크기 */
+[data-theme="riso"] .music > :not(.mu-art) { flex-shrink: 0; }
+[data-theme="riso"] .music .mu-art { flex: 1 1 auto; min-height: 0; }
+/* 흐르는 제목도 흐리게 가리지 않고 칸 끝에서 자른다 */
+[data-theme="riso"] .mu-title.roll { -webkit-mask-image: none; mask-image: none; padding-left: 0; margin-left: 0; }
+[data-theme="riso"] .totop { box-shadow: var(--ri-shift) 0 var(--ri-pink); }

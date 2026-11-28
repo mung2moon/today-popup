@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="themes/court.css">
 <link rel="stylesheet" href="themes/gallery.css">
 <link rel="stylesheet" href="themes/viola.css">
+<link rel="stylesheet" href="themes/riso.css">
 <link rel="stylesheet" href="settings.css">
 </head>
 <body>
@@ -62,6 +63,11 @@
 
   <div class="hotzone"><button class="reveal" id="reveal"><span class="dot" id="left">0</span>오늘 할 일</button></div>
 </div>
+<!-- Riso: 사진을 두 잉크로 다시 찍는다 — 어두운 2/7 파랑, 가운데 분홍, 아주 밝은 1/7 만 종이 (흰 바탕 제품 사진도 남게) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="ri-duo" color-interpolation-filters="sRGB">
+  <feColorMatrix type="matrix" values=".2126 .7152 .0722 0 0  .2126 .7152 .0722 0 0  .2126 .7152 .0722 0 0  0 0 0 1 0"/>
+  <feComponentTransfer><feFuncR type="discrete" tableValues=".184 .184 1 1 1 1 .953"/><feFuncG type="discrete" tableValues=".31 .31 .31 .31 .31 .31 .933"/><feFuncB type="discrete" tableValues=".659 .659 .639 .639 .639 .639 .89"/></feComponentTransfer>
+</filter></svg>
 <script src="dev-mock.js"></script>
 <script src="app.js"></script>
 <script src="gallery-room.js"></script>

@@ -62,6 +62,18 @@
 }
 [data-theme="viola"] .settings h2 { font-weight: 400; font-style: italic; font-size: 30px; letter-spacing: -.01em; }
 [data-theme="viola"] .s-head h3 { font-weight: 400; font-style: italic; font-size: 25px; }
+/* Riso: 재생지에 두 잉크. 각진 모서리, 고른 것은 분홍 판 */
+[data-theme="riso"] {
+  --set-bg: var(--ri-paper); --set-ink: var(--ri-blue); --set-sub: var(--ri-sub); --set-line: var(--ri-rule);
+  --set-card: transparent; --set-card-edge: inset 0 0 0 1px var(--ri-blue);
+  --set-field: rgba(47, 79, 168, .05); --set-well: rgba(47, 79, 168, .1);
+  --set-acc: var(--ri-blue); --set-acc-ink: var(--ri-paper); --set-ring: var(--ri-pink); --set-ring-ink: #2f186b;
+  --set-r: 0px; --set-r-card: 0px; --set-r-in: 0px; --set-tile: 0px;
+  --set-shadow: 0 0 0 1px var(--ri-blue), 3px 2px 0 1px var(--ri-pink);
+  --set-head: 'Archivo Wide', 'Pretendard Variable', sans-serif;
+}
+[data-theme="riso"] .settings h2 { font-weight: 800; font-stretch: 125%; font-size: 24px; letter-spacing: -.02em; }
+[data-theme="riso"] .s-head h3 { font-weight: 800; font-stretch: 125%; font-size: 18px; }
 
 /* --- 설정 알약: 숨기기 알약과 같은 모양, 오른쪽 위 가장자리 ---------------------- */
 .tuck.gear { left: auto; right: 32px; translate: none; width: 28px; height: 28px; top: -14px; padding: 0; justify-content: center; font-size: 0; gap: 0; }
@@ -214,6 +226,8 @@
   linear-gradient(#3c6f8f, #c98a52) 50% 46% / 26% 40% no-repeat, linear-gradient(#c9a254, #6e5020) 50% 46% / calc(26% + 8px) calc(40% + 8px) no-repeat,
   linear-gradient(#26241f 74%, #161513 74%); }
 /* 흰 스튜디오의 보라색 차 */
+/* 분홍 원과 파랑 망점 */
+.t-riso i { background: radial-gradient(circle at 78% 92%, #ff4fa3 0 36%, transparent 36.5%), radial-gradient(circle, #2f4fa8 40%, transparent 45%) 0 0 / 5px 5px, #f3eee3; background-blend-mode: multiply; }
 .t-viola i { background: url(wallpapers/viola.webp) 50% 62% / 210% auto no-repeat, #e2e1df; }
 
 

@@ -27,6 +27,20 @@
 <!-- Gallery: 미술관 벽에 지금 듣는 곡의 커버를 유화로 그려 옛 액자에 건다. gallery.js 가 곡·재생 상태가 바뀔 때 캔버스에 그린다 -->
 <div class="scene gallery"></div>
 
+<!-- Riso: 두 잉크(분홍·파랑)로 찍은 포스터. 분홍 원과 파랑 망점 면이 겹쳐 보라가 되고, 아래에 두 판이 어긋난 큰 시계 -->
+<div class="scene riso">
+  <div class="ri-plate pink">
+    <div class="ri-sun"></div>
+    <div class="ri-clock"><div class="ri-rise"><div class="ri-date"></div><div class="ri-time" id="riTimeP"></div></div></div>
+  </div>
+  <div class="ri-plate blue">
+    <svg class="ri-dots" id="riDots"></svg>
+    <div class="ri-bar"></div>
+    <div class="ri-clock"><div class="ri-rise"><div class="ri-date" id="riDate"></div><div class="ri-time" id="riTime"></div></div></div>
+  </div>
+  <div class="ri-grain"></div>
+</div>
+
 
 <script src="wall.js"></script>
 <script src="court-sun.js"></script>

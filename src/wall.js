@@ -39,6 +39,9 @@ function draw() {
   $('viTime').textContent = hm(d, looks.viola?.clock === 12);
   $('lvDate').textContent = date;
   $('viDate').textContent = date;
+  $('riTime').textContent = $('riTimeP').textContent = hm(d, false);
+  document.querySelector('.riso .pink .ri-date').textContent = date;
+  $('riDate').textContent = date;
   root.classList.toggle('lv-nodate', looks.livery?.date === false);
   root.classList.toggle('vi-nodate', looks.viola?.date === false);
 }
@@ -55,3 +58,18 @@ if (tauri) {
   looks = { livery: one, viola: one };
 }
 tick();
+
+// --- Riso 망점: 왼쪽 아이콘 열 오른쪽부터 분홍 해 안쪽 30% 까지 (겹친 곳이 보라. 해 크기는 wall.css 의 .ri-sun 과 같은 식), 화면 아래 44%. 12px 격자, 아래로 갈수록·가운데로 갈수록 점이 커진다 ---
+function risoDots() {
+  const W = innerWidth, H = innerHeight, sun = Math.min(W * .46, H * .82, H * .6 + W * .14), x0 = 140, x1 = W * 1.09 - sun + sun * .3, y0 = H * .56;
+  const S = Math.max(10, Math.round(W / 120)), R = S * .46;
+  const sm = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+  let c = '';
+  for (let y = Math.round(y0 + S / 2); y < H + S; y += S) for (let x = Math.round(x0 + S / 2); x < x1; x += S) {
+    const r = R * sm(y0, H * .97, y) * (1 - sm(x1 - sun * .45, x1, x));
+    if (r >= 1.2) c += `<circle cx="${x}" cy="${y}" r="${r.toFixed(2)}"/>`;   // 1.2px 보다 작은 점은 얼룩으로 보여 찍지 않는다
+  }
+  $('riDots').innerHTML = c;
+}
+risoDots();
+addEventListener('resize', risoDots);
