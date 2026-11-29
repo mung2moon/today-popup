@@ -334,6 +334,11 @@ fn main() {
             desktop::on_unlock(HWND(win.hwnd()?.0 as _), move || {
                 let _ = handle.emit("unlock", ());
             });
+            // Satellite: 바탕화면 위 휠 → 배경 창 (satellite.js 가 블랙홀과의 거리를 바꾼다). 브라우저처럼 아래로 굴리면 +
+            let handle = app.handle().clone();
+            desktop::on_desktop_wheel(move |d| {
+                let _ = handle.emit("wall-wheel", -(d as f64));
+            });
             // Gallery 할 일 판: 열려 있는 동안 위젯 창 밖을 누르면 닫으라고 알린다 (gallery-frames.js)
             let handle = app.handle().clone();
             desktop::on_outside_click(HWND(win.hwnd()?.0 as _), move || {

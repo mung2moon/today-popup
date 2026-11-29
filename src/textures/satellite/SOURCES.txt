@@ -1,0 +1,9 @@
+Satellite 배경 사진. 모두 퍼블릭 도메인 (NASA 제작), Wikimedia Commons 에서 받아 형식·화질만 바꿈.
+blackhole.webp — "Black Hole Desktop & Phone Wallpapers (SVS14146 - BH accretion disk viz desktop)", NASA's Scientific Visualization Studio (1920×1080 PNG → WebP)
+neutron.jpg    — "Neutron Star Illustration (2002-1132-more-1)", NASA/CXC/M. Weiss (620×624)
+earth.jpg      — "Whole world - land and oceans 12000" (Blue Marble), NASA/Goddard Space Flight Center (3840×1920 축소판)
+
+블랙홀 배경 하늘 (sky_*.jpg) — 아래 사진을 scratchpad 의 compose.py 로 정거원통 하늘(3072×1536)에 합성. 가운데가 블랙홀 바로 뒤.
+  은하수 (sky_gaia1): "Deep Star Maps 2020 – Milkyway 2020 64k gal", NASA/Goddard SVS (Ernie Wright 외), Gaia DR2 자료 ESA/Gaia/DPAC 포함 — 출처 표기 조건
+  먼 은하들 (sky_m87): "Hubble Ultra Deep Field 2014 (HS201427a)", NASA, ESA, H. Teplitz·M. Rafelski 외 — 퍼블릭 도메인
+  M87 제트, 짝별, 가까운 별은 셰이더로 그림. blackhole.webp 는 더 쓰지 않음 (셰이더 블랙홀로 바뀜)

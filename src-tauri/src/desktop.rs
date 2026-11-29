@@ -154,6 +154,40 @@ unsafe extern "system" fn session_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPA
     DefSubclassProc(hwnd, msg, wp, lp)
 }
 
+// --- Satellite: 바탕화면 위에서 굴린 휠을 배경 창으로 ---------------------------------------
+// 배경 창은 아이콘 목록 뒤에 있어 휠을 직접 받지 못한다. 저수준 훅으로 휠만 보고, 휠을 굴린 곳이 바탕화면
+// (아이콘 목록·그 뒤 창)일 때만 알린다. 휠은 막지 않는다. 다른 창 위의 휠은 건드리지 않는다
+static WHEEL: OnceLock<Box<dyn Fn(i32) + Send + Sync>> = OnceLock::new();
+
+pub fn on_desktop_wheel(f: impl Fn(i32) + Send + Sync + 'static) {
+    if WHEEL.set(Box::new(f)).is_err() {
+        return;
+    }
+    std::thread::spawn(|| unsafe {
+        let mut msg = MSG::default();
+        if let Ok(hook) = SetWindowsHookExW(WH_MOUSE_LL, Some(wheel_proc), None, 0) {
+            while GetMessageW(&mut msg, None, 0, 0).as_bool() {}
+            let _ = UnhookWindowsHookEx(hook);
+        }
+    });
+}
+
+unsafe extern "system" fn wheel_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    if code >= 0 && wp.0 as u32 == WM_MOUSEWHEEL {
+        let s = &*(lp.0 as *const MSLLHOOKSTRUCT);
+        let hit = WindowFromPoint(s.pt);
+        let mut buf = [0u16; 32];
+        let n = GetClassNameW(hit, &mut buf).max(0) as usize;
+        let cls = String::from_utf16_lossy(&buf[..n]);
+        if matches!(cls.as_str(), "SysListView32" | "SHELLDLL_DefView" | "WorkerW" | "Progman") {
+            if let Some(f) = WHEEL.get() {
+                f((s.mouseData >> 16) as u16 as i16 as i32);   // 위로 굴리면 +120
+            }
+        }
+    }
+    CallNextHookEx(None, code, wp, lp)
+}
+
 // --- 할 일 판: 바깥을 누르면 닫기 ---------------------------------------------------
 
 // 위젯 창은 바탕화면(Progman)의 자식이라, 바탕화면이나 다른 창을 눌러도 웹 쪽에 blur 가 오지 않는다.

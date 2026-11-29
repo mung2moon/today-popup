@@ -1,2 +1,9 @@
 cassini.glb — "Cassini-Huygens (A)" 3D model, NASA Science 3D Resources (https://science.nasa.gov/3d-resources/cassini/)
 NASA/JPL-Caltech. NASA 미디어 이용 지침에 따라 자유롭게 쓸 수 있다 (NASA 로고·보증 암시 없이). 받은 그대로, 고치지 않음 (Draco + WebP 압축 GLB, 약 2만 6천 삼각형).
+
+같은 곳(NASA 3D Resources, https://github.com/nasa/NASA-3D-Resources)에서 받은 그대로, 고치지 않음:
+hubble.glb  — Hubble Space Telescope (A)
+voyager.glb — Voyager Probe (B)
+webb.glb    — James Webb Space Telescope (B)
+parker.glb  — Parker Solar Probe
+iss.glb     — International Space Station (ISS) (B)

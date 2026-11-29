@@ -24,6 +24,7 @@ let frameFams = [];                                        // frames.json 에 �
 // 테마마다 고유한 기능 (config.looks.<테마>). 기본값은 받아 쓰는 쪽(wall.js·court-sun.js)의 기본값과 같다.
 // Gallery 전시실은 예전부터 config.gallery 에, 펼친 영역의 뉴스·핀 보드는 config.news·picks 에 있다 ('더 보기')
 const LOOK0 = {
+  satellite: { bg: 'rings', craft: 'cassini', hole: 'm87', dist: 0 },
   court: { sun: 'real' },
 };
 const look = (t) => ({ ...LOOK0[t], ...(cfg.looks?.[t] || {}) });
@@ -175,7 +176,16 @@ function lookBody(t) {
       <small class="note">늘 낮은 밤에도 해가 떠 있고 그림자가 하루에 한 번 아침에서 저녁 쪽으로 돕니다. 늘 밤은 코트 조명만 켜집니다.</small>`;
   }
   if (t === 'gallery') return galleryBody();
-  if (t === 'satellite') return '<small class="note">지금은 배경만 있습니다. 이 배경에 맞는 기능은 따로 만들어 더합니다.</small>';
+  if (t === 'satellite') {
+    return `<div class="s-card">${row('배경', '탐사선 뒤의 우주. 사진과 지도는 NASA 공개 자료', seg('배경', 'data-look="bg"',
+      [['rings', '토성 고리'], ['blackhole', '블랙홀'], ['neutron', '중성자별'], ['earth', '지구']], L.bg), ' stack')}
+      ${row('탐사선', 'NASA 공개 3D 모델', seg('탐사선', 'data-look="craft"',
+      [['cassini', '카시니'], ['hubble', '허블'], ['voyager', '보이저'], ['webb', '제임스 웹'], ['parker', '파커'], ['iss', 'ISS']], L.craft), ' stack')}
+      ${row('블랙홀', '배경이 블랙홀일 때. 알려진 블랙홀마다 크기와 원반 색이 다릅니다', seg('블랙홀', 'data-look="hole"',
+      [['m87', 'M87*'], ['gaia1', '가이아 BH1']], L.hole), ' stack')}
+      ${row('블랙홀과의 거리', '바탕화면에서 마우스 휠로도 바꿉니다 (위로 굴리면 다가감)', `<label class="bar b-dist"><span>멀리</span><input type="range" min="0" max="100" value="${Math.round((L.dist || 0) * 100)}" data-look-range="dist" aria-label="블랙홀과의 거리"><span>가까이</span></label>`, ' stack')}</div>
+      <small class="note">고르면 뒤의 배경이 바로 바뀝니다.</small>`;
+  }
   return '';
 }
 function lookHtml() {
@@ -249,6 +259,28 @@ $('setPage').addEventListener('change', (e) => {
   if (k) { setPath(cfg, k, e.target.value.trim()); commit(); }
 });
 $('setPage').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.dataset.k) e.target.blur(); });
+// Satellite 블랙홀 거리 막대: 움직이는 대로 배경이 따라가고 잠깐 멈추면 저장한다
+$('setPage').addEventListener('input', (e) => {
+  if (e.target.dataset.lookRange !== 'dist') return;
+  cfg.looks = { ...cfg.looks, satellite: { ...look('satellite'), dist: +e.target.value / 100 } };
+  window.__TAURI__.event?.emit('theme-look', cfg.looks);
+  commit();
+});
+// 바탕화면 휠로 바꾼 거리 (satellite.js): 설정이 열려 있으면 막대를 맞추고, 닫혀 있으면 설정 파일에만 넣는다
+window.__TAURI__.event?.listen('satellite-dist', async (e) => {
+  const d = Math.min(1, Math.max(0, +e.payload || 0));
+  if (cfg) {
+    cfg.looks = { ...cfg.looks, satellite: { ...look('satellite'), dist: d } };
+    const r = $('setPage').querySelector('[data-look-range="dist"]');
+    if (r) r.value = Math.round(d * 100);
+    commit();
+    return;
+  }
+  const c = await invoke('get_config').catch(() => null);
+  if (!c) return;
+  c.looks = { ...(c.looks || {}), satellite: { ...LOOK0.satellite, ...(c.looks?.satellite || {}), dist: d } };
+  invoke('save_config', { cfg: c }).catch(() => {});
+});
 // Gallery 벽 색 막대: 움직이는 동안 견본을 바꾸고, 잠깐 멈추면 저장해 벽을 다시 칠한다
 $('setPage').addEventListener('input', (e) => {
   const k = e.target.dataset.slide;

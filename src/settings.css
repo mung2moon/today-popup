@@ -242,6 +242,8 @@
 .bar input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 14px; border-radius: 99px; outline: none; box-shadow: inset 0 0 0 1px rgba(128, 128, 128, .3); }
 .bar input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; border-radius: 50%; background: #fff; border: 2px solid rgba(0, 0, 0, .55); box-shadow: 0 1px 4px rgba(0, 0, 0, .45); }
 .bar input[type="range"]:focus-visible::-webkit-slider-thumb { border-color: var(--set-ring); }
+.b-dist { grid-template-columns: auto 1fr auto; }
+.b-dist input[type="range"] { background: linear-gradient(90deg, rgba(128,128,128,.12), rgba(255,170,90,.55)); }
 .rrow > .bar { grid-template-columns: 64px 1fr; flex: 1; min-width: 0; }
 .bar .sv { font-variant-numeric: tabular-nums; color: var(--set-text, inherit); }
 .b-level input { background: linear-gradient(90deg, rgba(128,128,128,.35) 0 2.5%, #111 2.5%, #fff 100%); }

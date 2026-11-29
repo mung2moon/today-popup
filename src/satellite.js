@@ -1,7 +1,7 @@
-// Satellite: 토성 고리 위를 지나는 카시니 탐사선. 배경만 쓰는 테마 (기능은 나중에 배경에 맞춰 더한다).
-// - 탐사선은 그리지 않는다: NASA 3D Resources 의 공개 모델 "Cassini-Huygens (A)" (models/cassini.glb, Draco 압축) 를 그대로 띄운다
-// - 고리는 실제 반지름(km)대로 C·B 고리, 카시니 간극, A 고리(엥케·킬러 간극), F 고리를 셰이더로 그린다.
-//   고리 알갱이는 케플러 속도(안쪽이 빠르게)로 돌고, 바퀴살(spoke)은 자기장을 따라 통째로 돈다. 시점도 몇 분에 걸쳐 천천히 흐른다
+// Satellite: 우주 배경 위를 지나는 탐사선. 배경만 쓰는 테마 (기능은 나중에 배경에 맞춰 더한다).
+// - 탐사선은 그리지 않는다: NASA 3D Resources 의 공개 모델(카시니·허블·보이저·제임스 웹·파커·ISS, models/*.glb, Draco 압축)을 그대로 띄운다
+// - 배경은 넷 (설정에서 고른다): 토성 고리(실제 반지름대로 셰이더), 블랙홀(NASA SVS 시각화 사진), 중성자별(찬드라 그림), 지구(NASA 블루 마블 지도를 입힌 공)
+//   고리 알갱이는 케플러 속도로 돌고, 사진은 몇 분에 걸쳐 아주 천천히 다가가고 돌고, 지구는 약 25분에 한 바퀴 돈다
 // - 마지막에 필름처럼: 톤 곡선, 주변부 어둡게, 매 장면 바뀌는 그레인. 24fps 로 묶고 가려지면 멈춘다
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/three/GLTFLoader.js';
@@ -13,6 +13,8 @@ const q = new URLSearchParams(location.search);
 const active = () => root.dataset.theme === 'satellite';
 const T0 = +(q.get('t') || 0);                    // 미리보기: 시작 시각(초)을 건너뛴다
 const FPS = 24;
+const GLOW = 1.1;   // 블랙홀 빛 번짐 세기
+const HALF = .75;   // 무거운 배경(블랙홀)을 그리는 해상도 비율 — 반(.5)이면 가장자리가 뭉개져 올렸다
 
 // 1 = 1000 km. 고리 무늬가 화면에서 흐르는 빠르기 (실제보다 약 15배: 1440px 화면에서 초당 5px 남짓)
 const FLOW = 0.22;
@@ -74,21 +76,329 @@ void main(){
 }`;
 const RING_VS = 'varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }';
 
-// --- 탐사선 둘레 빛 (반사용 환경): 뒤쪽 아래로 고리가 주황빛으로 깔리고, 왼쪽 위에서 해 ---------------
+// --- 탐사선 둘레 빛 (반사용 환경): 배경마다 빛나는 쪽(uN)과 색이 다르다. 해는 uSun 쪽에 -----------------
 
 const ENV_FS = /* glsl */`
 varying vec3 vD;
-uniform vec3 uN, uSun;
+uniform vec3 uN, uSun, uCol, uSunC;
+uniform float uSpread;
 void main(){
   vec3 d = normalize(vD);
-  float below = -dot(d, uN);                       // 고리면 쪽
+  float side = dot(d, uN);
   float band = .55 + .45 * sin(dot(d, vec3(9., 4., 13.)));
-  vec3 c = vec3(1., .5, .16) * .9 * smoothstep(-.02, .25, below) * band;
-  c += vec3(1., .95, .88) * 60. * smoothstep(.9985, .9995, dot(d, uSun));
+  vec3 c = uCol * smoothstep(uSpread, uSpread + .3, side) * band;
+  c += uSunC * 60. * smoothstep(.9985, .9995, dot(d, uSun));
   c += vec3(.02, .018, .016);
   gl_FragColor = vec4(c, 1.);
 }`;
 const ENV_VS = 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }';
+
+// --- 사진 배경 (블랙홀·중성자별): 화면 전체에 깔고 몇 분에 걸쳐 아주 천천히 다가가고 돈다 ------------------
+
+const STARS = /* glsl */`
+float h12(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+// 화면 좌표(높이 1) 위의 드문 별. 사진 속 검은 곳에만 보이게 더한다
+float stars(vec2 s, float px){
+  vec2 p = s * 420., g = floor(p), f = fract(p) - .5;
+  float h = h12(g);
+  vec2 o = vec2(h12(g + 3.1), h12(g + 7.7)) - .5;
+  float r = length(f - o * .7);
+  return step(.992, h) * smoothstep(.09, .0, r) * (.25 + .75 * h12(g + 1.3));
+}`;
+const IMG_FS = /* glsl */`
+varying vec2 vUv;
+uniform sampler2D tImg;
+uniform vec2 uRes;
+uniform float uImgA, uT, uMode, uReady;
+${STARS}
+void main(){
+  float sa = uRes.x / uRes.y;
+  vec2 s = (vUv - .5) * vec2(sa, 1.);
+  vec3 c = vec3(0.);
+  vec3 img = vec3(0.);
+  if (uMode < .5) {
+    // 블랙홀: 화면을 덮게 깔고 4~5분 주기로 4% 남짓 다가갔다 물러나며 아주 조금 기운다
+    float z = 1.05 + .035 * sin(uT / 170.), a = .012 * sin(uT / 230.);
+    vec2 p = mat2(cos(a), -sin(a), sin(a), cos(a)) * s / z + vec2(.015 * sin(uT / 140.), .01 * sin(uT / 190.));
+    vec2 uv = uImgA > sa ? vec2(p.x / uImgA, p.y) : vec2(p.x / sa, p.y * uImgA / sa);
+    uv += .5;
+    img = texture2D(tImg, uv).rgb * step(0., uv.x) * step(uv.x, 1.) * step(0., uv.y) * step(uv.y, 1.);
+  } else {
+    // 중성자별: 화면 왼쪽에 놓고 둘레(그림의 갈색 바탕)는 둥글게 지운다. 10분에 한 바퀴 돌고, 12초 주기로 아주 옅게 숨 쉰다
+    vec2 ctr = vec2(-.26 * sa, .04);
+    float size = .92, a = uT * 6.2832 / 600.;
+    vec2 p = (s - ctr) / size;
+    p = mat2(cos(a), -sin(a), sin(a), cos(a)) * p;
+    vec2 uv = p + .5;
+    float m = 1. - smoothstep(.3, .49, length(p));
+    img = texture2D(tImg, uv).rgb * m * (1. + .06 * sin(uT * .52));
+  }
+  float dark = 1. - smoothstep(.02, .12, dot(img, vec3(.3, .59, .11)));
+  c = img * ${'${EXPO}'} + vec3(.8, .85, 1.) * stars(s, 1.) * dark * .55;
+  gl_FragColor = vec4(c * uReady, 1.);
+}`;
+const QUAD_VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, .9999, 1.); }';
+
+// --- 지구: NASA 블루 마블 지도를 공에 입혀 왼쪽 아래에 크게. 약 25분에 한 바퀴, 해 쪽만 밝고 가장자리에 대기 ------------
+
+const EARTH_VS = 'varying vec3 vN, vV; varying vec2 vUv; void main(){ vUv = uv; vec4 mv = modelViewMatrix * vec4(position, 1.); vV = -mv.xyz; vN = normalMatrix * normal; gl_Position = projectionMatrix * mv; }';
+const EARTH_FS = /* glsl */`
+varying vec3 vN, vV; varying vec2 vUv;
+uniform sampler2D tMap; uniform vec3 uSun; uniform float uReady;
+void main(){
+  vec3 n = normalize(vN), v = normalize(vV);
+  float d = dot(n, uSun);
+  vec3 alb = texture2D(tMap, vUv).rgb;
+  vec3 c = alb * (max(d, 0.) * 1.5 + .012);
+  vec3 h = normalize(uSun + v);                               // 바다에 비친 해
+  float sea = smoothstep(.12, .02, alb.g - alb.b * .6);
+  c += vec3(1., .9, .75) * pow(max(dot(n, h), 0.), 60.) * sea * .5 * step(0., d);
+  float rim = pow(1. - max(dot(n, v), 0.), 2.6);
+  c += vec3(.22, .45, 1.) * rim * (.12 + 1.1 * smoothstep(-.25, .45, d));
+  gl_FragColor = vec4(c * uReady, 1.);
+}`;
+const SKY_FS = /* glsl */`
+varying vec2 vUv; uniform vec2 uRes;
+${STARS}
+void main(){ vec2 s = (vUv - .5) * vec2(uRes.x / uRes.y, 1.); gl_FragColor = vec4(vec3(.8, .85, 1.) * stars(s, 1.) * .55, 1.); }`;
+
+// --- 블랙홀: 사진 대신 빛이 휘는 길을 직접 따라가 그린다 (슈바르츠실트, 질량 M=1, 사건의 지평선 r=2) ---------------
+// 화면 한 점마다 빛을 거꾸로 쏘아 휘는 길을 적분하고, 적도면의 강착 원반을 지날 때마다 원반 빛을 더한다.
+// 원반: 안쪽이 뜨겁고(T ∝ r^-3/4), 다가오는 쪽은 도플러로 밝고 푸르게, 멀어지는 쪽은 어둡고 붉게. 케플러 속도로 소용돌이친다
+// 무거워서 낮춘 해상도(HALF)로 그린 뒤 늘린다
+
+// 알려진 블랙홀. size: 같은 거리 막대에서 화면에 보이는 크기, rin/rout: 원반 안·바깥 반지름(M), hot/cool: 원반 뜨거운·식은 색
+const HOLES = {
+  // M87*: 65억 태양질량. 거대 타원은하 한가운데 — 누런 별빛 안개와 먼 은하들, 그리고 실제로 유명한 푸른 제트
+  m87: { size: 1, rin: 6, rout: 25, hot: [1, .075, .002], cool: [.4, .0015, 0], bright: 1.35, op: 1, glow: .04,
+    sky: { gain: .05, tilt: 0, floor: .02, tint: .3 }, jet: .35 },
+  // 가이아 BH1: 9.6 태양질량, 잠든 블랙홀 — 원반이 거의 없고 뒤의 별빛만 휜다. 지구에서 보는 은하수와 같은 하늘 + 해 같은 짝별 (Gaia BH1 A)
+  gaia1: { size: .6, rin: 6, rout: 11, hot: [1, .6, .3], cool: [.6, .15, .05], bright: 0, op: 0,
+    sky: { gain: .4, tilt: .55 }, star: { dir: [-.32, -.06, -1], col: [1, .9, .74], size: .02, glow: 1.2 } },
+};
+const BH_FS = /* glsl */`
+varying vec2 vUv;
+uniform vec2 uRes;
+uniform float uT, uTan;
+uniform vec3 uCam, uFwd, uRight, uUp;
+uniform vec2 uCtr;
+uniform float uRin, uRout, uBright, uOp;
+uniform vec3 uHot, uCool;
+uniform sampler2D tSky, tSkyHi;
+uniform float uSkyGain, uTilt, uStarSize, uStarGlow, uJet, uHi, uFloor, uTint, uGlow, uVoid;
+uniform vec3 uStarDir, uStarCol;
+float h13(vec3 p){ p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+float h12(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
+  return mix(mix(h12(i), h12(i+vec2(1,0)), f.x), mix(h12(i+vec2(0,1)), h12(i+vec2(1,1)), f.x), f.y); }
+vec3 sky(vec3 d){
+  vec3 p = d * 230., g = floor(p), f = fract(p) - .5;
+  float h = h13(g);
+  return vec3(.8, .86, 1.) * step(.998, h) * smoothstep(.5, .05, length(f)) * (.2 + .5 * h13(g + 2.));
+}
+// 블랙홀마다 실제 자리의 하늘 (정거원통 사진, 가운데가 블랙홀 바로 뒤). 휜 빛이 그대로 사진을 일그러뜨린다
+vec3 skyImg(vec3 d){
+  float ct = cos(uTilt), st = sin(uTilt);
+  d.xy = mat2(ct, st, -st, ct) * d.xy;
+  float lon = atan(d.x, -d.z), lat = asin(clamp(d.y, -1., 1.));
+  vec3 c = texture2D(tSky, vec2(lon / 6.2832 + .5, lat / 3.1416 + .5)).rgb;
+  if (uHi > 0.) {                                   // 화면 쪽(경도 ±100°, 위도 ±50°)은 고해상도 사진으로
+    vec2 h = vec2(lon / 3.4907 + .5, lat / 1.7453 + .5);
+    float w = smoothstep(0., .06, min(min(h.x, 1. - h.x), min(h.y, 1. - h.y)));
+    if (w > 0.) c = mix(c, texture2D(tSkyHi, h).rgb, w);
+  }
+  c = max(c * uSkyGain - uFloor, 0.);              // 원반에 맞춘 노출: 하늘은 가라앉고 어두운 곳은 검정으로
+  float l = dot(c, vec3(.3, .59, .11));
+  return mix(c, l * uHot * 1.5, uTint);             // 원반 빛 쪽으로 색을 끌어당긴다
+}
+// 가까운 별: 원판 + 번지는 빛
+vec3 nearStar(vec3 d){
+  if (uStarSize <= 0.) return vec3(0.);
+  float a = acos(clamp(dot(d, uStarDir), -1., 1.));
+  return uStarCol * (smoothstep(uStarSize, uStarSize * .5, a) * 2.6 + uStarGlow * (.5 * exp(-a / (uStarSize * 1.6)) + .05 * exp(-a / (uStarSize * 9.))));
+}
+// 둘레 방향으로 이어지는(주기 N칸) 값 잡음: 반지름 방향은 촘촘하게, 둘레 방향은 길게 늘여 줄기를 만든다
+float np(vec2 p, float N){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
+  float y0 = mod(i.y, N), y1 = mod(i.y + 1., N);
+  return mix(mix(h12(vec2(i.x, y0)), h12(vec2(i.x + 1., y0)), f.x), mix(h12(vec2(i.x, y1)), h12(vec2(i.x + 1., y1)), f.x), f.y); }
+// 줄기 무늬: x = 굵은 줄기(둘레로 길고 군데군데 끊긴다), y = 밝은 가는 줄기
+vec2 streak(float r, float a, float L){   // L: 잔무늬 세기 (렌즈로 심하게 눌린 상에서는 줄여 점무늬로 깨지지 않게)
+  float n = .55 * np(vec2(r * .8, a * 4.), 4.) + .45 * mix(.5, np(vec2(r * 2. + 7., a * 7.), 7.), L);   // 반지름 1M 에 줄기 하나 남짓 (렌즈로 눌린 위쪽 호에서 깨지지 않게)
+  n *= .75 + .4 * np(vec2(r * 1.3 + 1., a * 10.), 10.);                            // 둘레를 따라 시작했다 끊기는 변화
+  float fil = pow(np(vec2(r * 1.7 + 3., a * 7.), 7.), 2.5) * 1.6 * L + .25 * (1. - L);
+  return vec2(n, fil);
+}
+// 원반 (NASA SVS 시각화를 닮게 — 사실보다 보기 좋게): 반지름 방향으로 촘촘하고 둘레 방향으로 길게 늘어난 굵고 가는 줄기,
+// 밝기는 바깥까지 고르게 (먼 쪽이 렌즈로 들려 올라간 위쪽 호가 두껍게 보이게), 도플러 비대칭은 약하게, 어두운 곳은 짙은 빨강 → 밝은 곳은 노랑
+// 원반 바깥 가장자리를 구름처럼 흩뜨린다: 바깥으로 갈수록 덩어리진 잡음에 따라 듬성듬성 사라진다 (1 = 원반, 0 = 비었음)
+float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(h12(i), h12(i + vec2(1., 0.)), f.x), mix(h12(i + vec2(0., 1.)), h12(i + 1.), f.x), f.y); }
+// 원반 전체의 구름 덩어리 밀도 (약 0..1): 둘레를 따라 길게 늘어난 큰·중간·작은 덩어리를 겹친다. 원반과 함께 천천히 돈다
+float dens(float r, vec3 q){
+  float a = atan(q.z, q.x) / 6.2832 - uT * .0006;
+  float w = np(vec2(r * .3 + 2., a * 5.), 5.);                 // 무늬를 휘게 하는 큰 흐름 (덩어리가 소용돌이처럼 비틀린다)
+  r += (w - .5) * 2.2; a += (w - .5) * .06;
+  return .5 * np(vec2(r * .45, a * 6.), 6.) + .3 * np(vec2(r * 1.1 + 5., a * 14.), 14.) + .2 * np(vec2(r * 2.6 + 9., a * 30.), 30.);
+}
+float cloud(float r, vec3 q){
+  float x = (r - uRin) / (uRout - uRin);
+  float a = atan(q.z, q.x) - uT * .004;            // 원반과 함께 천천히 돈다
+  vec2 p = vec2(cos(a), sin(a)) * r;
+  float n = .5 * vn(p * .32) + .3 * vn(p * .75 + 7.1) + .2 * vn(p * 1.7 + 3.3);
+  return 1. - smoothstep(.5, .95, x + (n - .5) * .6);
+}
+vec3 disk(float r, vec3 q, vec3 vd, float L){
+  float x = (r - uRin) / (uRout - uRin);
+  // 케플러 회전(안쪽이 빠르다)을 그대로 쌓으면 반지름마다 각이 벌어져 몇 분 뒤 무늬가 노이즈로 무너진다 →
+  // 40초 주기 두 위상을 엇갈려 섞는다 (흐름 잡음). 어느 때든 벌어짐은 40초어치뿐
+  float P = 24., f1 = fract(uT / P), w = smoothstep(0., 1., 1. - abs(1. - 2. * f1));
+  float om = pow(r, -1.5) * 1.5, a0 = atan(q.z, q.x) / 6.2832;
+  vec2 nf1 = streak(r, a0 - om * f1 * P / 6.2832, L), nf2 = streak(r, a0 - om * fract(f1 + .5) * P / 6.2832 + .37, L);
+  vec2 nf = (nf1 * w + nf2 * (1. - w) - .5) / sqrt(w * w + (1. - w) * (1. - w)) * .8 + .5;   // 섞으면 대비가 줄어드니 되살린다 (가운데에서 맥박치지 않게)
+  nf = clamp(nf, 0., 1.2);
+  float n = nf.x, fil = nf.y;
+  float prof = smoothstep(0., .07, x) * (1. - smoothstep(.88, 1., x));   // 바깥까지 고르게 — 렌즈로 들린 위쪽 호는 바깥 원반이 만든다
+  vec3 tang = normalize(vec3(-q.z, 0., q.x));
+  float beta = min(.35, inversesqrt(max(r - 2., 1.)) * .7);
+  float g = sqrt(1. - beta * beta) / (1. - beta * dot(tang, -vd));   // 도플러 (약하게)
+  float I = prof * (.12 + 1.9 * pow(n, 2.8) + 1.2 * fil) * pow(g, 1.6) * uBright * .42;   // 어두운 줄은 거의 검게, 밝은 줄은 노랗게까지
+  vec3 col = mix(uCool, uHot, smoothstep(.04, .45, I));         // 어두운 줄기는 짙게, 밝은 줄기는 뜨거운 색 (색은 선형값)
+  col = mix(col, mix(uHot, vec3(1., .6, .05), .8), smoothstep(.36, 1.15, I));   // 가장 밝은 줄기 끝만 노랗게
+  // 안쪽은 희게 타오르고 바깥은 붉게 식는다: 안쪽 가장자리 곁일수록 밝고 흰빛, 바깥으로 갈수록 어둡고 짙은 빨강
+  float inn = 1. - smoothstep(0., .55, x);
+  I *= mix(.55, 2.4, inn * inn);
+  float h = inn * smoothstep(.15, 1., I);   // 뜨거운 정도: 빨강 → 주황 → 노랑 → 크림 (흰색을 바로 섞으면 분홍이 된다)
+  vec3 warm = mix(vec3(1., .3, .03), vec3(1., .6, .16), smoothstep(0., .45, h));
+  warm = mix(warm, vec3(1., .86, .62), smoothstep(.45, 1., h));
+  col = mix(col, warm, smoothstep(0., .25, h));
+  col = mix(col, uCool, smoothstep(.45, 1., x) * .5);
+  // 입체감: 구름이 짙은 곳은 밝고 옅은 곳은 어둡게, 안쪽(뜨거운 쪽)을 향한 덩어리 면은 빛을 받아 밝고 바깥 면은 그늘진다
+  float d = dens(r, q), lit = clamp(.5 + (d - dens(r + .7, q)) * 2.5, 0., 1.);
+  I *= mix(1., mix(.18, 1.6, smoothstep(.37, .63, d)) * mix(.5, 1.5, lit), uVoid);
+  I *= mix(1., cloud(r, q), uVoid);   // 바깥은 구름처럼 흩어진다
+  return col * I;
+}
+// 원반 면을 매끈하게 눌러 본 반지름 (사실과 다름): 옆으로 .72, 앞쪽으로 .7 배로 눌러 띠가 옆으로 덜 길고 얇게.
+// 먼 쪽(위쪽 호)과 안쪽 가장자리는 그대로. 한 함수로 고르게 바뀌어 줄무늬가 꺾이지 않는다
+float rEff(vec2 qxz){
+  vec2 cd = normalize(uCam.xz), sd = vec2(-cd.y, cd.x);
+  float a = dot(qxz, cd), b = dot(qxz, sd), r = length(qxz);
+  a /= mix(1., .7, smoothstep(0., 8., a));
+  return mix(r, length(vec2(a, b / .72)), uVoid * smoothstep(uRin, uRout * .6, r));
+}
+void main(){
+  vec2 s = (vUv - .5) * vec2(uRes.x / uRes.y, 1.) * 2. - uCtr;
+  vec3 v = normalize(uFwd + uTan * (s.x * uRight + s.y * uUp)), p = uCam;
+  vec3 hv = cross(p, v);
+  // 화면에서 블랙홀 중심 기준 세로 방향 비율 (0 = 원반 띠 높이, 1 = 바로 위·아래)
+  vec3 B = p - dot(p, v) * v;
+  float sy = abs(B.y) / max(length(B), 1e-4);
+  float h2 = dot(hv, hv);
+  // 둘레 기체 빛은 그림자 앞을 탁하게 하지 않게 (그림자에 거의 닿는 빛, b < 약 6 에서는 빼기)
+  float vd = mix(1., smoothstep(5.4, 6.4, sqrt(h2)), uVoid);
+  vec3 col = vec3(0.);
+  float tr = 1., rmin = 1e4, nc = 0., occ = 1., blk = 0., hz = 0., nh = 0., wg = 0.;   // wg: 원반 안쪽 구멍으로 지나 검게 칠한 빛 (호 옆구리와 띠 사이 날개)   // nh: 앞 원반 띠에 닿은 빛   // hz: 지평선에 빨려 든 빛   // blk: 검은 부분으로 끝난 빛 (지평선·원반 안쪽 구멍)
+  for (int i = 0; i < 260; i++) {
+    float r = length(p);
+    rmin = min(rmin, r);
+    if (r < 2.03) { tr = 0.; blk = 1.; hz = 1.; break; }
+    if (r > 140. && dot(p, v) > 0.) break;
+    float dt = clamp(.045 * r, .012, 4.);
+    v += -1.5 * h2 * p / pow(r, 5.) * dt;
+    if (uGlow > 0.) {                                 // 원반 위아래로 떠 있는 뜨거운 기체: 원반 둘레가 번져 보이고 주변을 물들인다
+      float rr = length(p.xz);
+      float prof = smoothstep(uRin * .8, uRin * 1.4, rr) * exp(-(rr - uRin) / (uRout * .4));
+      float hz = exp(-abs(p.y) / (.5 + .1 * rr));
+      col += tr * vd * mix(uCool, uHot, .55) * uGlow * uBright * prof * hz * dt * .03;
+    }
+    if (uJet > 0.) {                                  // 제트: 원반 축을 따라 양쪽으로 뻗는 푸른 빛기둥
+      float ay = abs(p.y), w = .35 + .045 * ay;
+      col += tr * vd * vec3(.12, .3, 1.) * uJet * exp(-dot(p.xz, p.xz) / (w * w)) * smoothstep(8., 20., ay) * exp(-ay / 90.) * dt * .05;
+    }
+    vec3 pn = p + v * dt;
+    if (p.y * pn.y < 0.) {
+      nc += 1.;
+      if (nc < 1.5) {                                   // 원반 면을 처음 지난 곳만 본다 (두 번째 통과로 생기는 아래 고리는 그리지 않고, 화면에 따로 그린다 — 아래 참고)
+        float k0 = p.y / (p.y - pn.y);
+        vec3 vm = v + (-1.5 * h2 * p / pow(r, 5.)) * dt * (k0 - 1.);      // 교차 지점 쪽 속도로 다시 한 번
+        vec3 q = p + normalize(vm) * length(v) * dt * k0;
+        q.y = 0.;
+        float rq = length(q.xz);
+        bool near = dot(q.xz, uCam.xz) > 0.;
+        float rd = rEff(q.xz);   // 눌러 본 반지름 — 원반 안팎과 무늬는 이것으로
+        if (rq > uRin && rd < uRout) {                  // 층 1·2: 앞 원반 띠와 렌즈로 들린 위쪽 호
+          float keep = near ? smoothstep(3.15, 3.6, rmin) : 1.;   // 광자 구 곁을 스친 가시만 지운다
+          col += tr * disk(rd, q, normalize(v), 1.) * keep;
+          float fe = uVoid > .5 ? 1. - cloud(rd, q) : smoothstep(uRout * .93, uRout, rd);   // 구름처럼 흩어진 곳은 비친다
+          float dop = uVoid > .5 ? clamp(.35 + .9 * dens(rd, q), 0., 1.) * smoothstep(0., .12, (rd - uRin) / (uRout - uRin)) : 1.;   // 구름이 옅은 곳·안쪽 가장자리는 반쯤 비쳐 뒤 고리와 자연스럽게 겹친다
+          float o = 1. - uOp * step(.5, keep) * (1. - fe) * dop;
+          if (near) nh = max(nh, step(.5, keep));
+          tr *= o; occ *= o;   // 먼 쪽 원반은 빛이 잦아드는 바깥 끝에서 함께 옅어진다
+        } else if (uVoid > .5 && rq <= uRin) {          // 층 2: 원반 안쪽 구멍으로 지나는 빛은 검게 (호와 그림자 사이 틈을 메운다)
+          tr = 0.; blk = 1.; wg = 1.; break;
+        }
+      }
+    }
+    p = pn;
+  }
+  vec3 dd = normalize(v);
+  // 원반 안쪽 가장자리보다 블랙홀에 더 가까이 스친 빛 = 지평선과 원반 고리 사이로 보이는 하늘 → 검게 (NASA 시각화처럼). 고리 바깥은 그대로
+  float inner = mix(1., smoothstep(uRin * 1.05, uRin * 1.35, rmin), uVoid);
+  vec3 bg = inner * (sky(dd) + skyImg(dd) + nearStar(dd));
+  blk = max(blk, step(.5, tr) * (1. - inner));   // 그림자 곁을 스쳐 검게 칠한 하늘도 검은 부분
+  // 가운데 검은 원과 층 3 (맨 아래) 아래 고리 — 화면(충돌 변수 b)에 그린다 (NASA 그림처럼, 사실은 아님)
+  // 검은 원: 반지름 RC 안은 앞 원반 띠만 남기고 모두 검게 (위쪽 호 안쪽 가장자리가 옆에서 오므라들지 않고 완전한 원이 되게)
+  // 아래 고리: 안쪽 RC, 두께는 위쪽 호의 3/5. 검은 원을 한 바퀴 두르는 맨 아래 층 — 앞 원반 띠와 위쪽 호에 가리고, 아래로는 반달, 옆구리에서는 위쪽 호와 이어진다
+  float b = sqrt(h2), ra = 0., cap = hz * step(.5, occ);   // cap: 원반에 가리지 않고 지평선에 빨려 든 빛 (아래 고리는 그 위에도 그린다)
+  const float RC = 4.5, RW = 1.94;   // RW: 아래 고리 두께 (위쪽 호 3.23 의 3/5)
+  vec3 rc = vec3(0.);
+  float cm = 0.;
+  if (uVoid > .5) {
+    cm = smoothstep(RC, RC - .05, b) * (1. - nh);
+    col *= 1. - cm; tr *= 1. - cm; blk = max(blk, step(.5, cm));
+    ra = smoothstep(RC - .05, RC, b) * (1. - smoothstep(RC + RW - .08, RC + RW, b));   // 둘레 전체 — 위쪽은 호에 가리고, 옆구리 날개에서 위쪽 호와 이어진다
+    float ang = atan(B.y, dot(B, uRight));
+    vec3 qr = vec3(cos(ang), 0., sin(ang));
+    float rr = mix(uRin, uRout, clamp((b - RC) / RW, 0., 1.));
+    rc = disk(rr, qr * rr, normalize(v), .3);
+    bg = mix(bg, rc, ra);
+  }
+  col += tr * bg;
+  col = mix(col, rc, ra * max(cap, wg));
+  // 광자 고리: 검은 원 안에서 그림자를 두르는 가는 흰 원 (위아래 같은 반지름, 튀어나온 곳 없이)
+  const float LR = 4.2;   // 흰 선 반지름 (검은 원 RC 4.5 와 간격 .3)
+  float pb = 2. / uRes.y * uTan * length(uCam);   // 화면 한 픽셀이 b 로 얼마인지
+  float lwid = max(1. / 280., pb * .4);             // 픽셀보다 얇아지면 폭은 픽셀로 두고 밝기를 낮춘다 (점선처럼 끊기지 않게)
+  float lp = exp(-abs(b - LR) / lwid) / (lwid * 280.);
+  float dk = max(blk, step(.5, tr));   // 이 자리에 원반이 그려지지 않았다
+  col += dk * vec3(1., .96, .9) * lp * 2.2 * sqrt(uBright) * uVoid;   // 원반 있는 블랙홀만
+  gl_FragColor = vec4(col, 1. - smoothstep(LR, LR - .06, b) * uVoid);   // 알파: 흰 선 안쪽 (빛 번짐이 덮지 않게 — 선 바깥은 번진다)
+}`;
+// 늘려 붙이기 + 빛 번짐: 밝은 곳만 골라 작게 줄여 가로·세로로 흐린 것(tGlow)을 더한다 — 밝은 원반 둘레가 은은하게 빛난다
+const COPY_FS = /* glsl */`
+varying vec2 vUv;
+uniform sampler2D tSrc, tGlow;
+uniform float uGlowA;
+void main(){
+  vec3 c = texture2D(tSrc, vUv).rgb;
+  if (uGlowA > 0.) c += texture2D(tGlow, vUv).rgb * vec3(1., .78, .55) * uGlowA * mix(.12, 1., texture2D(tSrc, vUv).a);   // 가운데 검은 원은 거의 그대로 검게
+  gl_FragColor = vec4(c, 1.);
+}`;
+// 한 방향 가우스 흐림 (uTh > 0 이면 그보다 밝은 곳만 — 별·하늘 얼룩은 번지지 않게)
+const BLUR_FS = /* glsl */`
+varying vec2 vUv;
+uniform sampler2D tSrc;
+uniform vec2 uDir;
+uniform float uTh;
+vec3 tap(vec2 o){ vec3 c = texture2D(tSrc, vUv + o).rgb; return uTh > 0. ? max(c - uTh, 0.) : c; }
+void main(){
+  vec3 c = tap(vec2(0.)) * .2;
+  c += (tap(uDir) + tap(-uDir)) * .175;
+  c += (tap(uDir * 2.) + tap(-uDir * 2.)) * .12;
+  c += (tap(uDir * 3.) + tap(-uDir * 3.)) * .065;
+  c += (tap(uDir * 4.) + tap(-uDir * 4.)) * .04;
+  gl_FragColor = vec4(c, 1.);
+}`;
 
 // --- 필름: 톤 곡선, 주변부, 그레인 --------------------------------------------------------
 
@@ -96,20 +406,32 @@ const POST_FS = /* glsl */`
 varying vec2 vUv;
 uniform sampler2D tSrc;
 uniform vec2 uRes;
-uniform float uSeed, uPx;
+uniform float uSeed, uPx, uExpo, uBlur, uHue;
+uniform vec2 uBlurC;
 float h12(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
   return mix(mix(h12(i), h12(i+vec2(1,0)), f.x), mix(h12(i+vec2(0,1)), h12(i+vec2(1,1)), f.x), f.y); }
 vec3 aces(vec3 x){ return clamp((x*(2.51*x + .03)) / (x*(2.43*x + .59) + .14), 0., 1.); }
 void main(){
   vec3 c = texture2D(tSrc, vUv).rgb;
+  if (uBlur > .002) {                                // 속도감: 블랙홀 중심에서 퍼지는 방사형 흐림 (가장자리일수록 길게)
+    // 짧게(중심까지 거리의 최대 30%), 촘촘하게, 픽셀마다 시작점을 흔들어 겹친 자국 대신 매끈한 줄로
+    vec2 dv = (vUv - uBlurC) * uBlur * .3 / 16.;
+    float j = h12(gl_FragCoord.xy + uSeed);
+    vec3 acc = vec3(0.);
+    for (int i = 0; i < 16; i++) acc += texture2D(tSrc, vUv - dv * (float(i) + j)).rgb;
+    c = acc / 16.;
+  }
   // 번짐: 밝은 곳 둘레가 살짝 붉게 번진다 (필름 할레이션)
   vec2 o = 2.5 / uRes;
   vec3 g = texture2D(tSrc, vUv + vec2(o.x, 0.)).rgb + texture2D(tSrc, vUv - vec2(o.x, 0.)).rgb
          + texture2D(tSrc, vUv + vec2(0., o.y)).rgb + texture2D(tSrc, vUv - vec2(0., o.y)).rgb;
   c += max(g * .25 - .6, 0.) * vec3(.5, .18, .06);
-  c = aces(c * .9);
-  c = pow(c, vec3(.9, .96, 1.04));                 // 그림자는 붉게, 밝은 데는 노랗게
+  c *= uExpo;
+  float Lc = dot(c, vec3(.2126, .7152, .0722));
+  float Mc = max(c.r, max(c.g, c.b));
+  c = mix(aces(c), c * aces(vec3(Mc)).r / max(Mc, 1e-5), uHue);   // 블랙홀: 가장 센 채널 기준으로 눌러 빨강·주황이 노랗게 바래거나 잘리지 않게
+  c = pow(c, mix(vec3(.9, .96, 1.04), vec3(1.), uHue));   // 그림자는 붉게, 밝은 데는 노랗게 (블랙홀은 색을 그대로)
   c = pow(c, vec3(1. / 2.2));
   vec2 v = vUv - .5; v.x *= uRes.x / uRes.y;
   c *= 1. - .6 * smoothstep(.3, 1.1, length(v));
@@ -118,10 +440,27 @@ void main(){
   float gr = (h12(p) - .5) * 1.2 + (n2(p * .55) - .5) * .6 + (h12(p * 1.7 + 17.) - .5) * .5;
   float l = dot(c, vec3(.3, .59, .11));
   c += gr * (.028 + .034 * (1. - abs(l * 2. - 1.))) * vec3(1., .97, .93);   // 처음(.075+.09)은 너무 거칠다는 말씀에 약 40% 로
-  c = c * .95 + vec3(.03, .024, .02);              // 필름 바탕: 검정이 아주 살짝 뜬다
+  c = c * mix(.95, .985, uHue) + vec3(.03, .024, .02) * (1. - .75 * uHue);   // 필름 바탕: 검정이 아주 살짝 뜬다 (블랙홀은 거의 검정)
   gl_FragColor = vec4(c, 1.);
 }`;
 const POST_VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
+
+// --- 고를 수 있는 것 (설정 Satellite 꾸미기: looks.satellite.bg·craft. 미리보기는 ?bg=&craft=) ------------------
+
+// 탐사선: 모두 NASA 3D Resources 의 공개 모델 (models/SOURCES.txt)
+const CRAFTS = { cassini: 'cassini', hubble: 'hubble', voyager: 'voyager', webb: 'webb', parker: 'parker', iss: 'iss' };
+// 기체별 크기 보정 (보이저는 긴 자력계 막대 때문에 몸체가 너무 작아진다)
+const GROW = { voyager: 1.35 };
+// 배경마다: 탐사선 자리(pos: 화면 비율 좌표 -1~1, k: 탐사선을 감싼 공 반지름 / 화면 반높이), 해 방향(카메라 기준), 주변 빛의 방향·색, 노출
+const BGS = {
+  rings: { pos: [.3, .12], k: .68, sun: [-.62, .5, .6], sunI: 3.2, bounce: 0xff8a3a, bounceI: .9, envCol: [1, .5, .16], spread: -.02, expo: .9 },
+  blackhole: { pos: [.62, -.55], near: [-.5, .12], k: .36, kNear: .26, sun: [-.2, .9, -.35], sunI: 2.4, sunCol: 0xff6420, sunC: [.05, .012, .002], bounce: 0x3a1206, bounceI: .35, follow: true, envN: [0, .7, -.7], envCol: [.3, .08, .015], spread: .45, expo: 1.15 },
+  neutron: { pos: [.5, -.04], k: .55, sun: [-.9, .2, .35], sunI: 2.2, bounce: 0x8a8cff, bounceI: .7, envN: [-1, .1, -.2], envCol: [1.1, .7, .4], spread: .2, expo: 1.15 },
+  earth: { pos: [.45, .3], k: .55, sun: [.85, .4, .3], sunI: 3.4, bounce: 0x6fa8ff, bounceI: 1.1, envN: [-.4, -.8, -.4], envCol: [.25, .45, 1], spread: .05, expo: 1 },
+};
+let want = { bg: q.get('bg') || 'rings', craft: q.get('craft') || 'cassini', hole: q.get('hole') || 'm87', dist: q.has('dist') ? +q.get('dist') : 0 };
+const pick = (l, base = {}) => { const v = { ...base, ...(l || {}) }; return { bg: BGS[v.bg] ? v.bg : 'rings', craft: CRAFTS[v.craft] ? v.craft : 'cassini', hole: HOLES[v.hole] ? v.hole : 'm87', dist: Math.min(1, Math.max(0, +v.dist || 0)) }; };
+want = pick(want);
 
 // --- 장면 ---------------------------------------------------------------------------------
 
@@ -135,92 +474,228 @@ function build() {
   const px = Math.min(devicePixelRatio || 1, 1.5);
   renderer.setPixelRatio(px);
 
-  // 고리 장면: 카메라는 고리면 위에서 바깥쪽을 내려다본다
-  const ringScene = new THREE.Scene();
-  const ringCam = new THREE.PerspectiveCamera(24, 1, 1, 3000);
-  const ringMat = new THREE.ShaderMaterial({ vertexShader: RING_VS, fragmentShader: RING_FS, uniforms: { uT: { value: 0 }, uSpoke: { value: 0 } } });
-  ringMat.extensions = { derivatives: true };
-  ringScene.add(new THREE.Mesh(new THREE.PlaneGeometry(320, 320, 1, 1), ringMat));
-
-  // 탐사선 장면 (카메라 기준 좌표). 해는 왼쪽 위 앞에서
+  // 탐사선 장면 (카메라 기준 좌표)
   const satScene = new THREE.Scene();
   const satCam = new THREE.PerspectiveCamera(24, 1, .1, 50);
   satCam.position.set(0, 0, 3.5);
-  const sunV = new THREE.Vector3(-.62, .5, .6).normalize();
   const sun = new THREE.DirectionalLight(0xfff2e0, 3.2);
-  sun.position.copy(sunV).multiplyScalar(10);
-  satScene.add(sun);
   const bounce = new THREE.DirectionalLight(0xff8a3a, .9);
-  satScene.add(bounce);
+  satScene.add(sun, bounce);
   const pivot = new THREE.Group();
   satScene.add(pivot);
 
   const post = new THREE.Scene(), postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const postMat = new THREE.ShaderMaterial({ vertexShader: POST_VS, fragmentShader: POST_FS, depthTest: false, depthWrite: false,
-    uniforms: { tSrc: { value: null }, uRes: { value: new THREE.Vector2() }, uSeed: { value: 0 }, uPx: { value: px } } });
+    uniforms: { tSrc: { value: null }, uRes: { value: new THREE.Vector2() }, uSeed: { value: 0 }, uPx: { value: px }, uExpo: { value: .9 }, uBlur: { value: 0 }, uHue: { value: 0 }, uBlurC: { value: new THREE.Vector2(.5, .5) } } });
   post.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), postMat));
 
-  S = { canvas, renderer, ringScene, ringCam, ringMat, satScene, satCam, pivot, bounce, sunV, post, postCam, postMat, rt: null, env: null, model: null, w: 0, h: 0, sim: T0, last: 0, raf: 0, frames: 0 };
+  S = { canvas, renderer, satScene, satCam, pivot, sun, bounce, post, postCam, postMat, rt: null, env: null, model: null, craft: null, bg: null,
+    w: 0, h: 0, dist: want.dist, kick: 0, half: null, sim: T0, last: 0, raf: 0, frames: 0, quadCam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), texLoader: new THREE.TextureLoader() };
+  S.copyMat = new THREE.ShaderMaterial({ vertexShader: QUAD_VS, fragmentShader: COPY_FS, depthWrite: false, depthTest: false, uniforms: { tSrc: { value: null }, tGlow: { value: null }, uGlowA: { value: 0 } } });
+  S.blurMat = new THREE.ShaderMaterial({ vertexShader: QUAD_VS, fragmentShader: BLUR_FS, depthWrite: false, depthTest: false, uniforms: { tSrc: { value: null }, uDir: { value: new THREE.Vector2() }, uTh: { value: 0 } } });
+  S.blur = new THREE.Scene();
+  S.blur.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), S.blurMat));
+  S.copy = new THREE.Scene();
+  const cm = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), S.copyMat);
+  cm.frustumCulled = false;
+  S.copy.add(cm);
   resize();
-  aim(0);
-  makeEnv();
-  loadModel();
+  apply();
 }
 
-// 시점: 고리 반지름 R 위 높이에서 바깥쪽을 내려다본다. 몇 분에 걸쳐 반지름·기울기가 아주 조금 흐른다
-function aim(t) {
-  const { ringCam } = S;
+// 설정이 바뀌면 바뀐 것만 다시 만든다
+function apply() {
+  if (!S) return;
+  if (!S.bg || S.bg.kind !== want.bg) setBg(want.bg);
+  if (S.craft !== want.craft) loadModel(want.craft);
+}
+
+function tex(url, done) {
+  return S.texLoader.load(url, (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.needsUpdate = true; done?.(t); });
+}
+
+function setBg(kind) {
+  S.bg?.dispose();
+  const P = BGS[kind], b = { kind, P };
+  if (kind === 'rings') {
+    b.scene = new THREE.Scene();
+    b.cam = new THREE.PerspectiveCamera(24, S.w / S.h, 1, 3000);
+    b.mat = new THREE.ShaderMaterial({ vertexShader: RING_VS, fragmentShader: RING_FS, uniforms: { uT: { value: 0 }, uSpoke: { value: 0 } } });
+    b.scene.add(new THREE.Mesh(new THREE.PlaneGeometry(320, 320, 1, 1), b.mat));
+    b.update = (t) => { aim(b.cam, t); b.mat.uniforms.uT.value = t; b.mat.uniforms.uSpoke.value = (t * .0016) % (Math.PI * 2); };
+    aim(b.cam, 0);
+    const m = new THREE.Matrix3().setFromMatrix4(b.cam.matrixWorldInverse);
+    b.envN = new THREE.Vector3(0, 0, -1).applyMatrix3(m).normalize();   // 고리면 쪽 (탐사선 아래 뒤)
+  } else if (kind === 'blackhole') {
+    b.scene = new THREE.Scene();
+    b.cam = S.quadCam;
+    b.half = true;
+    b.mat = new THREE.ShaderMaterial({ vertexShader: QUAD_VS, fragmentShader: BH_FS, depthWrite: false, uniforms: {
+      uRes: { value: new THREE.Vector2(S.w, S.h) }, uT: { value: 0 }, uTan: { value: .36 }, uCam: { value: new THREE.Vector3() }, uFwd: { value: new THREE.Vector3() },
+      uRight: { value: new THREE.Vector3() }, uUp: { value: new THREE.Vector3() }, uCtr: { value: new THREE.Vector2() },
+      uRin: { value: 6 }, uRout: { value: 24 }, uBright: { value: 1 }, uOp: { value: .8 }, uHot: { value: new THREE.Vector3() }, uCool: { value: new THREE.Vector3() },
+      tSky: { value: null }, tSkyHi: { value: null }, uHi: { value: 0 }, uFloor: { value: 0 }, uTint: { value: 0 }, uGlow: { value: 0 }, uVoid: { value: 0 }, uSkyGain: { value: 0 }, uTilt: { value: 0 }, uStarSize: { value: 0 }, uStarGlow: { value: 0 }, uJet: { value: 0 },
+      uStarDir: { value: new THREE.Vector3(0, 0, -1) }, uStarCol: { value: new THREE.Vector3() } } });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), b.mat);
+    m.frustumCulled = false;
+    b.scene.add(m);
+    b.update = (t) => bhAim(b, t);
+    b.dispose2 = () => { b.sky?.dispose(); b.skyHi?.dispose(); };
+  } else if (kind === 'neutron') {
+    b.scene = new THREE.Scene();
+    b.cam = S.quadCam;
+    b.mat = new THREE.ShaderMaterial({ vertexShader: QUAD_VS, fragmentShader: IMG_FS.replace('${EXPO}', '1.0'), depthWrite: false,
+      uniforms: { tImg: { value: null }, uRes: { value: new THREE.Vector2(S.w, S.h) }, uImgA: { value: 1 }, uT: { value: 0 }, uMode: { value: kind === 'neutron' ? 1 : 0 }, uReady: { value: 0 } } });
+    b.tex = tex(`textures/satellite/${kind}.jpg`, (t) => {
+      b.mat.uniforms.tImg.value = t; b.mat.uniforms.uImgA.value = t.image.width / t.image.height; b.mat.uniforms.uReady.value = 1;
+    });
+    b.scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), b.mat));
+    b.update = (t) => { b.mat.uniforms.uT.value = t; b.mat.uniforms.uRes.value.set(S.w, S.h); };
+  } else {
+    b.scene = new THREE.Scene();
+    b.cam = new THREE.PerspectiveCamera(30, S.w / S.h, .1, 100);
+    const sky = new THREE.ShaderMaterial({ vertexShader: QUAD_VS, fragmentShader: SKY_FS, depthWrite: false, uniforms: { uRes: { value: new THREE.Vector2(S.w, S.h) } } });
+    const skyM = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), sky);
+    skyM.frustumCulled = false; skyM.renderOrder = -1;
+    const sunE = new THREE.Vector3(...P.sun).normalize();
+    b.mat = new THREE.ShaderMaterial({ vertexShader: EARTH_VS, fragmentShader: EARTH_FS, uniforms: { tMap: { value: null }, uSun: { value: sunE }, uReady: { value: 0 } } });
+    const globe = new THREE.Mesh(new THREE.SphereGeometry(1, 128, 64), b.mat);
+    const earth = new THREE.Group();
+    earth.add(globe);   // 대기는 EARTH_FS 의 가장자리 빛으로 (따로 껍질을 씌우면 떨어진 고리처럼 보였다)
+    earth.position.set(-1.15, -1.35, -3.4);
+    earth.rotation.set(.38, 0, .2);
+    b.scene.add(skyM, earth);
+    b.tex = tex('textures/satellite/earth.jpg', (t) => { b.mat.uniforms.tMap.value = t; b.mat.uniforms.uReady.value = 1; });
+    b.update = (t) => { globe.rotation.y = -1.9 + t * .0042; sky.uniforms.uRes.value.set(S.w, S.h); };
+  }
+  b.envN = b.envN || new THREE.Vector3(...P.envN).normalize();
+  b.dispose = () => { dispose(b.scene); b.tex?.dispose(); b.dispose2?.(); };
+  S.bg = b;
+  S.postMat.uniforms.uExpo.value = P.expo;
+  S.postMat.uniforms.uHue.value = kind === 'blackhole' ? 1 : 0;
+  const sunV = new THREE.Vector3(...P.sun).normalize();
+  S.sunV = sunV;
+  S.sun.position.copy(sunV).multiplyScalar(10);
+  S.sun.intensity = P.sunI;
+  S.sun.color.set(P.sunCol ?? 0xfff2e0);
+  S.envAt = 0;
+  S.bounce.color.set(P.bounce);
+  S.bounce.intensity = P.bounceI;
+  S.bounce.position.copy(b.envN).multiplyScalar(10);
+  makeEnv(P, b.envN, sunV);
+}
+
+// 블랙홀 시점: 거리 막대(0 먼 구도 → 1 원반 바로 곁) 따라 카메라 거리·높이·기울기·화면 속 자리가 함께 바뀐다.
+// 0: 블랙홀이 화면 위 가운데에 작게, 원반이 거의 옆에서 보인다. 1: 원반 앞쪽이 왼쪽 아래에서 화면을 가로지르고 그림자는 오른쪽에 크게 (사용자 레퍼런스 구도)
+const ease = (x) => x * x * (3 - 2 * x);
+const mix = (a, b, k) => a + (b - a) * k;
+function bhAim(b, t) {
+  const H = HOLES[want.hole], u = b.mat.uniforms, k = ease(S.dist);
+  const D = Math.max(Math.exp(mix(Math.log(78), Math.log(31), k)) / H.size, H.rout * 1.3);   // 원반 안으로 들어가지 않게
+  const el = THREE.MathUtils.degToRad(mix(4.5, 2.4, k) + .5 * Math.sin(t / 210));
+  const az = .35 * Math.sin(t / 900) + mix(0, .5, k);
+  const cam = new THREE.Vector3(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)).multiplyScalar(D);
+  const fwd = cam.clone().negate().normalize();
+  let right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize();
+  let up = new THREE.Vector3().crossVectors(right, fwd);
+  const roll = THREE.MathUtils.degToRad(mix(0, -22, k) + .8 * Math.sin(t / 260));
+  const r2 = right.clone().multiplyScalar(Math.cos(roll)).addScaledVector(up, Math.sin(roll));
+  up = up.multiplyScalar(Math.cos(roll)).addScaledVector(right, -Math.sin(roll));
+  right = r2;
+  const asp = S.w / S.h;
+  u.uCam.value.copy(cam); u.uFwd.value.copy(fwd); u.uRight.value.copy(right); u.uUp.value.copy(up);
+  u.uTan.value = Math.tan(THREE.MathUtils.degToRad(mix(19, 22, k) + S.kick * 6));
+  u.uCtr.value.set(mix(0, .5 * asp, k), mix(.42, .16, k));
+  u.uRes.value.set(S.w, S.h);
+  u.uT.value = t;
+  u.uRin.value = H.rin; u.uRout.value = H.rout; u.uBright.value = H.bright; u.uOp.value = H.op;
+  u.uHot.value.set(...H.hot); u.uCool.value.set(...H.cool);
+  if (b.skyFor !== want.hole) {                    // 블랙홀을 바꾸면 그 자리의 하늘 사진으로
+    const name = b.skyFor = want.hole;
+    S.texLoader.load(`textures/satellite/sky_${name}.jpg`, (tx) => {
+      if (S?.bg !== b || b.skyFor !== name) return tx.dispose();
+      tx.colorSpace = THREE.SRGBColorSpace; tx.generateMipmaps = false; tx.minFilter = THREE.LinearFilter; tx.needsUpdate = true;
+      b.sky?.dispose(); b.sky = tx; u.tSky.value = tx;
+    });
+    b.skyHi?.dispose(); b.skyHi = null; u.tSkyHi.value = null;
+    if (H.sky.hi) S.texLoader.load(`textures/satellite/skyhi_${name}.jpg`, (tx) => {
+      if (S?.bg !== b || b.skyFor !== name) return tx.dispose();
+      tx.colorSpace = THREE.SRGBColorSpace; tx.generateMipmaps = false; tx.minFilter = THREE.LinearFilter; tx.needsUpdate = true;
+      b.skyHi = tx; u.tSkyHi.value = tx;
+    });
+  }
+  u.uSkyGain.value = u.tSky.value ? H.sky.gain : 0; u.uHi.value = u.tSkyHi.value ? 1 : 0;
+  u.uFloor.value = H.sky.floor || 0; u.uTint.value = H.sky.tint || 0; u.uGlow.value = H.glow || 0; u.uVoid.value = H.op > .5 ? 1 : 0;   // 원반이 있는 블랙홀만
+  u.uTilt.value = H.sky.tilt; u.uJet.value = H.jet || 0;
+  u.uStarSize.value = H.star?.size || 0; u.uStarGlow.value = H.star?.glow || 0;
+  if (H.star) { u.uStarDir.value.set(...H.star.dir).normalize(); u.uStarCol.value.set(...H.star.col); }
+  S.postMat.uniforms.uBlurC.value.set(.5 + u.uCtr.value.x / asp / 2, .5 + u.uCtr.value.y / 2);
+}
+
+// 고리 시점: 고리 반지름 R 위 높이에서 바깥쪽을 내려다본다. 몇 분에 걸쳐 반지름·기울기가 아주 조금 흐른다
+function aim(cam, t) {
   const R = 119.6 + 2.2 * Math.sin(t / 260) + .8 * Math.sin(t / 97 + 1);
   const el = THREE.MathUtils.degToRad(57 + 2 * Math.sin(t / 340));
   const az = -.06 + .025 * Math.sin(t / 410);
   const T = new THREE.Vector3(R * Math.cos(az), R * Math.sin(az), 0);
   const out = new THREE.Vector3(Math.cos(az), Math.sin(az), 0);
   const D = 70;
-  ringCam.position.copy(T).addScaledVector(out, -D * Math.cos(el)).add(new THREE.Vector3(0, 0, D * Math.sin(el)));
-  ringCam.up.set(0, 0, 1);
-  ringCam.lookAt(T);
-  ringCam.rotateZ(THREE.MathUtils.degToRad(-33 + 1.5 * Math.sin(t / 300)));
-  ringCam.updateMatrixWorld();
+  cam.position.copy(T).addScaledVector(out, -D * Math.cos(el)).add(new THREE.Vector3(0, 0, D * Math.sin(el)));
+  cam.up.set(0, 0, 1);
+  cam.lookAt(T);
+  cam.rotateZ(THREE.MathUtils.degToRad(-33 + 1.5 * Math.sin(t / 300)));
+  cam.updateMatrixWorld();
 }
 
-// 고리면의 법선을 카메라 좌표로 (탐사선 반사·되비침 방향)
-function ringNormalV() {
-  const m = new THREE.Matrix3().setFromMatrix4(S.ringCam.matrixWorldInverse);
-  return new THREE.Vector3(0, 0, 1).applyMatrix3(m).normalize();
-}
-
-function makeEnv() {
-  const { renderer } = S;
-  const nV = ringNormalV();
-  S.bounce.position.copy(nV).multiplyScalar(-10);
+function makeEnv(P, n, sunV) {
   const sc = new THREE.Scene();
   sc.add(new THREE.Mesh(new THREE.SphereGeometry(10, 64, 32), new THREE.ShaderMaterial({ vertexShader: ENV_VS, fragmentShader: ENV_FS, side: THREE.BackSide,
-    uniforms: { uN: { value: nV }, uSun: { value: S.sunV } } })));
-  const pm = new THREE.PMREMGenerator(renderer);
+    uniforms: { uN: { value: n }, uSun: { value: sunV }, uSunC: { value: new THREE.Vector3(...(P.sunC || [1, .95, .88])) }, uCol: { value: new THREE.Vector3(...P.envCol).multiplyScalar(.9) }, uSpread: { value: P.spread } } })));
+  const pm = new THREE.PMREMGenerator(S.renderer);
+  S.env?.dispose();
   S.env = pm.fromScene(sc, 0, .1, 100);
   pm.dispose();
-  sc.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
+  dispose(sc);
   S.satScene.environment = S.env.texture;
 }
 
-function loadModel() {
+function loadModel(name) {
+  S.craft = name;
   const draco = new DRACOLoader().setDecoderPath('./vendor/three/draco/');
   const loader = new GLTFLoader().setDRACOLoader(draco);
   const mine = S;
-  loader.load('models/cassini.glb', (g) => {
+  loader.load(`models/${CRAFTS[name]}.glb`, (g) => {
     draco.dispose();
-    if (S !== mine) return dispose(g.scene);
+    if (S !== mine || S.craft !== name) return dispose(g.scene);
     const m = g.scene;
+    // ISS (B) 모델에는 본체 위로 떨어져 뜬 부품 묶음(isscombine, 원반처럼 보임)이 있어 뺀다
+    if (name === 'iss') {
+      const stray = [];
+      m.traverse((o) => { if (o.isMesh && o.parent?.name === 'isscombine') stray.push(o); });   // 본체 위로 떨어져 뜬 원반 (bendedtru·pCylinder)
+      stray.forEach((o) => { o.parent.remove(o); dispose(o); });
+    }
+    let meshes = 0;
+    m.traverse((o) => { if (o.isMesh) meshes++; });
+    if (!meshes) { console.error('satellite model has no meshes', name); return; }
     const box = new THREE.Box3().setFromObject(m), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
     m.position.sub(c);
     const holder = new THREE.Group();
     holder.add(m);
     holder.scale.setScalar(1 / Math.max(size.x, size.y, size.z));
-    m.traverse((o) => { if (o.material) o.material.envMapIntensity = 1.4; });
+    holder.updateMatrixWorld(true);
+    // 어느 쪽으로 돌아도 안 잘리게: 감싼 공의 반지름 (자리·크기는 frame 에서 화면 크기에 맞춰 정한다)
+    let R = 0;
+    const v = new THREE.Vector3();
+    m.traverse((o) => { if (!o.isMesh) return; const pos = o.geometry.attributes.position; for (let i = 0; i < pos.count; i += 7) { v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld); R = Math.max(R, v.length()); } });
+    holder.userData.R = (R || .6);
+    holder.userData.base = 1;
+    m.scale.multiplyScalar(holder.scale.x); m.position.multiplyScalar(holder.scale.x); holder.scale.setScalar(1);
+    m.traverse((o) => { if (o.material) [].concat(o.material).forEach((x) => { x.envMapIntensity = 1.4; }); });
+    if (S.model) { S.pivot.remove(S.model); dispose(S.model); }
     S.pivot.add(holder);
     S.model = holder;
-    host.dataset.ready = '1';
-  }, undefined, (e) => { console.error('cassini', e); draco.dispose(); });
+    host.dataset.ready = name;
+  }, undefined, (e) => { console.error('satellite model', name, e); draco.dispose(); });
 }
 
 function dispose(o) {
@@ -236,28 +711,79 @@ function resize() {
   if (w === S.w && h === S.h) return;
   S.w = w; S.h = h;
   S.renderer.setSize(w, h, false);
-  S.ringCam.aspect = S.satCam.aspect = w / h;
-  S.ringCam.updateProjectionMatrix(); S.satCam.updateProjectionMatrix();
+  S.satCam.aspect = w / h;
+  S.satCam.updateProjectionMatrix();
+  if (S.bg?.cam?.isPerspectiveCamera) { S.bg.cam.aspect = w / h; S.bg.cam.updateProjectionMatrix(); }
   S.rt?.dispose();
   const px = S.renderer.getPixelRatio();
   S.rt = new THREE.WebGLRenderTarget(Math.round(w * px), Math.round(h * px), { type: THREE.HalfFloatType, samples: 4 });
+  S.half?.dispose();
+  S.half = new THREE.WebGLRenderTarget(Math.round(w * px * HALF), Math.round(h * px * HALF), { type: THREE.HalfFloatType });
+  S.glow?.dispose(); S.glow2?.dispose();   // 빛 번짐용 작은 사본 둘 (화면의 1/10, 번갈아 흐린다)
+  const gw = Math.max(8, Math.round(w * px / 10)), gh = Math.max(8, Math.round(h * px / 10));
+  S.glow = new THREE.WebGLRenderTarget(gw, gh, { type: THREE.HalfFloatType });
+  S.glow2 = new THREE.WebGLRenderTarget(gw, gh, { type: THREE.HalfFloatType });
   S.postMat.uniforms.uRes.value.set(w * px, h * px);
 }
 
-function frame(t) {
-  const { renderer, ringMat, pivot, satCam } = S;
-  aim(t);
-  ringMat.uniforms.uT.value = t;
-  ringMat.uniforms.uSpoke.value = (t * .0016) % (Math.PI * 2);   // 바퀴살: 고리 알갱이보다 조금 느리게 통째로
-  // 탐사선: 긴 축을 따라 천천히 돌고, 몇 분에 걸쳐 조금씩 떠간다. 화면 가운데에서 조금 오른쪽 위
-  pivot.position.set(.2 + .05 * Math.sin(t / 70), .06 + .035 * Math.sin(t / 53 + 2), 0);
-  pivot.rotation.set(.45 + .06 * Math.sin(t / 90), .3 + t * .0052, -.32 + .05 * Math.sin(t / 120));   // 한 바퀴 약 20분
+function frame(t, dt = 1 / FPS) {
+  const { renderer, pivot, satCam, bg } = S;
+  // 거리: 목표로 처음엔 빠르게, 끝엔 천천히 다가간다 (약 2초). 움직이는 빠르기만큼 흐림과 시야 넓힘
+  const prev = S.dist;
+  S.dist += (want.dist - S.dist) * (1 - Math.exp(-dt * 1.9));
+  if (Math.abs(want.dist - S.dist) < .0005) S.dist = want.dist;
+  const speed = Math.abs(S.dist - prev) / Math.max(dt, 1e-3);
+  S.kick += (Math.min(1, speed * 1.6) - S.kick) * .35;
+  S.postMat.uniforms.uBlur.value = bg.kind === 'blackhole' ? S.kick : 0;
+  bg.update(t);
+  // 탐사선: 긴 축을 따라 천천히 돌고(약 20분에 한 바퀴), 몇 분에 걸쳐 조금씩 떠간다. 자리는 배경마다
+  // 자리: 화면 비율 좌표를 실제 위치로. 감싼 공(떠가는 폭 포함)이 화면 가장자리 6%·아래 작업 표시줄 자리 안쪽에 머물게 한다
+  const hh = satCam.position.z * Math.tan(THREE.MathUtils.degToRad(satCam.fov / 2)), hw = hh * satCam.aspect;
+  const R = S.model?.userData.R || .6, P0 = bg.P;
+  const P = P0.near ? { pos: [mix(P0.pos[0], P0.near[0], ease(S.dist)), mix(P0.pos[1], P0.near[1], ease(S.dist))], k: mix(P0.k, P0.kNear, ease(S.dist)) } : P0;
+  const sc = Math.min(P.k * hh, .42 * hw) / R * (GROW[S.craft] || 1) * .92;
+  if (S.model) S.model.scale.setScalar(sc * S.model.userData.base);
+  const rr = R * sc * 1.12 + .05;
+  const lim = (v, a, b) => (a > b ? (a + b) / 2 : Math.min(b, Math.max(a, v)));
+  const x = lim(P.pos[0] * hw, -hw * .94 + rr, hw * .94 - rr), y = lim(P.pos[1] * hh, -hh * .86 + rr, hh * .94 - rr);
+  pivot.position.set(x + .04 * Math.sin(t / 70), y + .03 * Math.sin(t / 53 + 2), 0);
+  pivot.rotation.set(.45 + .06 * Math.sin(t / 90), .3 + t * .0052, -.32 + .05 * Math.sin(t / 120));
   satCam.lookAt(0, 0, 0);
+  if (P0.follow && bg.mat?.uniforms.uCtr) {          // 블랙홀: 빛은 화면 속 원반 자리(탐사선 뒤쪽 멀리)에서 온다 — 원반 쪽 면만 주황으로, 반대쪽은 어둡게
+    const c = bg.mat.uniforms.uCtr.value, asp = satCam.aspect;
+    const L = new THREE.Vector3(c.x - x / hw * asp, c.y - y / hh, 0).normalize();
+    L.z = -.6; L.normalize();
+    S.sun.position.copy(L).multiplyScalar(10);
+    S.bounce.position.set(-L.x, -L.y, 1).normalize().multiplyScalar(10);   // 반대쪽 아주 약한 채움 (모양만 읽히게)
+    if (!S.envAt || (S.envL && S.envL.distanceTo(L) > .06 && t - S.envAt > .3)) {   // 반사 환경도 원반 쪽이 밝게 (무거우니 가끔만)
+      S.envL = L.clone(); S.envAt = t || 1e-3;
+      makeEnv(P0, L, L);
+    }
+  }
 
   renderer.setRenderTarget(S.rt);
   renderer.setClearColor(0x000000, 1);
   renderer.clear();
-  renderer.render(S.ringScene, S.ringCam);
+  if (bg.half) {                                   // 무거운 배경은 낮춘 해상도(HALF)로 그려 늘린다
+    renderer.setRenderTarget(S.half);
+    renderer.render(bg.scene, bg.cam);
+    renderer.setRenderTarget(S.rt);
+    const cu = S.copyMat.uniforms, ga = bg.kind === 'blackhole' && HOLES[want.hole]?.op > 0 ? GLOW : 0;   // 원반 있는 블랙홀만 (가이아는 밝은 하늘이 번져 뿌옇게 된다)
+    cu.tSrc.value = S.half.texture;
+    if (ga > 0) {                                   // 밝은 곳만 → 가로 → 세로 → 가로 → 세로로 흐린다 (두 번 돌려 넓고 부드럽게)
+      const bu = S.blurMat.uniforms, gx = 1 / S.glow.width, gy = 1 / S.glow.height;
+      const pass = (src, dst, dx, dy, th) => { bu.tSrc.value = src.texture; bu.uDir.value.set(dx, dy); bu.uTh.value = th; renderer.setRenderTarget(dst); renderer.render(S.blur, S.quadCam); };
+      pass(S.half, S.glow, gx * 1.2, 0, .08);
+      pass(S.glow, S.glow2, 0, gy * 1.2, 0);
+      pass(S.glow2, S.glow, gx * 2.5, 0, 0);
+      pass(S.glow, S.glow2, 0, gy * 2.5, 0);
+      pass(S.glow2, S.glow, gx * 1.5, gy * 1.5, 0);   // 대각선 두 번 더 — 둥글고 부드럽게
+      pass(S.glow, S.glow2, gx * 1.5, -gy * 1.5, 0);
+      renderer.setRenderTarget(S.rt);
+    }
+    cu.tGlow.value = ga > 0 ? S.glow2.texture : null; cu.uGlowA.value = ga;
+    renderer.render(S.copy, S.quadCam);
+  } else renderer.render(bg.scene, bg.cam);
   renderer.clearDepth();
   renderer.render(S.satScene, satCam);
   renderer.setRenderTarget(null);
@@ -274,9 +800,10 @@ function loop(ts) {
   if (b.contains('paused')) { S.last = ts; return; }
   const gap = 1000 / (b.contains('battery') ? 6 : FPS);
   if (ts - S.last < gap - 3) return;
-  S.sim += Math.min((ts - S.last) / 1000, .25);
+  const dt = Math.min((ts - S.last) / 1000, .25);
+  S.sim += dt;
   S.last = ts;
-  frame(S.sim);
+  frame(S.sim, dt);
 }
 
 function start() {
@@ -290,14 +817,32 @@ function release() {
   cancelAnimationFrame(S.raf);
   const s = S;
   S = null;
-  dispose(s.ringScene); dispose(s.satScene); dispose(s.post);
-  s.env?.dispose(); s.rt?.dispose();
+  s.bg?.dispose(); dispose(s.satScene); dispose(s.post);
+  s.env?.dispose(); s.rt?.dispose(); s.half?.dispose(); dispose(s.copy);
   s.renderer.dispose(); s.renderer.forceContextLoss();
   s.canvas.remove();
   delete host.dataset.ready;
 }
 
-if (!window.__TAURI__) window.__sat = () => ({ S, THREE });   // 미리보기에서만: 들여다보기용
+// 설정의 꾸미기 값: 켤 때 한 번 읽고, 바뀌면 settings.js 가 'theme-look' 으로 알려 준다
+const setLook = (looks) => { want = pick(looks?.satellite, want); apply(); };
+const tauri = window.__TAURI__;
+let ready = Promise.resolve();
+if (tauri) {
+  ready = Promise.race([tauri.core.invoke('get_config').then((c) => { want = pick(c?.looks?.satellite); }).catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
+  tauri.event.listen('theme-look', (e) => setLook(e.payload));
+} else {
+  window.__sat = () => ({ S, THREE, setLook });   // 미리보기에서만: 들여다보기용
+}
+let distSave = 0;
+function wheel(dy) {
+  if (!S || want.bg !== 'blackhole') return;
+  want.dist = Math.min(1, Math.max(0, want.dist - dy * .0011));
+  clearTimeout(distSave);
+  distSave = setTimeout(() => tauri?.event.emit('satellite-dist', want.dist), 400);   // 설정 창이 받아 저장하고 막대를 맞춘다
+}
+if (tauri) tauri.event.listen('wall-wheel', (e) => wheel(e.payload));
+addEventListener('wheel', (e) => wheel(e.deltaY), { passive: true });   // 미리보기, 또는 아이콘을 숨겨 배경 창이 직접 받을 때
 addEventListener('resize', resize);
-new MutationObserver(() => (active() ? start() : setTimeout(release, 1200))).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
-if (active()) start();
+new MutationObserver(() => (active() ? ready.then(() => active() && start()) : setTimeout(release, 1200))).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+if (active()) ready.then(() => active() && start());
