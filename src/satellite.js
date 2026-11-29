@@ -170,8 +170,8 @@ void main(){ vec2 s = (vUv - .5) * vec2(uRes.x / uRes.y, 1.); gl_FragColor = vec
 // 알려진 블랙홀. size: 같은 거리 막대에서 화면에 보이는 크기, rin/rout: 원반 안·바깥 반지름(M), hot/cool: 원반 뜨거운·식은 색
 const HOLES = {
   // M87*: 65억 태양질량. 거대 타원은하 한가운데 — 누런 별빛 안개와 먼 은하들, 그리고 실제로 유명한 푸른 제트
-  m87: { size: 1, rin: 6, rout: 25, hot: [1, .075, .002], cool: [.4, .0015, 0], bright: 1.35, op: 1, glow: .04,
-    sky: { gain: .05, tilt: 0, floor: .02, tint: .3 }, jet: .35 },
+  m87: { size: 1, rin: 6, rout: 25, hot: [1, .075, .002], cool: [.33, .07, .04], bright: 1.35, op: 1, glow: .01,
+    sky: { gain: .05, tilt: 0, floor: .02, tint: 0 }, jet: 0 },
   // 가이아 BH1: 9.6 태양질량, 잠든 블랙홀 — 원반이 거의 없고 뒤의 별빛만 휜다. 지구에서 보는 은하수와 같은 하늘 + 해 같은 짝별 (Gaia BH1 A)
   gaia1: { size: .6, rin: 6, rout: 11, hot: [1, .6, .3], cool: [.6, .15, .05], bright: 0, op: 0,
     sky: { gain: .4, tilt: .55 }, star: { dir: [-.32, -.06, -1], col: [1, .9, .74], size: .02, glow: 1.2 } },
@@ -223,9 +223,11 @@ float np(vec2 p, float N){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
   return mix(mix(h12(vec2(i.x, y0)), h12(vec2(i.x + 1., y0)), f.x), mix(h12(vec2(i.x, y1)), h12(vec2(i.x + 1., y1)), f.x), f.y); }
 // 줄기 무늬: x = 굵은 줄기(둘레로 길고 군데군데 끊긴다), y = 밝은 가는 줄기
 vec2 streak(float r, float a, float L){   // L: 잔무늬 세기 (렌즈로 심하게 눌린 상에서는 줄여 점무늬로 깨지지 않게)
-  float n = .55 * np(vec2(r * .8, a * 4.), 4.) + .45 * mix(.5, np(vec2(r * 2. + 7., a * 7.), 7.), L);   // 반지름 1M 에 줄기 하나 남짓 (렌즈로 눌린 위쪽 호에서 깨지지 않게)
-  n *= .75 + .4 * np(vec2(r * 1.3 + 1., a * 10.), 10.);                            // 둘레를 따라 시작했다 끊기는 변화
-  float fil = pow(np(vec2(r * 1.7 + 3., a * 7.), 7.), 2.5) * 1.6 * L + .25 * (1. - L);
+  float n = .55 * np(vec2(r * .8, a * 12.), 12.) + .45 * mix(.5, np(vec2(r * 2. + 7., a * 24.), 24.), L);   // 반지름 1M 에 줄기 하나 남짓 (렌즈로 눌린 위쪽 호에서 깨지지 않게)
+  n *= .75 + .4 * np(vec2(r * 1.3 + 1., a * 20.), 20.);
+  n *= .6 + .6 * np(vec2(r * .5 + 5., a * 6.), 6.);   // 줄기가 한 바퀴 이어지지 않고 군데군데 끊긴다 (동심원 줄무늬 방지)
+  n += .5 * (np(vec2(r * 6. + 11., a * 48.), 48.) - .5) * L;   // 가는 결 (둘레로 길게)                            // 둘레를 따라 시작했다 끊기는 변화
+  float fil = pow(np(vec2(r * 1.7 + 3., a * 18.), 18.), 1.6) * 1.6 * L + .25 * (1. - L);
   return vec2(n, fil);
 }
 // 원반 (NASA SVS 시각화를 닮게 — 사실보다 보기 좋게): 반지름 방향으로 촘촘하고 둘레 방향으로 길게 늘어난 굵고 가는 줄기,
@@ -237,7 +239,7 @@ float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
 float dens(float r, vec3 q){
   float a = atan(q.z, q.x) / 6.2832 - uT * .0006;
   float w = np(vec2(r * .3 + 2., a * 5.), 5.);                 // 무늬를 휘게 하는 큰 흐름 (덩어리가 소용돌이처럼 비틀린다)
-  r += (w - .5) * 2.2; a += (w - .5) * .06;
+  r += (w - .5) * 1.; a += (w - .5) * .03;
   return .5 * np(vec2(r * .45, a * 6.), 6.) + .3 * np(vec2(r * 1.1 + 5., a * 14.), 14.) + .2 * np(vec2(r * 2.6 + 9., a * 30.), 30.);
 }
 float cloud(float r, vec3 q){
@@ -257,7 +259,7 @@ vec3 disk(float r, vec3 q, vec3 vd, float L){
   vec2 nf = (nf1 * w + nf2 * (1. - w) - .5) / sqrt(w * w + (1. - w) * (1. - w)) * .8 + .5;   // 섞으면 대비가 줄어드니 되살린다 (가운데에서 맥박치지 않게)
   nf = clamp(nf, 0., 1.2);
   float n = nf.x, fil = nf.y;
-  float prof = smoothstep(0., .07, x) * (1. - smoothstep(.88, 1., x));   // 바깥까지 고르게 — 렌즈로 들린 위쪽 호는 바깥 원반이 만든다
+  float prof = smoothstep(0., .06, x) * (1. - smoothstep(.6, 1., x));   // 바깥까지 고르게 — 렌즈로 들린 위쪽 호는 바깥 원반이 만든다
   vec3 tang = normalize(vec3(-q.z, 0., q.x));
   float beta = min(.35, inversesqrt(max(r - 2., 1.)) * .7);
   float g = sqrt(1. - beta * beta) / (1. - beta * dot(tang, -vd));   // 도플러 (약하게)
@@ -266,7 +268,7 @@ vec3 disk(float r, vec3 q, vec3 vd, float L){
   col = mix(col, mix(uHot, vec3(1., .6, .05), .8), smoothstep(.36, 1.15, I));   // 가장 밝은 줄기 끝만 노랗게
   // 안쪽은 희게 타오르고 바깥은 붉게 식는다: 안쪽 가장자리 곁일수록 밝고 흰빛, 바깥으로 갈수록 어둡고 짙은 빨강
   float inn = 1. - smoothstep(0., .55, x);
-  I *= mix(.55, 2.4, inn * inn);
+  I *= mix(.55, 3., inn * inn);
   float h = inn * smoothstep(.15, 1., I);   // 뜨거운 정도: 빨강 → 주황 → 노랑 → 크림 (흰색을 바로 섞으면 분홍이 된다)
   vec3 warm = mix(vec3(1., .3, .03), vec3(1., .6, .16), smoothstep(0., .45, h));
   warm = mix(warm, vec3(1., .86, .62), smoothstep(.45, 1., h));
@@ -274,8 +276,9 @@ vec3 disk(float r, vec3 q, vec3 vd, float L){
   col = mix(col, uCool, smoothstep(.45, 1., x) * .5);
   // 입체감: 구름이 짙은 곳은 밝고 옅은 곳은 어둡게, 안쪽(뜨거운 쪽)을 향한 덩어리 면은 빛을 받아 밝고 바깥 면은 그늘진다
   float d = dens(r, q), lit = clamp(.5 + (d - dens(r + .7, q)) * 2.5, 0., 1.);
-  I *= mix(1., mix(.18, 1.6, smoothstep(.37, .63, d)) * mix(.5, 1.5, lit), uVoid);
+  I *= mix(1., mix(.45, 1.4, smoothstep(.37, .63, d)) * mix(.85, 1.15, lit), uVoid);   // 너무 세면 띠가 회색 얼룩·관처럼 보인다
   I *= mix(1., cloud(r, q), uVoid);   // 바깥은 구름처럼 흩어진다
+  col = mix(col, vec3(1., .96, .9), smoothstep(.45, 1.1, I) * (1. - smoothstep(0., .8, x)));   // 가장 뜨거운 곳은 흰빛 — 구름으로 어둡게 한 뒤의 밝기로 정한다 (먼저 정하면 흰 곳이 거의 안 남는다)
   return col * I;
 }
 // 원반 면을 매끈하게 눌러 본 반지름 (사실과 다름): 옆으로 .72, 앞쪽으로 .7 배로 눌러 띠가 옆으로 덜 길고 얇게.
@@ -283,8 +286,7 @@ vec3 disk(float r, vec3 q, vec3 vd, float L){
 float rEff(vec2 qxz){
   vec2 cd = normalize(uCam.xz), sd = vec2(-cd.y, cd.x);
   float a = dot(qxz, cd), b = dot(qxz, sd), r = length(qxz);
-  a /= mix(1., .7, smoothstep(0., 8., a));
-  return mix(r, length(vec2(a, b / .72)), uVoid * smoothstep(uRin, uRout * .6, r));
+    return mix(r, length(vec2(a, b / .72)), uVoid * smoothstep(uRin, uRout * .6, r));
 }
 void main(){
   vec2 s = (vUv - .5) * vec2(uRes.x / uRes.y, 1.) * 2. - uCtr;
@@ -330,9 +332,11 @@ void main(){
           float keep = near ? smoothstep(3.15, 3.6, rmin) : 1.;   // 광자 구 곁을 스친 가시만 지운다
           col += tr * disk(rd, q, normalize(v), 1.) * keep;
           float fe = uVoid > .5 ? 1. - cloud(rd, q) : smoothstep(uRout * .93, uRout, rd);   // 구름처럼 흩어진 곳은 비친다
-          float dop = uVoid > .5 ? clamp(.35 + .9 * dens(rd, q), 0., 1.) * smoothstep(0., .12, (rd - uRin) / (uRout - uRin)) : 1.;   // 구름이 옅은 곳·안쪽 가장자리는 반쯤 비쳐 뒤 고리와 자연스럽게 겹친다
-          float o = 1. - uOp * step(.5, keep) * (1. - fe) * dop;
-          if (near) nh = max(nh, step(.5, keep));
+          float dop = uVoid > .5 ? clamp(.35 + .9 * dens(rd, q), 0., 1.) * smoothstep(0., .12, (rd - uRin) / (uRout - uRin)) : 1.;
+          if (near && uVoid > .5) dop = smoothstep(0., .12, (rd - uRin) / (uRout - uRin));   // 앞 띠는 거의 불투명 — 뒤 고리가 비쳐 보이지 않게   // 구름이 옅은 곳·안쪽 가장자리는 반쯤 비쳐 뒤 고리와 자연스럽게 겹친다
+          if (near && uVoid > .5) fe *= smoothstep(.7, .95, (rd - uRin) / (uRout - uRin));   // 앞 띠는 바깥 끝만 흩어져 비친다 (안쪽이 비치면 뒤 고리가 띠 위로 보인다)
+          float o = 1. - (near && uVoid > .5 ? 1. : uOp) * step(.5, keep) * (1. - fe) * dop;   // 앞 띠는 뒤 고리를 완전히 가린다
+          if (near) nh = max(nh, step(.5, keep));   // (연속값으로 하면 띠 뒤로 검은 원 테두리가 비쳐 보인다)
           tr *= o; occ *= o;   // 먼 쪽 원반은 빛이 잦아드는 바깥 끝에서 함께 옅어진다
         } else if (uVoid > .5 && rq <= uRin) {          // 층 2: 원반 안쪽 구멍으로 지나는 빛은 검게 (호와 그림자 사이 틈을 메운다)
           tr = 0.; blk = 1.; wg = 1.; break;
@@ -345,6 +349,7 @@ void main(){
   // 원반 안쪽 가장자리보다 블랙홀에 더 가까이 스친 빛 = 지평선과 원반 고리 사이로 보이는 하늘 → 검게 (NASA 시각화처럼). 고리 바깥은 그대로
   float inner = mix(1., smoothstep(uRin * 1.05, uRin * 1.35, rmin), uVoid);
   vec3 bg = inner * (sky(dd) + skyImg(dd) + nearStar(dd));
+  bg *= mix(1., smoothstep(.9, 1., occ), uVoid);   // 원반 뒤 별은 비치지 않게
   blk = max(blk, step(.5, tr) * (1. - inner));   // 그림자 곁을 스쳐 검게 칠한 하늘도 검은 부분
   // 가운데 검은 원과 층 3 (맨 아래) 아래 고리 — 화면(충돌 변수 b)에 그린다 (NASA 그림처럼, 사실은 아님)
   // 검은 원: 반지름 RC 안은 앞 원반 띠만 남기고 모두 검게 (위쪽 호 안쪽 가장자리가 옆에서 오므라들지 않고 완전한 원이 되게)
@@ -356,7 +361,7 @@ void main(){
   if (uVoid > .5) {
     cm = smoothstep(RC, RC - .05, b) * (1. - nh);
     col *= 1. - cm; tr *= 1. - cm; blk = max(blk, step(.5, cm));
-    ra = smoothstep(RC - .05, RC, b) * (1. - smoothstep(RC + RW - .08, RC + RW, b));   // 둘레 전체 — 위쪽은 호에 가리고, 옆구리 날개에서 위쪽 호와 이어진다
+    ra = smoothstep(RC - .05, RC, b) * (1. - smoothstep(RC + RW - .8, RC + RW + .3, b));   // 둘레 전체 — 위쪽은 호에 가리고, 옆구리 날개에서 위쪽 호와 이어진다
     float ang = atan(B.y, dot(B, uRight));
     vec3 qr = vec3(cos(ang), 0., sin(ang));
     float rr = mix(uRin, uRout, clamp((b - RC) / RW, 0., 1.));
@@ -364,9 +369,9 @@ void main(){
     bg = mix(bg, rc, ra);
   }
   col += tr * bg;
-  col = mix(col, rc, ra * max(cap, wg));
+  col = mix(col, rc, ra * max(cap, wg) * (1. - nh));   // 앞 띠를 지나온 빛에는 덧칠하지 않는다 (고리가 띠 위로 떠 보인다)
   // 광자 고리: 검은 원 안에서 그림자를 두르는 가는 흰 원 (위아래 같은 반지름, 튀어나온 곳 없이)
-  const float LR = 4.2;   // 흰 선 반지름 (검은 원 RC 4.5 와 간격 .3)
+  const float LR = RC - .02;   // 흰 선: 검은 원 가장자리에 붙인다 (떨어져 철사처럼 뜨지 않게)
   float pb = 2. / uRes.y * uTan * length(uCam);   // 화면 한 픽셀이 b 로 얼마인지
   float lwid = max(1. / 280., pb * .4);             // 픽셀보다 얇아지면 폭은 픽셀로 두고 밝기를 낮춘다 (점선처럼 끊기지 않게)
   float lp = exp(-abs(b - LR) / lwid) / (lwid * 280.);
@@ -381,7 +386,7 @@ uniform sampler2D tSrc, tGlow;
 uniform float uGlowA;
 void main(){
   vec3 c = texture2D(tSrc, vUv).rgb;
-  if (uGlowA > 0.) c += texture2D(tGlow, vUv).rgb * vec3(1., .78, .55) * uGlowA * mix(.12, 1., texture2D(tSrc, vUv).a);   // 가운데 검은 원은 거의 그대로 검게
+  if (uGlowA > 0.) c += texture2D(tGlow, vUv).rgb * vec3(1., .9, .8) * uGlowA * texture2D(tSrc, vUv).a;   // 가운데 검은 원은 거의 그대로 검게
   gl_FragColor = vec4(c, 1.);
 }`;
 // 한 방향 가우스 흐림 (uTh > 0 이면 그보다 밝은 곳만 — 별·하늘 얼룩은 번지지 않게)
@@ -431,16 +436,19 @@ void main(){
   float Lc = dot(c, vec3(.2126, .7152, .0722));
   float Mc = max(c.r, max(c.g, c.b));
   c = mix(aces(c), c * aces(vec3(Mc)).r / max(Mc, 1e-5), uHue);   // 블랙홀: 가장 센 채널 기준으로 눌러 빨강·주황이 노랗게 바래거나 잘리지 않게
+  float Lt = dot(c, vec3(.2126, .7152, .0722));
+  c = mix(c, vec3(max(c.r, max(c.g, c.b))), smoothstep(.3, .7, Lt) * uHue * .8);   // 밝기 기준 — 진한 주황은 남기고 크림만 하얗게   // 블랙홀: 가장 밝은 곳은 하얗게 타오른다
   c = pow(c, mix(vec3(.9, .96, 1.04), vec3(1.), uHue));   // 그림자는 붉게, 밝은 데는 노랗게 (블랙홀은 색을 그대로)
   c = pow(c, vec3(1. / 2.2));
   vec2 v = vUv - .5; v.x *= uRes.x / uRes.y;
   c *= 1. - .6 * smoothstep(.3, 1.1, length(v));
+  c += vec3(3., 5., 12.) / 255. * uHue * (1. - smoothstep(0., .08, dot(c, vec3(.3, .59, .11))));   // 블랙홀 하늘: 완전 검정 대신 아주 짙은 남색
   // 그레인: 한 화소 알갱이 + 조금 더 굵은 덩어리, 장면마다 새로. 중간 밝기에서 가장 세다
   vec2 p = gl_FragCoord.xy / uPx + uSeed * vec2(131.7, 71.3);
   float gr = (h12(p) - .5) * 1.2 + (n2(p * .55) - .5) * .6 + (h12(p * 1.7 + 17.) - .5) * .5;
   float l = dot(c, vec3(.3, .59, .11));
-  c += gr * (.028 + .034 * (1. - abs(l * 2. - 1.))) * vec3(1., .97, .93);   // 처음(.075+.09)은 너무 거칠다는 말씀에 약 40% 로
-  c = c * mix(.95, .985, uHue) + vec3(.03, .024, .02) * (1. - .75 * uHue);   // 필름 바탕: 검정이 아주 살짝 뜬다 (블랙홀은 거의 검정)
+  c += gr * (.028 + .034 * (1. - abs(l * 2. - 1.))) * mix(1., .4, uHue) * vec3(1., .97, .93);   // 처음(.075+.09)은 너무 거칠다는 말씀에 약 40% 로
+  c = c * mix(.95, .985, uHue) + vec3(.03, .024, .02) * (1. - uHue);   // 필름 바탕: 검정이 아주 살짝 뜬다 (블랙홀은 거의 검정)
   gl_FragColor = vec4(c, 1.);
 }`;
 const POST_VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
@@ -592,20 +600,21 @@ const mix = (a, b, k) => a + (b - a) * k;
 function bhAim(b, t) {
   const H = HOLES[want.hole], u = b.mat.uniforms, k = ease(S.dist);
   const D = Math.max(Math.exp(mix(Math.log(78), Math.log(31), k)) / H.size, H.rout * 1.3);   // 원반 안으로 들어가지 않게
-  const el = THREE.MathUtils.degToRad(mix(4.5, 2.4, k) + .5 * Math.sin(t / 210));
+  const dk = H.op > 0;   // 원반 있는 블랙홀만 참고 사진 구도 (가이아는 예전 구도 그대로)
+  const el = THREE.MathUtils.degToRad(mix(4.5, dk ? 5.5 : 2.4, k) + .5 * Math.sin(t / 210));
   const az = .35 * Math.sin(t / 900) + mix(0, .5, k);
   const cam = new THREE.Vector3(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)).multiplyScalar(D);
   const fwd = cam.clone().negate().normalize();
   let right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize();
   let up = new THREE.Vector3().crossVectors(right, fwd);
-  const roll = THREE.MathUtils.degToRad(mix(0, -22, k) + .8 * Math.sin(t / 260));
+  const roll = THREE.MathUtils.degToRad(mix(0, dk ? -64 : -22, k) + .8 * Math.sin(t / 260));
   const r2 = right.clone().multiplyScalar(Math.cos(roll)).addScaledVector(up, Math.sin(roll));
   up = up.multiplyScalar(Math.cos(roll)).addScaledVector(right, -Math.sin(roll));
   right = r2;
   const asp = S.w / S.h;
   u.uCam.value.copy(cam); u.uFwd.value.copy(fwd); u.uRight.value.copy(right); u.uUp.value.copy(up);
-  u.uTan.value = Math.tan(THREE.MathUtils.degToRad(mix(19, 22, k) + S.kick * 6));
-  u.uCtr.value.set(mix(0, .5 * asp, k), mix(.42, .16, k));
+  u.uTan.value = Math.tan(THREE.MathUtils.degToRad(mix(19, dk ? 20 : 22, k) + S.kick * 6));
+  u.uCtr.value.set(mix(0, .5 * asp, k), mix(.42, dk ? .34 : .16, k));   // 원반 블랙홀: 띠 꼬리가 화면 아래 구석까지 이어지게 조금 위로
   u.uRes.value.set(S.w, S.h);
   u.uT.value = t;
   u.uRin.value = H.rin; u.uRout.value = H.rout; u.uBright.value = H.bright; u.uOp.value = H.op;
@@ -768,17 +777,15 @@ function frame(t, dt = 1 / FPS) {
     renderer.setRenderTarget(S.half);
     renderer.render(bg.scene, bg.cam);
     renderer.setRenderTarget(S.rt);
-    const cu = S.copyMat.uniforms, ga = bg.kind === 'blackhole' && HOLES[want.hole]?.op > 0 ? GLOW : 0;   // 원반 있는 블랙홀만 (가이아는 밝은 하늘이 번져 뿌옇게 된다)
+    const cu = S.copyMat.uniforms, ga = bg.kind === 'blackhole' && HOLES[want.hole]?.op > 0 ? GLOW * mix(.35, 1, ease(S.dist)) : 0;   // 원반 있는 블랙홀만 (가이아는 밝은 하늘이 번져 뿌옇게 된다)
     cu.tSrc.value = S.half.texture;
     if (ga > 0) {                                   // 밝은 곳만 → 가로 → 세로 → 가로 → 세로로 흐린다 (두 번 돌려 넓고 부드럽게)
-      const bu = S.blurMat.uniforms, gx = 1 / S.glow.width, gy = 1 / S.glow.height;
+      const bu = S.blurMat.uniforms, gs = mix(.35, 1, ease(S.dist)), gx = gs / S.glow.width, gy = gs / S.glow.height;   // 멀리서는 작게 — 뿌연 안개가 되지 않게
       const pass = (src, dst, dx, dy, th) => { bu.tSrc.value = src.texture; bu.uDir.value.set(dx, dy); bu.uTh.value = th; renderer.setRenderTarget(dst); renderer.render(S.blur, S.quadCam); };
-      pass(S.half, S.glow, gx * 1.2, 0, .08);
+      pass(S.half, S.glow, gx * 1.2, 0, .5);
       pass(S.glow, S.glow2, 0, gy * 1.2, 0);
       pass(S.glow2, S.glow, gx * 2.5, 0, 0);
       pass(S.glow, S.glow2, 0, gy * 2.5, 0);
-      pass(S.glow2, S.glow, gx * 1.5, gy * 1.5, 0);   // 대각선 두 번 더 — 둥글고 부드럽게
-      pass(S.glow, S.glow2, gx * 1.5, -gy * 1.5, 0);
       renderer.setRenderTarget(S.rt);
     }
     cu.tGlow.value = ga > 0 ? S.glow2.texture : null; cu.uGlowA.value = ga;
