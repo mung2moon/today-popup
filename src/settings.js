@@ -14,7 +14,7 @@ const SET_W = 560, SET_GAP = 16;
 function settingsWidth() { return setOpen ? SET_W + 2 * SET_GAP : 0; }
 function settingsHeight() { return setOpen ? screen.availHeight : 0; }
 
-const THEME_NAMES = [['court', 'Court'], ['gallery', 'Gallery'], ['satellite', 'Satellite'], ['', '돌아가며']];
+const THEME_NAMES = [['court', 'Court'], ['gallery', 'Gallery'], ['satellite', 'Satellite'], ['nebula', 'Nebula'], ['', '돌아가며']];
 const NAME = Object.fromEntries(THEME_NAMES);
 const ROOM = window.GALLERY_ROOM;
 // 쓸 액자를 고르는 칸의 이름: 메트로폴리탄 미술관 소장 기록의 연대 (gallery.js 의 FRAME_DATE 와 같다). 목록은 열 때 frames.json 에서 읽는다
@@ -24,8 +24,9 @@ let frameFams = [];                                        // frames.json 에 �
 // 테마마다 고유한 기능 (config.looks.<테마>). 기본값은 받아 쓰는 쪽(wall.js·court-sun.js)의 기본값과 같다.
 // Gallery 전시실은 예전부터 config.gallery 에, 펼친 영역의 뉴스·핀 보드는 config.news·picks 에 있다 ('더 보기')
 const LOOK0 = {
-  satellite: { bg: 'rings', craft: 'cassini', hole: 'm87', dist: 0 },
+  satellite: { bg: 'rings', craft: 'cassini', hole: 'm87', dist: 0, distR: 0, distE: 0, fps: 30, res: 'high', saver: 'off', grain: 'on' },
   court: { sun: 'real' },
+  nebula: { pic: 'cliffs', motion: 'slow' },
 };
 const look = (t) => ({ ...LOOK0[t], ...(cfg.looks?.[t] || {}) });
 let lookPick = null;                                       // 돌아가며 쓸 때 꾸미려고 고른 테마
@@ -167,27 +168,42 @@ function galleryBody() {
       할 일 판·재생 정보를 '빼기'로 하면 그 자리 없이 배치를 다시 짭니다 (벽에서 Take down 으로 잠깐 내리는 것과 다릅니다).</small>`;
 }
 
-// 테마마다 고유한 기능
-function lookBody(t) {
-  const L = look(t);
-  if (t === 'court') {
-    return `<div class="s-card">${row('해', '숫자 조형물의 그림자와 코트의 빛',
+// 테마마다 고유한 기능: 테마 하나에 함수 하나 (L = 그 테마의 꾸미기 값, look(t))
+function courtBody(L) {
+  return `<div class="s-card">${row('해', '숫자 조형물의 그림자와 코트의 빛',
       seg('해', 'data-look="sun"', [['real', '실제 해 따라'], ['day', '늘 낮'], ['night', '늘 밤']], L.sun), ' stack')}</div>
       <small class="note">늘 낮은 밤에도 해가 떠 있고 그림자가 하루에 한 번 아침에서 저녁 쪽으로 돕니다. 늘 밤은 코트 조명만 켜집니다.</small>`;
-  }
-  if (t === 'gallery') return galleryBody();
-  if (t === 'satellite') {
-    return `<div class="s-card">${row('배경', '탐사선 뒤의 우주. 사진과 지도는 NASA 공개 자료', seg('배경', 'data-look="bg"',
-      [['rings', '토성 고리'], ['blackhole', '블랙홀'], ['neutron', '중성자별'], ['earth', '지구']], L.bg), ' stack')}
-      ${row('탐사선', 'NASA 공개 3D 모델', seg('탐사선', 'data-look="craft"',
-      [['cassini', '카시니'], ['hubble', '허블'], ['voyager', '보이저'], ['webb', '제임스 웹'], ['parker', '파커'], ['iss', 'ISS']], L.craft), ' stack')}
-      ${row('블랙홀', '배경이 블랙홀일 때. 알려진 블랙홀마다 크기와 원반 색이 다릅니다', seg('블랙홀', 'data-look="hole"',
-      [['m87', 'M87*'], ['gaia1', '가이아 BH1']], L.hole), ' stack')}
-      ${row('블랙홀과의 거리', '바탕화면에서 마우스 휠로도 바꿉니다 (위로 굴리면 다가감)', `<label class="bar b-dist"><span>멀리</span><input type="range" min="0" max="100" value="${Math.round((L.dist || 0) * 100)}" data-look-range="dist" aria-label="블랙홀과의 거리"><span>가까이</span></label>`, ' stack')}</div>
-      <small class="note">고르면 뒤의 배경이 바로 바뀝니다.</small>`;
-  }
-  return '';
 }
+function nebulaBody(L) {
+  return `<div class="s-card">${row('움직임', '사진이 흐르고 다가오는 빠르기', seg('움직임', 'data-look="motion"',
+      [['off', '멈춤'], ['slow', '느리게'], ['normal', '보통']], L.motion), ' stack')}</div>
+      <small class="note">Webb 망원경이 찍은 용골자리 성운의 '우주 절벽' (NASA, ESA, CSA, STScI). 바탕화면이 가려지면 멈추고, 배터리로 쓸 때는 더 드물게 움직입니다.</small>`;
+}
+function satelliteBody(L) {
+  // 블랙홀·거리 줄(only-bh·only-rings·only-earth)은 그 배경일 때만 보인다: 카드의 data-bg 를 보고 settings.css 가 감춘다 (배경을 고르면 아래 누름 처리에서 data-bg 를 바꾼다)
+  // 중성자별은 잠시 꺼 두었다 (2026-12-02, 모양이 마음에 들지 않아서. satellite.js 의 OFF 와 함께 되살린다). 예전에 골라 둔 값이면 토성으로 보인다
+  const bg = L.bg === 'neutron' ? 'rings' : L.bg;
+  const dist = (key, name, far, near, cls) => row(name, '바탕화면에서 마우스 휠로도 바꿉니다 (위로 굴리면 다가감)', `<label class="bar b-dist"><span>${far}</span><input type="range" min="0" max="100" value="${Math.round((L[key] || 0) * 100)}" data-look-range="${key}" aria-label="${name}"><span>${near}</span></label>`, ' stack ' + cls);
+  return `<div class="s-card" data-bg="${bg}">${row('배경', '탐사선 뒤의 우주. 사진과 지도는 NASA 공개 자료', seg('배경', 'data-look="bg"',
+      [['rings', '토성'], ['blackhole', '블랙홀'], ['earth', '지구']], bg), ' stack')}
+      ${row('탐사선', 'NASA 공개 3D 모델', seg('탐사선', 'data-look="craft"',
+      [['cassini', '카시니'], ['hubble', '허블'], ['voyager', '보이저'], ['webb', '제임스 웹'], ['parker', '파커'], ['iss', 'ISS'], ['none', '없음']], L.craft), ' stack')}
+      ${row('블랙홀', '알려진 블랙홀마다 크기와 원반 색이 다릅니다', seg('블랙홀', 'data-look="hole"',
+      [['m87', 'M87*'], ['gaia1', '가이아 BH1'], ['sgra', '궁수자리 A*'], ['cygx1', '백조자리 X-1'], ['none', '없음']], L.hole), ' stack only-bh')}
+      ${dist('dist', '블랙홀과의 거리', '멀리', '가까이', 'only-bh')}
+      ${dist('distR', '토성과의 거리', '토성 전체', '고리 가까이', 'only-rings')}
+      ${dist('distE', '지구와의 거리', '멀리', '가까이', 'only-earth')}
+      ${row('프레임', '1초에 몇 장을 그릴지. 높을수록 부드럽고 전기를 더 씁니다', seg('프레임', 'data-look="fps"',
+      [[15, '15'], [30, '30'], [60, '60']], L.fps), ' stack')}
+      ${row('해상도', '낮음은 가볍고 조금 흐립니다. 매우 높음은 화면 픽셀 그대로 그려 무겁습니다', seg('해상도', 'data-look="res"',
+      [['low', '낮음'], ['high', '높음'], ['ultra', '매우 높음']], L.res), ' stack')}
+      ${row('절전', '켜지면 15프레임·낮은 해상도로 그립니다', seg('절전', 'data-look="saver"',
+      [['off', '끔'], ['battery', '배터리일 때'], ['on', '항상']], L.saver), ' stack')}
+      ${row('필름 결', '옛 필름 사진처럼 화면에 자글거리는 알갱이', seg('필름 결', 'data-look="grain"', [['on', '켬'], ['off', '끔']], L.grain))}</div>
+      <small class="note">고르면 뒤의 배경이 바로 바뀝니다.</small>`;
+}
+const LOOK_BODY = { court: courtBody, nebula: nebulaBody, gallery: () => galleryBody(), satellite: satelliteBody };
+function lookBody(t) { return LOOK_BODY[t] ? LOOK_BODY[t](look(t)) : ''; }
 function lookHtml() {
   const t = lookTheme();
   const pinned = THEMES.includes(cfg.theme);
@@ -259,26 +275,29 @@ $('setPage').addEventListener('change', (e) => {
   if (k) { setPath(cfg, k, e.target.value.trim()); commit(); }
 });
 $('setPage').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.dataset.k) e.target.blur(); });
-// Satellite 블랙홀 거리 막대: 움직이는 대로 배경이 따라가고 잠깐 멈추면 저장한다
+// Satellite 거리 막대 (배경마다 하나: dist 블랙홀 · distR 토성 · distE 지구): 움직이는 대로 배경이 따라가고 잠깐 멈추면 저장한다
+const DIST_KEYS = ['dist', 'distR', 'distE'];
 $('setPage').addEventListener('input', (e) => {
-  if (e.target.dataset.lookRange !== 'dist') return;
-  cfg.looks = { ...cfg.looks, satellite: { ...look('satellite'), dist: +e.target.value / 100 } };
+  const key = e.target.dataset.lookRange;
+  if (!DIST_KEYS.includes(key)) return;
+  cfg.looks = { ...cfg.looks, satellite: { ...look('satellite'), [key]: +e.target.value / 100 } };
   window.__TAURI__.event?.emit('theme-look', cfg.looks);
   commit();
 });
-// 바탕화면 휠로 바꾼 거리 (satellite.js): 설정이 열려 있으면 막대를 맞추고, 닫혀 있으면 설정 파일에만 넣는다
+// 바탕화면 휠로 바꾼 거리 (satellite.js 가 { key, value } 로 알린다): 설정이 열려 있으면 막대를 맞추고, 닫혀 있으면 설정 파일에만 넣는다
 window.__TAURI__.event?.listen('satellite-dist', async (e) => {
-  const d = Math.min(1, Math.max(0, +e.payload || 0));
+  const p = typeof e.payload === 'object' && e.payload ? e.payload : { key: 'dist', value: e.payload };
+  const key = DIST_KEYS.includes(p.key) ? p.key : 'dist', d = Math.min(1, Math.max(0, +p.value || 0));
   if (cfg) {
-    cfg.looks = { ...cfg.looks, satellite: { ...look('satellite'), dist: d } };
-    const r = $('setPage').querySelector('[data-look-range="dist"]');
+    cfg.looks = { ...cfg.looks, satellite: { ...look('satellite'), [key]: d } };
+    const r = $('setPage').querySelector(`[data-look-range="${key}"]`);
     if (r) r.value = Math.round(d * 100);
     commit();
     return;
   }
   const c = await invoke('get_config').catch(() => null);
   if (!c) return;
-  c.looks = { ...(c.looks || {}), satellite: { ...LOOK0.satellite, ...(c.looks?.satellite || {}), dist: d } };
+  c.looks = { ...(c.looks || {}), satellite: { ...LOOK0.satellite, ...(c.looks?.satellite || {}), [key]: d } };
   invoke('save_config', { cfg: c }).catch(() => {});
 });
 // Gallery 벽 색 막대: 움직이는 동안 견본을 바꾸고, 잠깐 멈추면 저장해 벽을 다시 칠한다
@@ -345,6 +364,7 @@ $('setPage').addEventListener('click', (e) => {
     let v;
     if (t.getAttribute('role') === 'switch') { v = !L[k]; t.setAttribute('aria-checked', v); }
     else { v = val(t.dataset.v); radio(t); }
+    if (k === 'bg') t.closest('.s-card')?.setAttribute('data-bg', v);   // Satellite: 블랙홀 전용 줄을 보이거나 감춘다
     cfg.looks = { ...cfg.looks, [th]: { ...L, [k]: v } };
     save();                                               // 뒤에 보이는 배경이 바로 바뀌게
   } else if (t.dataset.room) {

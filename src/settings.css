@@ -40,6 +40,18 @@
 }
 [data-theme="satellite"] .settings h2 { font-weight: 500; font-size: 20px; letter-spacing: .04em; text-transform: uppercase; }
 [data-theme="satellite"] .s-head h3 { font-weight: 500; font-size: 16px; letter-spacing: .04em; text-transform: uppercase; }
+/* Nebula: 성운. 구름의 주황과 그 위 하늘의 짙은 파랑 */
+[data-theme="nebula"] {
+  --set-bg: #0b0d18; --set-ink: #eef0f8; --set-sub: rgba(238, 240, 248, .6); --set-line: rgba(238, 240, 248, .11);
+  --set-card: rgba(120, 160, 255, .06); --set-card-edge: inset 0 0 0 1px rgba(140, 170, 255, .14);
+  --set-field: rgba(0, 0, 0, .3); --set-well: rgba(200, 215, 255, .07);
+  --set-acc: #f0a05a; --set-acc-ink: #17100a; --set-ring: #f0a05a; --set-ring-ink: #17100a;
+  --set-r: 30px; --set-r-card: 22px; --set-tile: 18px;
+  --set-shadow: inset 0 1px 0 rgba(150, 180, 255, .2), 0 26px 52px -18px rgba(0, 0, 0, .75);
+  --set-head: 'Plex Mono', ui-monospace, monospace;
+}
+[data-theme="nebula"] .settings h2 { font-weight: 500; font-size: 20px; letter-spacing: .04em; text-transform: uppercase; }
+[data-theme="nebula"] .s-head h3 { font-weight: 500; font-size: 16px; letter-spacing: .04em; text-transform: uppercase; }
 /* Gallery: 미술관. 타일은 아치 벽감, 고른 것은 액자 금빛 */
 [data-theme="gallery"] {
   --set-bg: var(--gl-solid); --set-ink: var(--gl-ink); --set-sub: var(--gl-sub); --set-line: var(--gl-hair);
@@ -122,6 +134,9 @@
 .srow .lab b { font-size: 14.5px; font-weight: 700; letter-spacing: -0.01em; }
 .srow .lab small { font-size: 12px; color: var(--set-sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .srow.stack { flex-direction: column; align-items: stretch; gap: 12px; padding: 14px 0 16px; }
+.s-card[data-bg]:not([data-bg="blackhole"]) .only-bh,                    /* Satellite 꾸미기: 배경 전용 줄(블랙홀 종류, 배경마다의 거리 막대)은 그 배경일 때만 */
+.s-card[data-bg]:not([data-bg="rings"]) .only-rings,
+.s-card[data-bg]:not([data-bg="earth"]) .only-earth { display: none; }
 .settings .srow input.short { width: 200px; }
 
 /* 처음 인사: 아이콘 · 굵은 이름 · 큰 알약 스위치 (첨부 이미지의 Haptic Feedback 줄) */
@@ -194,16 +209,12 @@
 
 /* 테마 타일의 그림 */
 .t-cycle i { background: conic-gradient(from 200deg, #e9eef6, #c9b8f5, #dcf35b, #63d79b, #f6dc1f, #ff8a00, #1677ff, #e9eef6); }
-.t-court i { background: linear-gradient(90deg, transparent 49%, rgba(255, 255, 255, .9) 49% 51%, transparent 51%) 50% 42% / 64% 46% no-repeat,
-  linear-gradient(#7ba54a, #7ba54a) 50% 42% / calc(64% - 4px) calc(46% - 4px) no-repeat, linear-gradient(#f2f0e8, #f2f0e8) 50% 42% / 64% 46% no-repeat, #b8543f; }
-.t-court i::before { left: 50%; translate: -50% 0; bottom: 8px; content: '12:40'; font: 800 12px/1 'Archivo Wide', sans-serif; letter-spacing: .03em; color: #efe9dc; text-shadow: 0 -5px 0 rgba(30, 30, 60, .35); }
-/* 핀 조명 아래 금빛 액자 하나 */
-.t-gallery i { background: radial-gradient(ellipse 46% 80% at 50% 10%, rgba(255, 238, 205, .5), transparent 70%),
-  linear-gradient(#3c6f8f, #c98a52) 50% 46% / 26% 40% no-repeat, linear-gradient(#c9a254, #6e5020) 50% 46% / calc(26% + 8px) calc(40% + 8px) no-repeat,
-  linear-gradient(#26241f 74%, #161513 74%); }
-/* 비스듬한 토성 고리 띠와 청록빛 간극 */
-.t-satellite i { background: linear-gradient(145deg, #050404 18%, #6e3410 18.5%, #e9a542 26%, #b2581a 33%, #f0c46a 40%, #0f2a2b 41%, #123334 50%, #0f2a2b 51%,
-  #f3cf7a 52%, #c7651d 62%, #f0b552 72%, #8f3f12 82%, #050404 92%); }
+/* 테마 타일: 그 테마에서 가장 보기 좋은 장면을 찍은 사진 (themes/thumbs/*.jpg, 320×320. 2026-12-01 에 그라디언트 그림에서 바꿈).
+   Court 늦은 오후의 긴 그림자 · Gallery 노을빛 창가와 걸린 그림 · Satellite M87* 와 카시니 · Nebula 우주 절벽 */
+.t-court i { background: #b8543f url(themes/thumbs/court.jpg) center / cover no-repeat; }
+.t-gallery i { background: #161513 url(themes/thumbs/gallery.jpg) center / cover no-repeat; }
+.t-satellite i { background: #050404 url(themes/thumbs/satellite.jpg) center / cover no-repeat; }
+.t-nebula i { background: #16307a url(themes/thumbs/nebula.jpg) center / cover no-repeat; }
 
 
 /* Gallery 전시실: 이름 — 고르는 알약들 한 줄씩. 견본은 재질 그림·색·빛 모양 */

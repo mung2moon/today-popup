@@ -18,7 +18,7 @@ body { font-family: 'Outfit', sans-serif; -webkit-font-smoothing: antialiased; u
 .paused *, .paused *::before, .paused *::after { animation-play-state: paused !important; }
 
 .scene { position: fixed; inset: 0; opacity: 0; visibility: hidden; transition: opacity .8s var(--ease-out), visibility 0s .8s; }
-[data-theme="court"] .scene.court, [data-theme="gallery"] .scene.gallery, [data-theme="satellite"] .scene.satellite { opacity: 1; visibility: visible; transition: opacity .8s var(--ease-out); }
+[data-theme="court"] .scene.court, [data-theme="gallery"] .scene.gallery, [data-theme="satellite"] .scene.satellite, [data-theme="nebula"] .scene.nebula { opacity: 1; visibility: visible; transition: opacity .8s var(--ease-out); }
 
 /* --- Court: 캔버스 그림 (court.js). 1분마다 새 그림이 위에 겹쳐 서서히 나타난다. --- */
 [data-theme="court"] body { background: #6e3a2f; }
@@ -34,3 +34,11 @@ body { font-family: 'Outfit', sans-serif; -webkit-font-smoothing: antialiased; u
 [data-theme="satellite"] body { background: #050404; }
 .scene.satellite canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 1.2s var(--ease-out); }
 .scene.satellite canvas.on { opacity: 1; }
+
+/* Nebula: 성운 사진 한 장 (nebula.js). 사진은 다 풀린 뒤에 서서히 나타나고, 자리·크기만 바뀐다 (합성 단계에서만 움직이게 따로 한 층으로) */
+[data-theme="nebula"] body { background: #070810; }
+.scene.nebula { overflow: hidden; }
+.scene.nebula img { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; opacity: 0; transition: opacity 1.4s var(--ease-out); pointer-events: none; }
+.scene.nebula img.on { opacity: 1; }
+/* 가장자리를 아주 살짝 어둡게 (아이콘·작업 표시줄 글씨가 밝은 구름 위에서도 읽히게) */
+.scene.nebula::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse 120% 100% at 50% 45%, transparent 55%, rgba(4, 5, 12, .38)); pointer-events: none; }
