@@ -158,6 +158,12 @@ unsafe extern "system" fn session_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPA
 // 배경 창은 아이콘 목록 뒤에 있어 휠을 직접 받지 못한다. 저수준 훅으로 휠만 보고, 휠을 굴린 곳이 바탕화면
 // (아이콘 목록·그 뒤 창)일 때만 알린다. 휠은 막지 않는다. 다른 창 위의 휠은 건드리지 않는다
 static WHEEL: OnceLock<Box<dyn Fn(i32) + Send + Sync>> = OnceLock::new();
+static CLICK: OnceLock<Box<dyn Fn() + Send + Sync>> = OnceLock::new();
+
+/// 바탕화면을 왼쪽 단추로 누르면 `f` (휠과 같은 훅이 함께 본다 — `on_desktop_wheel` 이 훅을 건다). 누른 것은 막지 않는다
+pub fn on_desktop_click(f: impl Fn() + Send + Sync + 'static) {
+    let _ = CLICK.set(Box::new(f));
+}
 
 pub fn on_desktop_wheel(f: impl Fn(i32) + Send + Sync + 'static) {
     if WHEEL.set(Box::new(f)).is_err() {
@@ -173,14 +179,19 @@ pub fn on_desktop_wheel(f: impl Fn(i32) + Send + Sync + 'static) {
 }
 
 unsafe extern "system" fn wheel_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT {
-    if code >= 0 && wp.0 as u32 == WM_MOUSEWHEEL {
+    let m = wp.0 as u32;
+    if code >= 0 && (m == WM_MOUSEWHEEL || m == WM_LBUTTONDOWN) {
         let s = &*(lp.0 as *const MSLLHOOKSTRUCT);
         let hit = WindowFromPoint(s.pt);
         let mut buf = [0u16; 32];
         let n = GetClassNameW(hit, &mut buf).max(0) as usize;
         let cls = String::from_utf16_lossy(&buf[..n]);
         if matches!(cls.as_str(), "SysListView32" | "SHELLDLL_DefView" | "WorkerW" | "Progman") {
-            if let Some(f) = WHEEL.get() {
+            if m == WM_LBUTTONDOWN {
+                if let Some(f) = CLICK.get() {
+                    f();
+                }
+            } else if let Some(f) = WHEEL.get() {
                 f((s.mouseData >> 16) as u16 as i16 as i32);   // 위로 굴리면 +120
             }
         }

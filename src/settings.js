@@ -183,7 +183,7 @@ function lookBody(t) {
       [['cassini', '카시니'], ['hubble', '허블'], ['voyager', '보이저'], ['webb', '제임스 웹'], ['parker', '파커'], ['iss', 'ISS']], L.craft), ' stack')}
       ${row('블랙홀', '배경이 블랙홀일 때. 알려진 블랙홀마다 크기와 원반 색이 다릅니다', seg('블랙홀', 'data-look="hole"',
       [['m87', 'M87*'], ['gaia1', '가이아 BH1']], L.hole), ' stack')}
-      ${row('블랙홀과의 거리', '바탕화면에서 마우스 휠로도 바꿉니다 (위로 굴리면 다가감)', `<label class="bar b-dist"><span>멀리</span><input type="range" min="0" max="100" value="${Math.round((L.dist || 0) * 100)}" data-look-range="dist" aria-label="블랙홀과의 거리"><span>가까이</span></label>`, ' stack')}</div>
+      ${row('블랙홀과의 거리', '바탕화면 위쪽 다이얼을 휠로 돌리고 클릭해도 됩니다. 0 아래로 가면 은하·은하단까지 물러납니다', `<label class="bar b-dist"><span>멀리</span><input type="range" min="-100" max="100" value="${Math.round((L.dist || 0) * 100)}" data-look-range="dist" aria-label="블랙홀과의 거리"><span>가까이</span></label>`, ' stack')}</div>
       <small class="note">고르면 뒤의 배경이 바로 바뀝니다.</small>`;
   }
   return '';
@@ -268,7 +268,7 @@ $('setPage').addEventListener('input', (e) => {
 });
 // 바탕화면 휠로 바꾼 거리 (satellite.js): 설정이 열려 있으면 막대를 맞추고, 닫혀 있으면 설정 파일에만 넣는다
 window.__TAURI__.event?.listen('satellite-dist', async (e) => {
-  const d = Math.min(1, Math.max(0, +e.payload || 0));
+  const d = Math.min(1, Math.max(-1, +e.payload || 0));
   if (cfg) {
     cfg.looks = { ...cfg.looks, satellite: { ...look('satellite'), dist: d } };
     const r = $('setPage').querySelector('[data-look-range="dist"]');

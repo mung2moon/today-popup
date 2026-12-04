@@ -339,6 +339,11 @@ fn main() {
             desktop::on_desktop_wheel(move |d| {
                 let _ = handle.emit("wall-wheel", -(d as f64));
             });
+            // Satellite 거리 다이얼: 휠로 돌려 둔 거리는 바탕화면을 누를 때 적용한다
+            let handle = app.handle().clone();
+            desktop::on_desktop_click(move || {
+                let _ = handle.emit("wall-click", ());
+            });
             // Gallery 할 일 판: 열려 있는 동안 위젯 창 밖을 누르면 닫으라고 알린다 (gallery-frames.js)
             let handle = app.handle().clone();
             desktop::on_outside_click(HWND(win.hwnd()?.0 as _), move || {
