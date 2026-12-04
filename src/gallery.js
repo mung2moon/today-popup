@@ -239,7 +239,8 @@ void main() { o = texture(uSrc, v); }`;
   const SKY_GLSL = `uniform sampler2D uPano, uFill, uMask;   // 사진, 나무·땅을 하늘 색으로 메운 판, 가림판 (R 하늘, G 흔들릴 것)
 uniform vec3 uPanoK;                     // 사진의 밝기 (방의 빛 단위로)
 uniform vec4 uAnim;                      // 구름이 흐르는 폭 (도), 주기 (초), 흔들림 (도), 별의 깜박임
-uniform float uPanoRot, uPanoZ, uTime;   // 돌림, 넓혀 보기 (창 하나에 사진이 몇 배 넓게 담기나)
+uniform float uPanoRot, uPanoZ, uTime, uPanoY;   // 돌림, 넓혀 보기 (창 하나에 사진이 몇 배 넓게 담기나), 올려 보기 (rad: 사진의 이만큼 위를 창 가운데에)
+uniform float uLift;                     // 2층 방 (전망창): 0 이 아니면 창밖에 마당을 깔지 않는다 (1 보다 작으면 내려다보는 각도 줄인다 — 위아래 배율이 꺾여 지금은 1)
 const vec3 GLASS_TINT = vec3(0.84, 0.87, 0.86);
 float skyN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
@@ -249,7 +250,7 @@ vec3 skyAny(vec2 u, float lod) {         // 하늘만: 하늘이 아닌 곳은 �
 vec3 skyC(vec3 d) {
   d = normalize(d);
   // 넓혀 보기: 창은 눈에서 멀고 작아 사진의 10° 남짓만 보인다. 방향의 각을 uPanoZ 배로 벌려 유명한 곳이 한눈에 들게 한다 (멀리 있는 풍경처럼 작아진다)
-  float el = clamp(asin(clamp(d.y, -1.0, 1.0)) * uPanoZ, -1.5, 1.5);
+  float el = clamp(asin(clamp(d.y, -1.0, 1.0)) * uPanoZ + uPanoY, -1.5, 1.5);
   vec2 u = vec2(fract(0.5 + atan(d.x, -d.z) * uPanoZ / 6.28318 + uPanoRot), clamp((0.5 - el / 3.14159 - 0.19444) * 2.0, 0.0005, 0.9995));
   float lod = max(0.0, log2(1304.0 * uPanoZ / uF)) + (uPass == 0 ? 1.0 : 0.0);   // 사진 1px 이 화면에서 몇 px 인가 (8192px 가 한 바퀴)
   float t = uTime;
@@ -274,6 +275,7 @@ vec3 skyC(vec3 d) {
 }
 // 열린 곳·창 너머: 벽 밖 몇 m 는 이 방 바닥과 같은 돌을 깐 마당(바깥 빛을 받는다), 멀어질수록 사진의 땅으로 넘어간다
 vec3 outside(vec3 ro, vec3 d) {
+  if (uLift > 0.0) return skyC(d.y < 0.0 ? vec3(d.x, d.y * uLift, d.z) : d);
   vec3 c = skyC(d);
   if (d.y >= 0.0) return c;
   vec3 G = ro + d * (-ro.y / d.y);
@@ -300,12 +302,12 @@ uniform int uN, uPass, uDeco;
 uniform vec4 uDecoP;
 // 공간 (gallery-room.js 의 space): 벽 한 장이 아니라 방을 그린다. 그림은 늘 뒤 벽(z 0)에 걸린다
 uniform vec4 uRoom;                  // 옆벽까지 x (0 이면 없음), 천장 높이 (0 이면 없음), 벽 두께, 문 너머 방의 깊이
-uniform vec4 uOpA[2], uOpB[2];       // 뒤 벽의 문·창 둘: (x0, y0, x1, y1), (종류 0 없음·1 문·2 창, 아치, 0, 0)
+uniform vec4 uOpA[2], uOpB[2];       // 뒤 벽의 문·창 둘: (x0, y0, x1, y1), (종류 0 없음·1 문·2 창, 아치, 창 칸의 폭, 높이 — 0 이면 50·62cm)
 uniform vec4 uSdA[2], uSdB[2];       // 옆벽(0 왼쪽·1 오른쪽)에 되풀이되는 문·창: (첫 가운데 z, 폭, 아래 y, 위 y), (종류, 아치, 간격, 0)
 uniform vec4 uSkyL;                  // 천창: 반폭 x, z0, z1, 밝기 (0 이면 없음)
 uniform vec3 uSkyE, uFarCol, uFarLight;   // 창으로 드는 하늘빛, 옆방의 벽 색·빛
 uniform vec2 uFarArt;                // 옆방 두 벽(왼쪽 문·오른쪽 문 너머)에 걸 그림: 걸린 액자 번호 (-1 이면 없음)   // 창밖 하늘 (위·지평선·지평선의 빛·구름), 창으로 드는 하늘빛, 문 너머 방의 벽 색·조명
-uniform float uBench, uHaze;
+uniform float uBench, uHaze, uBrick;   // uBrick: 옆벽을 흰 칠 벽돌로 (전망창)
 float gHole;                         // 이 화소가 창밖을 얼마나 비추나 (0~1). 최종 그림에서는 그만큼 뚫어 두고, 뒤에서 창밖만 따로 움직여 그린다 (FS_OUT)
 vec2 gFr;                            // 지금 화소 (최종 해상도 px, 위에서부터)
 vec4 gOpR; float gOpArch, gOpKind;   // 옆벽 화소에서 가장 가까운 문·창 (scene 이 정한다. 둘레 몰딩을 그린다)
@@ -395,15 +397,21 @@ ${SKY_GLSL}
 // 창 (유리를 낀 것): 벽 바깥 면 쪽에 끼운 나무 창. 두께가 있는 틀·창짝·창살을 거리 함수로 따라가 맞힌다 — 비스듬히 보면 옆면이 보인다.
 // 창 좌표 p = (벽 위 가로, 높이, 바깥 면에서 방 쪽으로 들어온 깊이 m). 유리는 깊이 5cm 에 있다
 float sdB2(vec2 p, vec2 b) { vec2 q = abs(p) - b; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0); }
-vec4 gWr; float gWarch;              // 지금 창이 난 곳
+vec4 gWr; float gWarch; vec2 gWp;    // 지금 창이 난 곳, 창 칸의 크기 (0 이면 보통)
 float winSd(vec3 p) {
   vec2 g; float e = -openSd(p.xy, gWr, gWarch, g);                              // 뚫린 곳 가장자리에서 안쪽으로
+  if (gWp.x < 0.0) {                                                             // 통유리: 짙은 금속 테두리 4cm 와 세로 멀리언 (폭 4cm, 깊이 10cm 의 핀)
+    float wd0 = gWr.z - gWr.x, n = max(1.0, floor(wd0 / -gWp.x + 0.5)), c = wd0 / n;
+    float dv = abs((fract((p.x - gWr.x) / c + 0.5) - 0.5) * c);
+    return min(max(e - 0.04, abs(p.z - 0.055) - 0.05), sdB2(vec2(dv, p.z - 0.055), vec2(0.018, 0.05)) - 0.002);
+  }
   float d = max(e - 0.045, abs(p.z - 0.05) - 0.05);                              // 문틀: 폭 4.5cm, 깊이 10cm
   d = min(d, sdB2(vec2(e - 0.068, p.z - 0.05), vec2(0.024, 0.028)) - 0.006);     // 창짝의 울거미 (둥글린 모)
   float wd = gWr.z - gWr.x, top = gWarch > 0.5 && gWarch < 1.5 ? gWr.w - 0.5 * wd : gWr.w;   // 아치가 시작되는 높이
-  float nx = max(2.0, floor(wd / 0.5 + 0.5)), cx = wd / nx, ny = max(2.0, floor((top - gWr.y) / 0.62 + 0.5)), cy = (top - gWr.y) / ny;
+  float px = gWp.x > 0.0 ? gWp.x : 0.5, py = gWp.y > 0.0 ? gWp.y : 0.62, n0 = gWp.x > 0.0 ? 1.0 : 2.0;   // 통창은 칸이 크고 한 줄이어도 된다
+  float nx = max(n0, floor(wd / px + 0.5)), cx = wd / nx, ny = max(n0, floor((top - gWr.y) / py + 0.5)), cy = (top - gWr.y) / ny;
   float dv = abs((fract((p.x - gWr.x) / cx + 0.5) - 0.5) * cx);                  // 세로 살 (아치 속까지 올라간다)
-  float dh = p.y < top + 0.02 ? abs((fract((p.y - gWr.y) / cy + 0.5) - 0.5) * cy) : 9.0;   // 가로 살 (아치가 시작되는 줄까지)
+  float dh = ny < 1.5 ? 9.0 : p.y < top + 0.02 ? abs((fract((p.y - gWr.y) / cy + 0.5) - 0.5) * cy) : 9.0;   // 가로 살 (아치가 시작되는 줄까지)
   if (gWarch > 1.5) { dv = abs(p.x - 0.5 * (gWr.x + gWr.z)); dh = abs(p.y - 0.5 * (gWr.y + gWr.w)); }   // 둥근 창은 열십자
   return min(d, sdB2(vec2(min(dv, dh), p.z - 0.05), vec2(0.008, 0.018)) - 0.005);   // 창살: 폭 2.6cm, 깊이 4.6cm
 }
@@ -441,12 +449,13 @@ vec4 window(vec2 qi, vec2 qo, float seg, vec4 r, float arch, vec3 rd, vec3 Nw, v
   for (int i = 1; i <= 3; i++) { float h = 0.008 * float(i * i); ao -= (h - winSd(p + n * h)) / h * 0.22 / float(i); }
   ao = clamp(ao, 0.25, 1.0);
   vec3 Vl = vec3(dot(V, Tw), V.y, dot(V, Nw)), sunL = vec3(dot(uLamp, Tw), uLamp.y, dot(uLamp, Nw));
-  vec3 alb = vec3(0.74, 0.71, 0.64) * (0.92 + 0.16 * paneNoise(vec2(p.x + p.y, p.z + p.x - p.y) * 60.0));
+  vec3 alb = (gWp.x < 0.0 ? vec3(0.05, 0.044, 0.038) : vec3(0.74, 0.71, 0.64)) * (0.92 + 0.16 * paneNoise(vec2(p.x + p.y, p.z + p.x - p.y) * 60.0));   // 통유리는 짙은 청동빛 금속
   vec3 skyR = uSkyE * 0.2;                                                        // 창밖의 밝기 어림
   vec3 E = (mix(uAmb, vec3(luma(uAmb)), 0.6) * 1.3 + skyR * 0.12) * (0.5 + 0.5 * n.z) + skyR * (0.5 - 0.5 * n.z) * 1.6;   // 방 쪽 빛은 색을 덜고 (푸른 그늘빛에 틀이 파랗게 뜨지 않게), 창밖 빛이 조금 돌아 든다
   if (uKind == 2 && sunL.z < 0.0) E += uLight * max(dot(n, sunL), 0.0) * 0.5;
   vec3 R = reflect(-Vl, n);
   vec3 spec = skyR * (0.04 + 0.96 * pow(1.0 - max(dot(n, Vl), 0.0), 5.0)) * smoothstep(0.05, -0.35, R.z) * 0.8;   // 반광 칠에 비친 하늘
+  if (gWp.x < 0.0) { E = mix(E, uAmb * 0.6, 0.6); spec *= 0.35; }               // 짙은 금속: 옆면이 하늘빛에 은색으로 뜨지 않게
   return mix(res, vec4((alb * E + spec) * ao, 1.0), cov);
 }
 // 문·창·천창으로 드는 빛 (하늘빛, 옆방의 빛): 뚫린 곳마다 그 가운데에 놓인 넓은 광원 하나로 친다
@@ -454,11 +463,21 @@ vec3 areaE(vec3 P, vec3 n, vec3 c, vec3 ns, float A, vec3 col) {
   vec3 v = c - P; float r2 = max(dot(v, v), 1e-4); vec3 l = v * inversesqrt(r2);
   return col * A * max(dot(ns, -l), 0.0) * max(dot(n, l), 0.0) / (3.14159 * r2 + A);
 }
-vec3 portal(vec3 P, vec3 n) {
+uniform float uPortalK;
+vec3 portalA(vec3 P, vec3 n);
+vec3 portal(vec3 P, vec3 n) { return portalA(P, n) * uPortalK; }   // 공간마다 문·창으로 드는 빛의 세기 (전망창은 큰 유리벽이라 세게)
+vec3 portalA(vec3 P, vec3 n) {
   vec3 e = vec3(0.0), door = uFarLight * uFarCol * 1.5;
   for (int i = 0; i < 2; i++) {
     vec4 a = uOpA[i], b = uOpB[i];
-    if (b.x > 0.5) e += areaE(P, n, vec3(0.5 * (a.x + a.z), 0.5 * (a.y + a.w), 0.0), vec3(0, 0, 1), (a.z - a.x) * (a.w - a.y), b.x > 1.5 ? uSkyE : door);
+    if (b.x > 0.5) {
+      float wd = a.z - a.x; vec3 col = b.x > 1.5 ? uSkyE : door;
+      if (wd > 3.0) {   // 통유리 (전망창): 점 하나로 치면 창 옆의 벽이 창을 비스듬히 봐 오히려 어두워진다 — 폭을 넷으로 나눈다.
+        for (int k = 0; k < 4; k++) e += areaE(P, n, vec3(a.x + wd * (float(k) + 0.5) / 4.0, 0.5 * (a.y + a.w), 0.0), vec3(0, 0, 1), wd * (a.w - a.y) / 4.0, col);
+        // 창 앞 바닥에서 튄 하늘빛: 창과 같은 면 (창 위 벽) 은 창에서 직접 빛을 못 받아 검게 죽는다
+        e += areaE(P, n, vec3(0.5 * (a.x + a.z), 0.0, 1.6), vec3(0, 1, 0), wd * 3.0, col * 0.5);
+      } else e += areaE(P, n, vec3(0.5 * (a.x + a.z), 0.5 * (a.y + a.w), 0.0), vec3(0, 0, 1), wd * (a.w - a.y), col);
+    }
     a = uSdA[i]; b = uSdB[i];
     if (b.x > 0.5) {
       float sg = i == 0 ? -1.0 : 1.0;
@@ -480,16 +499,29 @@ vec3 wallSurf(vec2 q, vec3 P, vec3 T, vec3 N, bool back, vec3 L, vec3 D) {
   float dk; vec2 dn;
   wallDeco(q, dk, dn);
   float ao = 1.0;
+  int wid = back ? 0 : T.z < 0.0 ? 1 : 2;                 // 액자가 걸린 벽 (0 뒤 벽 · 1 왼쪽 · 2 오른쪽)
+  vec2 fp = back ? P.xy : vec2(T.z * P.z, P.y);          // 액자 좌표: 그 벽을 마주 본 사람의 오른쪽이 + (왼쪽 벽은 유리 쪽, 오른쪽 벽은 방 안쪽)
+  bool brick = uBrick > 0.5 && !back;
+  if (brick) {                                           // 흰 칠 벽돌: 길쭉한 벽돌 (24 × 6.4cm 자리, 줄눈 1cm 를 조금 들여 쳤다), 반 장씩 어긋나게 쌓기
+    vec2 bs = vec2(0.24, 0.064);
+    float row = floor(fp.y / bs.y);
+    vec2 bq = vec2(fp.x / bs.x + 0.5 * mod(row, 2.0), fp.y / bs.y), cell = floor(bq), f = fract(bq) * bs, jd = min(f, bs - f);
+    float dj = min(jd.x, jd.y) - 0.005;                  // 벽돌 가장자리까지 (안쪽 +)
+    dk = (0.9 + 0.14 * paneHash(cell + 0.37)) * mix(1.0, 0.62, 1.0 - smoothstep(-0.0008, 0.0012, dj));   // 벽돌마다 칠이 먹은 정도가 조금 다르고, 들어간 줄눈은 어둡다
+    vec2 gb = jd.x < jd.y ? vec2(f.x < 0.5 * bs.x ? -1.0 : 1.0, 0.0) : vec2(0.0, f.y < 0.5 * bs.y ? -1.0 : 1.0);
+    dn = gb * 1.1 * step(0.0, dj) * (1.0 - smoothstep(0.0, 0.005, dj));   // 둥글게 닳은 모서리
+    dn += (vec2(paneNoise(fp * 90.0), paneNoise(fp * 90.0 + 4.0)) - 0.5) * 0.5;   // 벽돌 겉의 오톨도톨함 (칠 밑)
+  }
   if (uRoom.y > 0.0) {             // 방: 천장 돌림띠와 걸레받이, 모서리의 그늘
     dn.y += 0.9 * ridge(q.y - (uRoom.y - 0.05), 0.05) + 0.7 * ridge(q.y - (uRoom.y - 0.17), 0.035);
-    if (uDeco != 1 && uDeco != 4) { dn.y += 0.8 * ridge(q.y - 0.13, 0.02); dk *= mix(0.78, 1.0, step(0.13, q.y)); }
+    if (uDeco != 1 && uDeco != 4 && !brick) { dn.y += 0.8 * ridge(q.y - 0.13, 0.02); dk *= mix(0.78, 1.0, step(0.13, q.y)); }
     ao *= 1.0 - 0.35 * exp(-(uRoom.y - q.y) / 0.3);
   }
   if (uRoom.x > 0.0) ao *= 1.0 - 0.35 * exp(-(back ? uRoom.x - abs(P.x) : P.z) / 0.3);
   float trim = 0.0;                             // 문·창 둘레의 칠한 문틀 (케이싱): 폭 10cm, 바깥 턱·가운데 홈, 벽에 지는 그늘 줄
   vec2 cg = vec2(0.0); float csd = 9.0;
   if (back) for (int i = 0; i < 2; i++) {
-    vec2 g; float sd = uOpB[i].x > 0.5 ? openSd(q, uOpA[i], uOpB[i].y, g) : 9.0;
+    vec2 g; float sd = uOpB[i].x > 0.5 && uOpB[i].z >= 0.0 ? openSd(q, uOpA[i], uOpB[i].y, g) : 9.0;   // 통유리(칸 폭 −)는 칠한 문틀 없이
     if (sd < csd) { csd = sd; cg = g; }
   }
   else if (gOpKind > 0.5) { vec2 g; csd = openSd(vec2(P.z, P.y), gOpR, gOpArch, g); cg = vec2(T.z * g.x, g.y); }   // 옆벽 (벽 좌표의 가로는 z 에 sg 를 곱한 쪽)
@@ -504,25 +536,62 @@ vec3 wallSurf(vec2 q, vec3 P, vec3 T, vec3 N, bool back, vec3 L, vec3 D) {
   n = normalize(vec3(n.xy * uBump + dn, max(n.z, 0.2)));
   vec3 nw = normalize(T * n.x + vec3(0.0, 1.0, 0.0) * n.y + N * n.z);
   vec3 alb = uWallCol * dk * (1.0 + (det - 0.5) * 2.4 * uPlaster);
+  if (brick) alb = vec3(0.47, 0.458, 0.43) * dk * (1.0 + (det - 0.5) * 0.25);   // 흰 칠 (벽 색과 따로)
   if (trim > 0.5) { nw = normalize(T * dn.x + vec3(0.0, dn.y, 0.0) + N); alb = trimCol() * (1.0 + (det - 0.5) * 0.3); }
   float sh = 1.0;
-  if (back) for (int i = 0; i < 9; i++) {
+  vec3 Lw = vec3(dot(L, T), L.y, max(dot(L, N), 0.02));    // 벽 좌표의 빛 (가로, 위, 벽 밖으로)
+  for (int i = 0; i < 9; i++) {
     if (i >= uN) break;
-    sh *= 1.0 - uShadow * cover(i, fuv(i, q + L.xy * (uDLA[i].x / L.z)), uSoft);   // 액자가 드리운 그림자 (길이 = 깊이 × 빛의 기울기)
-    ao *= 1.0 - 0.5 * cover(i, fuv(i, q), 6.0);                                    // 액자 둘레는 방의 빛도 덜 받는다
+    if (int(uDLA[i].z + 0.5) != wid) continue;
+    sh *= 1.0 - uShadow * cover(i, fuv(i, fp + Lw.xy * (uDLA[i].x / Lw.z)), uSoft);   // 액자가 드리운 그림자 (길이 = 깊이 × 빛의 기울기)
+    ao *= 1.0 - 0.5 * cover(i, fuv(i, fp), 6.0);                                       // 액자 둘레는 방의 빛도 덜 받는다
   }
   vec3 amb = (uAmb * (1.2 - 0.45 * smoothstep(0.0, 4.5, q.y)) + bounce(P) + portal(P, N)) * ao;   // 바닥에서 튄 빛이 아래쪽 벽을 조금 더 밝힌다
   vec3 c = alb * (D * max(dot(nw, L), 0.0) * sh + amb);
   return c * mix(0.12, 1.0, smoothstep(0.012, 0.017, q.y));           // 벽 밑동 15mm 그늘 줄눈
 }
 
-vec3 framed(vec2 p, vec3 c) {
+// 벽에 건 액자. p: 액자 좌표 (wallSurf 의 fp), wid: 벽, T·N: 그 벽의 가로·벽이 보는 쪽, off: 벽까지 (뒤 벽 0, 옆벽 uRoom.x)
+// 액자는 벽에서 깊이 dl.x 만큼 나온 상자: 선이 벽에 닿은 자리 p 에서 눈 쪽으로 되짚어 앞면에 닿는 자리를 찾고, 앞면을 비껴가면 상자 옆면 (액자 두께) 을 그린다.
+// e: 눈 쪽으로 벽에서 1m 나올 때 벽 좌표로 옮겨 가는 만큼 (비스듬히 볼수록 크다)
+vec3 framed(vec2 p, vec3 c, int wid, vec3 T, vec3 N, float off, vec3 rd) {
+  vec3 V = -normalize(rd);
+  float cn = max(dot(V, N), 0.04);
+  vec2 e = vec2(dot(V, T), V.y) / cn;
   for (int i = 0; i < 9; i++) {
     if (i >= uN) break;
-    vec2 u = fuv(i, p);
-    if (any(lessThan(u, vec2(0.0))) || any(greaterThan(u, vec2(1.0)))) continue;
-    vec3 dl = uDLA[i]; vec4 ar = uArtRA[i];
-    vec3 L, D = lightAt(vec3(p, dl.x), L), E = D * max(L.z, 0.0), amb = uAmb + bounce(vec3(p, dl.x));
+    if (int(uDLA[i].z + 0.5) != wid) continue;
+    vec3 dl = uDLA[i]; vec4 ar = uArtRA[i], o = uObjA[i];
+    vec2 pf = p + e * dl.x, u = fuv(i, pf);                                    // 앞면에서의 자리
+    bool front = all(greaterThanEqual(u, vec2(0.0))) && all(lessThanEqual(u, vec2(1.0)));
+    if (front && frB(i, u, 0.0).a < 0.5 && box(u, ar, 0.0) <= 0.0) front = false;   // 액자 사진의 바깥 (투명한 곳)
+    if (!front) {                                                              // 옆면: 벽(0)과 앞면(dl.x) 사이에서 선이 테 윤곽 (액자 사진이 불투명한 곳) 안으로 드는 눈 쪽 첫 자리
+      vec2 es = vec2(abs(e.x) < 1e-5 ? 1e-5 : e.x, abs(e.y) < 1e-5 ? 1e-5 : e.y);
+      vec2 a = (o.xy - p) / es, b = (o.zw - p) / es, sn = min(a, b), sx = max(a, b);
+      float s0 = max(max(sn.x, sn.y), 0.0), s1 = min(min(sx.x, sx.y), dl.x);
+      if (s0 >= s1) continue;                                                  // 상자 네모에도 안 든다
+      float hi = s1, lo = s0, sh = -1.0;
+      for (int k = 0; k <= 10; k++) {                                          // 눈 쪽에서 벽 쪽으로 걸어 들어간다
+        float sk = mix(s1, s0, float(k) / 10.0);
+        if (frB(i, fuv(i, p + e * sk), 0.0).a > 0.5) { sh = sk; lo = sk; break; }
+        hi = sk;
+      }
+      if (sh < 0.0) continue;
+      for (int k = 0; k < 5; k++) { float m = 0.5 * (lo + hi); if (frB(i, fuv(i, p + e * m), 0.0).a > 0.5) lo = m; else hi = m; }
+      vec2 q = p + e * lo, uq = fuv(i, q), du = vec2(0.004, 0.0);
+      vec2 ga = vec2(frB(i, uq + du, 1.0).a - frB(i, uq - du, 1.0).a, frB(i, uq + du.yx, 1.0).a - frB(i, uq - du.yx, 1.0).a);
+      vec2 n2 = length(ga) > 1e-4 ? normalize(vec2(-ga.x, ga.y)) : normalize(sign(e) * vec2(1.0, 0.3));   // 윤곽 바깥쪽 (벽 좌표)
+      vec3 nw = normalize(T * n2.x + vec3(0.0, n2.y, 0.0));
+      vec4 fe = frB(i, uq - vec2(n2.x, -n2.y) * 0.02, 2.0);                    // 테 바깥 몰딩의 색
+      vec3 fc = fe.a > 0.2 ? lin(fe.rgb / fe.a) : vec3(0.12, 0.08, 0.05);
+      vec3 Ps = T * q.x + vec3(0.0, q.y, 0.0) - N * off + N * lo, Ls, Ds = lightAt(Ps, Ls);
+      float ao = 0.55 + 0.45 * smoothstep(0.0, 0.02, lo);                      // 벽에 닿는 곳은 어둡다
+      return fc * 0.8 * (Ds * max(dot(Ls, nw), 0.0) + (uAmb + bounce(Ps) + portal(Ps, nw)) * 1.1) * ao;
+    }
+    p = pf;
+    vec3 Pw = T * p.x + vec3(0.0, p.y, 0.0) - N * off + N * dl.x;              // 액자 앞면의 세상 자리
+    vec3 L, D = lightAt(Pw, L), E = D * max(dot(L, N), 0.0), amb = uAmb + bounce(Pw);
+    L = vec3(dot(L, T), L.y, max(dot(L, N), 0.02));                            // 아래 그림자는 벽 좌표로
     float ia = box(u, ar, 0.0004);
     if (ia > 0.0) {
       vec2 au = (u - ar.xy) / (ar.zw - ar.xy);
@@ -742,6 +811,7 @@ vec3 scene(vec3 ro, vec3 rd, bool refl) {
   s0 = s; gOpKind = 0.0;
   float sg = s == 3 ? -1.0 : 1.0, k = 0.0, kind = 0.0, far = 0.0;
   vec2 q = P.xy, qi = P.xy, pic = vec2(-99.0); vec4 r = vec4(0.0); float arch = 0.0, pw = 0.0, seg = 1.0;
+  gWp = vec2(0.0);
   if (s == 0 || s == 3 || s == 4) {                         // 벽의 문과 창: 지나가면 그 너머의 것으로 바꾼다
     bool side = s != 0; vec2 g, a2 = side ? vec2(P.z, P.y) : P.xy;
     if (side) {
@@ -750,7 +820,7 @@ vec3 scene(vec3 ro, vec3 rd, bool refl) {
       r = vec4(zc - 0.5 * a.y, a.z, zc + 0.5 * a.y, a.w); arch = b.y; kind = b.x;
       gOpR = r; gOpArch = arch; gOpKind = kind;
     } else for (int i = 0; i < 2; i++) {
-      if (uOpB[i].x > 0.5 && openSd(a2, uOpA[i], uOpB[i].y, g) < 0.0) { r = uOpA[i]; arch = uOpB[i].y; kind = uOpB[i].x; }
+      if (uOpB[i].x > 0.5 && openSd(a2, uOpA[i], uOpB[i].y, g) < 0.0) { r = uOpA[i]; arch = uOpB[i].y; kind = uOpB[i].x; gWp = uOpB[i].zw; }
     }
     if (kind > 0.5 && openSd(a2, r, arch, g) < 0.0) {
       vec3 P2 = ro + rd * (side ? (sg * (uRoom.x + uRoom.z) - ro.x) / rd.x : (-uRoom.z - ro.z) / rd.z); vec2 n2;
@@ -777,7 +847,7 @@ vec3 scene(vec3 ro, vec3 rd, bool refl) {
   else if (s == 2) c = ceilC(P);
   else if (s == 0 || s == 3 || s == 4) {
     c = wallSurf(back ? P.xy : vec2(sg * (uRoom.x + P.z), P.y), P, back ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 0.0, sg), back ? vec3(0.0, 0.0, 1.0) : vec3(-sg, 0.0, 0.0), back, L, D);
-    if (back && uN > 0) c = framed(P.xy, c);
+    if (uN > 0) c = back ? framed(P.xy, c, 0, vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, 1.0), 0.0, rd) : framed(vec2(sg * P.z, P.y), c, s == 3 ? 1 : 2, vec3(0.0, 0.0, sg), vec3(-sg, 0.0, 0.0), uRoom.x, rd);
   }
   else if (s == 5) c = revealC(P, N, k, kind, L, D);
   else if (s == 6) {                                        // 창·트인 곳 너머. 최종 그림에서는 뚫어 두고 (gHole), 바닥에 비칠 상에는 지금의 창밖을 그려 넣는다
@@ -1079,7 +1149,8 @@ void main() {
     const Yh = p - (GT.eye - GT.hang) * S, Yf = Yh + GT.eye * S;
     return { uS: S, uYh: Yh, uYf: Yf, uF: S * GT.dist, uEye: GT.eye, uDist: GT.dist,
       band: [GT.floorGap, EX.textBase - .1],
-      half: Math.min((W / 2 - EX.icons * (W / innerWidth)) / S, ROOM.find('space', sel.space).half || 1e9) };   // 문·창·옆벽이 있는 공간은 그 안쪽까지만
+      half: Math.min((W / 2 - EX.icons * (W / innerWidth)) / S, ROOM.find('space', sel.space).half || 1e9),
+      ...(ROOM.find('space', sel.space).hang === 'sides' ? { half: 4, style: 'cols' } : {}) };   // 옆벽에 걸 때: 양옆 기둥으로 짜서 둘로 가른다 (toSides)   // 문·창·옆벽이 있는 공간은 그 안쪽까지만
   }
   // 가운데 액자 크기: 안쪽 넓이를 GT.area × 설정의 크기로 (액자 사진 1px 이 몇 m 인가). 테두리가 넓어 무리가 들 높이를 넘으면 줄인다
   function mainMpp(fr, band) {
@@ -1204,7 +1275,7 @@ void main() {
   // 살롱 배치. 같은 곡·같은 판·같은 화면이면 늘 같은 배치라 다시 짜지 않는다 (최근 넷을 기억. '가운데와 같게'는 두 벌을 짜 볼 수 있어서).
   // 못 짜면 뒤의 것(오래된 곡)부터 하나씩 빼 본다
   function hangSalon(key, main, items, L) {
-    const g = ROOM.find('gap', sel.gap).g, pick = ROOM.find('vary', sel.vary).pick, style = sel.layout;
+    const g = ROOM.find('gap', sel.gap).g, pick = ROOM.find('vary', sel.vary).pick, style = L.style || sel.layout;
     const sig = JSON.stringify([key, main, items.map((it) => [it.id, it.area, it.opts.map((o) => o.file)]), L.band, L.half, g, EX.tries, pick, style, sel.shuffle]);
     if (salonMemo.has(sig)) return salonMemo.get(sig);
     const seed = hash(`${key || 'empty'}${sel.shuffle ? `#${sel.shuffle}` : ''}`);   // 설정의 '다시 걸기' 가 씨앗을 바꾼다
@@ -1235,6 +1306,42 @@ void main() {
     return out;
   }
 
+  // 옆벽에 거는 공간 (전망창): 양옆 기둥으로 짠 무리를 가운데 그림에서 갈라, 가운데 그림과 그 왼쪽 기둥은 오른쪽 벽에, 오른쪽 기둥은 왼쪽 벽에 건다.
+  // 벽마다 화면에 보이는 길이 안에 (왼쪽 벽은 아이콘 자리를 빼고) 가운데 맞춰 놓고, 넘치면 그 무리만 줄인다.
+  // 옆벽의 액자 좌표 u: 그 벽을 마주 본 사람의 오른쪽이 + (오른쪽 벽 u = z, 왼쪽 벽 u = −z)
+  function toSides(lay, sp, L, W, dpr, wallOf) {
+    const zAt = (lim) => L.uDist - L.uF * sp.side / (W / 2 - lim);          // 옆벽이 화면 끝에서 lim px 안쪽에 오는 깊이
+    const spanR = [.35, Math.min(zAt(30 * dpr), L.uDist - 1.5)], spanL = [.35, Math.min(zAt((EX.icons + 30) * dpr), L.uDist - 1.5)];
+    const mx = (lay.main[0] + lay.main[2]) / 2, A = [['main', lay.main]], B = [];
+    for (const [id, q] of Object.entries(lay.items)) ((q.rect[0] + q.rect[2]) / 2 < mx ? A : B).push([id, q.rect]);
+    const out = {};
+    const put = (grp, span, w) => {
+      if (!grp.length) return;
+      const x0 = Math.min(...grp.map(([, r]) => r[0])), x1 = Math.max(...grp.map(([, r]) => r[2]));
+      const y0 = Math.min(...grp.map(([, r]) => r[1])), y1 = Math.max(...grp.map(([, r]) => r[3]));
+      const k = Math.min(1, (span[1] - span[0]) / (x1 - x0)), hw = (x1 - x0) * k / 2, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+      // 화면에 보이는 벽 (모서리 ~ 화면 끝) 의 가운데에 무리가 비쳐 보이게: 무리 양끝이 화면에 비친 자리의 가운데를 맞춘다 (가까운 쪽이 커 보이므로 m 로 가운데가 아니다)
+      const sx = (z) => L.uF * sp.side / (L.uDist - z), lim = w === 2 ? 30 * dpr : (EX.icons + 30) * dpr, mid = (sx(0) + W / 2 - lim) / 2;
+      let lo = span[0] + hw, hi = Math.max(lo, span[1] - hw);
+      for (let t = 0; t < 30; t++) { const zc = (lo + hi) / 2; if ((sx(zc - hw) + sx(zc + hw)) / 2 < mid) lo = zc; else hi = zc; }
+      const uc = (w === 2 ? 1 : -1) * (lo + hi) / 2;
+      for (const [id, r] of grp) { out[id] = [uc + (r[0] - cx) * k, cy + (r[1] - cy) * k, uc + (r[2] - cx) * k, cy + (r[3] - cy) * k]; wallOf[id] = w; }
+    };
+    const wid = (g) => (g.length ? Math.max(...g.map(([, r]) => r[2])) - Math.min(...g.map(([, r]) => r[0])) : 0);
+    const len = (sp2) => sp2[1] - sp2[0];
+    if (!B.length || len(spanL) >= .75 * wid(B)) { put(A, spanR, 2); put(B, spanL, 1); }
+    else if (len(spanR) >= .7 * wid([...A, ...B])) put([...A, ...B], spanR, 2);   // 왼쪽 벽이 아이콘 자리에 거의 가리는 화면: 모두 오른쪽 벽에
+    else { put(A, spanR, 2); if (len(spanL) > .2) put(B, spanL, 1); else put([...A, ...B], spanR, 2); }   // 그래도 좁으면 (5:4·4:3) 다른 쪽 기둥을 줄여 건다 — 위젯(할 일 판)을 빼먹지 않게
+    return { ...lay, main: out.main, items: Object.fromEntries(Object.entries(lay.items).filter(([id]) => out[id]).map(([id, q]) => [id, { ...q, rect: out[id] }])) };
+  }
+  // 액자 좌표 (u, y) 의 세상 자리, 벽: 0 뒤 · 1 왼쪽 · 2 오른쪽
+  const worldOf = (u, y, w) => { const sd = ROOM.find('space', sel.space).side || 0; return w === 1 ? [-sd, y, -u] : w === 2 ? [sd, y, u] : [u, y, 0]; };
+  // 액자 가운데를 조명이 겨눌 자리로: 뒤 벽은 [x, y], 옆벽은 [x, y, z, nx, nz] (gallery-room.js 의 lightU)
+  const atOf = (sl) => {
+    const w = sl.dl?.[2] || 0, u = (sl.obj[0] + sl.obj[2]) / 2, y = (sl.obj[1] + sl.obj[3]) / 2;
+    return w ? [...worldOf(u, y, w), w === 1 ? 1 : -1, 0] : [u, y];
+  };
+
   // 액자 자리 (m) 와 화면 자리. 가운데 그림이 없으면 빈 벽에 그만한 자리를 두고 둘레를 정한다
   async function geometry(W, H) {
     const L = view(W, H), S = L.uS, dpr = W / innerWidth, frames = await frameList();
@@ -1247,22 +1354,32 @@ void main() {
       const i2 = salonItems(frames, null), l2 = hangSalon(cover?.key || '', main, i2, L);
       if (placed(l2) > placed(lay)) { items = i2; lay = l2; }
     }
+    const sp = ROOM.find('space', sel.space), wallOf = {};      // 옆벽에 거는 공간: 무리를 둘로 갈라 두 옆벽에 (wallOf: 1 왼쪽 · 2 오른쪽)
+    if (lay && sp.hang === 'sides') lay = toSides(lay, sp, L, W, dpr, wallOf);
     // 화면 자리 (CSS px, 화면 왼쪽 위부터)
-    const css = (o) => { const x0 = (W / 2 + o[0] * S) / dpr, x1 = (W / 2 + o[2] * S) / dpr, y0 = (L.uYh - (o[3] - GT.eye) * S) / dpr, y1 = (L.uYh - (o[1] - GT.eye) * S) / dpr; return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; };
+    // 네 모서리를 화면에 비춘 것을 감싸는 네모 (옆벽은 사다리꼴이 된다)
+    const css = (o, w = 0) => {
+      const P = [[o[0], o[1]], [o[2], o[1]], [o[0], o[3]], [o[2], o[3]]].map(([u, y]) => { const [X, Y, Z] = worldOf(u, y, w), k = L.uF / (L.uDist - Z); return [(W / 2 + X * k) / dpr, (L.uYh - (Y - GT.eye) * k) / dpr]; });
+      const xs = P.map((p) => p[0]), ys = P.map((p) => p[1]), x0 = Math.min(...xs), y0 = Math.min(...ys);
+      return { x: x0, y: y0, w: Math.max(...xs) - x0, h: Math.max(...ys) - y0 };
+    };
+    const onWall = (o, w) => { if (o?.dl) o.dl = [o.dl[0], o.dl[1], w]; return o; };
     const slot = {}, ids = [];
     let M = null;
     if (lay) {
-      M = mf ? placeIn(mf, lay.main, S) : { obj: lay.main };
+      M = mf ? onWall(placeIn(mf, lay.main, S), wallOf.main || 0) : { obj: lay.main };
+      M.css = css(lay.main, wallOf.main || 0);
       for (const it of items) {
         const q = lay.items[it.id];
         if (!q) continue;
         const fr = frames.find((f) => f.file === q.opt.file);
         if (it.c && it.c.frame !== fr) Object.assign(it.c, { frame: fr, crop: fit(it.c.box, it.c.r, fr) });   // 둘레 그림은 이 액자 안쪽 비율로 그린다
-        slot[it.id] = Object.assign(placeIn(fr, q.rect, S), { id: it.id, kind: it.kind, fr, c: it.c || null, on: isHung(it.id), css: css(q.rect) });
+        slot[it.id] = Object.assign(onWall(placeIn(fr, q.rect, S), wallOf[it.id] || 0), { id: it.id, kind: it.kind, fr, c: it.c || null, on: isHung(it.id), css: css(q.rect, wallOf[it.id] || 0) });
         ids.push(it.id);
       }
     } else if (mf) M = placeFr(mf, mpp, 0, GT.hang, S);       // 둘레를 걸 자리가 없으면 가운데 그림만 예전 자리에
-    const mainAt = M ? [(M.obj[0] + M.obj[2]) / 2, (M.obj[1] + M.obj[3]) / 2] : [0, GT.hang];
+    if (M && !M.css) M.css = css(M.obj);
+    const mainAt = M?.dl ? atOf(M) : M ? [(M.obj[0] + M.obj[2]) / 2, (M.obj[1] + M.obj[3]) / 2] : [0, GT.hang];
     return { L, S, dpr, M, slot, ids, mainAt };
   }
 
@@ -1440,9 +1557,9 @@ void main() {
   async function hangList(G) {
     const { S, slot, M } = G, list = [];
     const Nm = cover ? cover.frame.w : 1000;                              // 흐린 조회의 기준: 가운데 액자 사진이 화면 1px 에 담는 화소
-    const Rm = Nm / (((M?.obj[2] ?? .78) - (M?.obj[0] ?? -.78)) * S);
-    const px = (o, ar) => { const fw = (o[2] - o[0]) * S, fh = (o[3] - o[1]) * S; return [fw, fh, (ar[2] - ar[0]) * fw, (ar[3] - ar[1]) * fh]; };
-    if (cover && art && frameTex && M?.artR) list.push({ obj: M.obj, artR: M.artR, dl: M.dl, px: px(M.obj, M.artR), lay: [-1, 0, .001], fr: frameTex, art: art.tex, pic: 1 });
+    const dpr = G.dpr, Rm = Nm / (M?.css ? M.css.w * dpr : 1.56 * S);
+    const px = (sl, ar) => { const fw = sl.css.w * dpr, fh = sl.css.h * dpr; return [fw, fh, (ar[2] - ar[0]) * fw, (ar[3] - ar[1]) * fh]; };   // 화면에 비친 크기 (옆벽은 줄어든 만큼)
+    if (cover && art && frameTex && M?.artR) list.push({ obj: M.obj, artR: M.artR, dl: M.dl, px: px(M, M.artR), lay: [-1, 0, .001], fr: frameTex, art: art.tex, pic: 1 });
     let k = 0;
     for (const id of G.ids) {
       const sl = slot[id];
@@ -1451,7 +1568,7 @@ void main() {
       if (!a) continue;
       toLayer(frArr, k, await frameTexOf(sl.fr.file));
       toLayer(artArr, k, a);
-      const q = px(sl.obj, sl.artR);
+      const q = px(sl, sl.artR);
       list.push({ obj: sl.obj, artR: sl.artR, dl: sl.dl, px: q, lay: [k, Math.log2(LAYER / Math.sqrt(q[0] * q[1]) / Rm), Nm / (1000 * LAYER)], pic: sl.kind === 'text' ? 0 : 1 });
       k++;
     }
@@ -1568,7 +1685,7 @@ void main() {
       await prepAround();
       const G = await geometry(W, H);
       paintRecent(G);
-      G.lamps = G.ids.map((id) => G.slot[id]).filter((sl) => sl.on).map((sl) => [(sl.obj[0] + sl.obj[2]) / 2, (sl.obj[1] + sl.obj[3]) / 2]);
+      G.lamps = G.ids.map((id) => G.slot[id]).filter((sl) => sl.on).map(atOf);
       const list = await hangList(G);
       show(room(W, H, ROOM.dimmed(sel, lit), G, list));
       sendFrames(G);

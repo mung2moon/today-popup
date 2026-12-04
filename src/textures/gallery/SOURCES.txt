@@ -13,6 +13,13 @@ sky-dusk.jpg                Poly Haven venice_sunset (Greg Zaal) — 베네치�
 sky-night.jpg               Poly Haven st_peters_square_night (Andreas Mischok) — 바티칸 성 베드로 광장
 sky-*-fill.jpg, -mask.jpg   위 사진에서 만든 것: 나무·땅을 하늘 색으로 메운 판, 가림판 (R 하늘, G 흔들릴 잎) — 창밖을 움직이는 데 쓴다
 
+전망창 (2층 방) 창밖 — 높은 곳에서 찍은 사진 (`python tools/make_gallery_assets.py hi`, 같은 띠·크기)
+sky-hi-dawn.jpg             Poly Haven treetop_balcony — 나무 위 테라스에서 내려다본 숲 골짜기, 해 뜰 녘
+sky-hi-day.jpg              Poly Haven illovo_beach_balcony — 해변 아파트 발코니에서 본 바다
+sky-hi-dusk.jpg             Poly Haven sunset_jhbcentral — 요하네스버그 도심 옥상의 노을
+sky-hi-night.jpg            Poly Haven qwantani_night — 언덕 위에서 본 호수와 은하수
+sky-hi-*-fill.jpg, -mask.jpg  위와 같은 방식
+
 frames/ — The Metropolitan Museum of Art, Open Access (CC0). 흑백 사진은 금박/흑단 색으로 옮겼고, -w 판은 장식 띠를 이어 붙여 넓힌 것
 459507   Frame, ca. 1680–1700 — Robert Lehman Collection  https://www.metmuseum.org/art/collection/search/459507
 189531   Frame, 17th–18th century — European Sculpture and Decorative Arts  https://www.metmuseum.org/art/collection/search/189531

@@ -161,6 +161,8 @@ window.GALLERY_ROOM = (() => {
   //  open: 뒤 벽의 문·창 [x0, y0, x1, y1, 종류(1 문 · 2 창 · 3 유리 없이 트인 곳), 아치] 둘까지 (0 번이 왼쪽. 문이 하나면 1 번에)
   //  sides: 옆벽 [왼쪽, 오른쪽] 에 되풀이되는 문·창 [첫 가운데 z, 폭, 아래, 위, 종류, 아치, 간격] (없으면 null)
   //  skylight: 천창 [반폭 x, z0, z1, 밝기]
+  //  open 의 7·8 번째 값: 창 칸의 폭·높이 (m. 없으면 50·62cm 칸). 폭이 음수면 짙은 금속 멀리언의 통유리 (가로 살·칠한 문틀 없이, 칸 폭은 그 절댓값)
+  //  hang: 'sides' 면 그림을 뒤 벽 대신 두 옆벽에 건다 (가운데 그림과 그 한쪽 기둥은 오른쪽 벽, 다른 쪽 기둥은 왼쪽 벽). brick: 옆벽을 흰 칠 벽돌로
   const space = [
     { id: 'wall', name: '벽' },
     { id: 'room', name: '방', side: 4.9, ceil: 4.7 },
@@ -170,6 +172,11 @@ window.GALLERY_ROOM = (() => {
     { id: 'corridor', name: '복도', side: 3.1, ceil: 4.6, thick: .5, half: 2.75, sides: [[1.3, 1.3, .7, 3.4, 2, 1, 2.3], [2.4, 1.2, 0, 2.6, 1, 0, 3.6]] },
     { id: 'cloister', name: '회랑', side: 3.1, ceil: 4.6, thick: .6, half: 2.75, sides: [[1.55, 1.9, 0, 3.7, 3, 1, 2.6], null] },   // 왼쪽이 바깥으로 트인 아치 (종류 3: 유리 없는 창)
     { id: 'skylit', name: '천창', side: 4.9, ceil: 4.9, skylight: [3.2, .8, 6.4, .4] },
+    // 2026-12-02 '창밖의 풍경이 메인이 되는 공간' (사용자가 보낸 미술관 사진: 뒤 벽 전체가 바닥부터의 통유리, 그림은 흰 칠 벽돌 옆벽에).
+    //  2층 방: 창밖에 마당을 깔지 않고, 땅은 그만큼 아래에 있는 것으로 (lift: 0 이 아니면 마당 없음. 1 보다 작으면 내려다보는 각을 줄인다 — 위아래 배율이 꺾여 1 로 둠, 비평 1바퀴), hi: 높은 곳에서 찍은 사진 (SKY_HI),
+    //  portal: 큰 유리벽으로 드는 하늘빛을 이만큼 세게 (빛이 닿지 않는 쪽도 너무 어둡지 않게)
+    //  뒤 벽은 옆벽에서 옆벽까지 유리 일곱 칸 (짙은 금속 멀리언), 유리 위 3.5m 부터는 벽이라 붓글씨가 거기 든다
+    { id: 'vista', name: '전망창', side: 3.0, ceil: 4.7, thick: .16, hang: 'sides', brick: 1, hi: 1, lift: 1, portal: 2.2, open: [null, [-3.0, .05, 3.0, 3.5, 2, 0, -.86, 9]] },
   ];
   // 창밖 하늘. auto: 창빛 조명이면 그 빛에 맞는 하늘, 전등이면 지금 시각의 하늘
   const sky = [
@@ -193,6 +200,17 @@ window.GALLERY_ROOM = (() => {
     dusk: { e: [3, 1.8, 1.3], pano: 'sky-dusk', k: [.6, .41, .33], rot: -.09, zoom: 2.2, anim: [5, 50, .08, 0] },
     night: { e: [.06, .09, .2], pano: 'sky-night', k: [.11, .14, .23], rot: -.01, zoom: 2.4, anim: [1.2, 60, .05, 1] },
   };
+  // 전망창 (2층의 통유리 방) 창밖: 높은 곳에서 찍은 사진 (2026-12-02 '박물관이 2층에 있다는 컨셉으로, 랜드마크보다 나무·도시·바다').
+  //  dawn 나무 위 테라스에서 내려다본 숲 골짜기와 해 뜰 녘, day 해변 아파트 발코니에서 본 바다, dusk 요하네스버그 도심 옥상의 노을, night 언덕 위에서 본 호수와 은하수.
+  //  창이 커서 넓혀 보기를 줄였다 (2.4 → 1.25)
+  const SKY_HI = {
+    // 창밖이 이 방의 주인공: 유리 너머가 옆벽보다 밝게 (작은 창 공간의 k .6 을 물려받으면 역광 통유리가 벽보다 어둡다 — 비평 1바퀴)
+    dawn: { ...SKY.dawn, pano: 'sky-hi-dawn', k: [2.0, 1.75, 1.5], rot: .09, zoom: 1.25, anim: [5, 46, .08, 0] },     // 숲 골짜기, 지평선에 해 뜰 녘 빛
+    day: { ...SKY.day, pano: 'sky-hi-day', k: [1.6, 1.62, 1.65], rot: .3, zoom: 1.25, anim: [6, 40, .1, 0] },       // 바다, 높이 뜬 해 (u .59 의 발코니를 피해 .8 가운데)
+    dusk: { ...SKY.dusk, pano: 'sky-hi-dusk', k: [2.0, 1.7, 1.6], rot: -.12, zoom: 1.25, anim: [5, 50, 0, 0] },
+    night: { ...SKY.night, pano: 'sky-hi-night', k: [.3, .32, .4], rot: -.4, zoom: 1.25, yoff: .12, anim: [1.2, 60, .03, 1] },
+  };
+  const skyOf = (sel) => (find('space', sel.space).hi ? SKY_HI : SKY)[skyId(sel)];
   const SKY_OF_LIGHT = { dusk: 'dusk', arch: 'dusk', blinds: 'dusk', morning: 'dawn', leaf: 'day', glass: 'day', moon: 'night' };
   // 그림 앞의 벤치, 창빛이 공기에 걸려 보이는 빛줄기
   const bench = [{ id: 'off', name: '없음' }, { id: 'on', name: '벤치' }];
@@ -260,30 +278,37 @@ window.GALLERY_ROOM = (() => {
   // 공간을 셰이더에 넣을 모양으로 (gallery.js 의 FS_ROOM). l: lamp(sel), lit: 재생 상태에 따른 밝기
   // 문 너머의 방은 벽 색을 조금 돌린 색으로 칠하고 (이어진 전시실마다 색이 다르듯), 이 방 조명과 같은 색의 빛을 켠다
   function spaceU(sel, l, lit) {
-    const sp = find('space', sel.space), k = SKY[skyId(sel)], z4 = [0, 0, 0, 0], c = paintRGB(sel), m = Math.max(...l.color);
+    const sp = find('space', sel.space), k = skyOf(sel), z4 = [0, 0, 0, 0], c = paintRGB(sel), m = Math.max(...l.color);
     const op = [0, 1].map((i) => sp.open?.[i]), sd = [0, 1].map((i) => sp.sides?.[i]);
     return {
       uRoom: [sp.side || 0, sp.ceil || 0, sp.thick || .45, sp.far || 8],
-      uOpA: { v: op.flatMap((o) => (o ? o.slice(0, 4) : z4)), n: 4 }, uOpB: { v: op.flatMap((o) => (o ? [o[4], o[5], 0, 0] : z4)), n: 4 },
+      uOpA: { v: op.flatMap((o) => (o ? o.slice(0, 4) : z4)), n: 4 }, uOpB: { v: op.flatMap((o) => (o ? [o[4], o[5], o[6] || 0, o[7] || 0] : z4)), n: 4 },
       uSdA: { v: sd.flatMap((o) => (o ? o.slice(0, 4) : z4)), n: 4 }, uSdB: { v: sd.flatMap((o) => (o ? [o[4], o[5], o[6], 0] : z4)), n: 4 },
       uSkyL: sp.skylight || z4,
-      uSkyE: k.e, uPanoK: k.k, uPanoRot: k.rot, uPanoZ: k.zoom || 1, uAnim: k.anim,
+      uSkyE: k.e, uPanoK: k.k, uPanoRot: k.rot, uPanoZ: k.zoom || 1, uPanoY: k.yoff || 0, uAnim: k.anim,
       uFarCol: [.55 * c[0] + .45 * c[1], .55 * c[1] + .45 * c[2], .55 * c[2] + .45 * c[0]].map((v) => v * 1.3),
       uFarLight: l.color.map((v) => (v / m) * 1.3 * (.5 + .5 * lit)),
       uGlass: [...op, ...sd].some((o) => o && o[4] === 2) ? 1 : 0,
-      uBench: sel.bench === 'on' ? 1 : 0, uHaze: sel.haze === 'on' ? 1 : 0,
+      uBench: sel.bench === 'on' ? 1 : 0, uHaze: sel.haze === 'on' ? 1 : 0, uBrick: sp.brick ? 1 : 0,
+      uLift: sp.lift || 0, uPortalK: sp.portal || 1,
     };
   }
 
   // 조명 값을 셰이더에 넣을 모양으로. lit: 재생 상태에 따른 밝기 (1 재생, 낮을수록 멈춤),
   // at: 가운데 그림의 가운데 [x, y] (m). 살롱식으로 걸면 가운데 그림도 옆으로 옮겨 가서 조명이 따라간다 (숫자 하나면 x 0 에 그 높이)
+  //  옆벽에 건 그림은 [x, y, z, nx, nz] (세상 자리와 벽이 보는 쪽): 조명이 그 벽 앞 천장에서 겨눈다
+  const aimAt = (l, a) => {                    // 겨눌 자리 → 조명 자리와 빛의 축
+    const [x, y, z = 0, nx = 0, nz = 1] = a, off = (l.lampH - y) * Math.tan(rad(l.aim)), lamp = [x + nx * off, l.lampH, z + nz * off];
+    return { lamp, axis: unit([x - lamp[0], y - lamp[1], z - lamp[2]]) };
+  };
   function lightU(l, lit, at, sel) {
-    const [hx, hy] = Array.isArray(at) ? at : [0, at];
+    const a = Array.isArray(at) ? at : [0, at], [hx, hy] = a, side = Math.abs(a[3] || 0) > .5;
     const u = { uKind: { int: l.kind }, uLight: l.color.map((v) => v * l.power * lit), uAmb: l.fill.map((v) => v * l.ambient * (.4 + .6 * lit)) };
     if (l.kind < 2) {
-      const z = (l.lampH - hy) * Math.tan(rad(l.aim)), ax = unit([0, hy - l.lampH, -z]);
-      Object.assign(u, { uLamp: [hx, l.lampH, z], uAxis: ax, uBeam: rad(l.beam), uFlag: rad(l.flag) });
-      if (l.row) Object.assign(u, { uRow: [l.row.gap, l.row.high, l.row.off], uRowX: hx, uRowCut: l.row.edge.map((d) => Math.cos(rad(d))).reverse(), uRowK: l.row.power / l.power });
+      const { lamp, axis } = aimAt(l, a);
+      Object.assign(u, { uLamp: lamp, uAxis: axis, uBeam: rad(l.beam), uFlag: rad(l.flag) });
+      if (side) Object.assign(u, { uFlag: rad(89), uRowK: 0 });   // 옆벽: 갓 가리개는 뒤 벽 기준이라 끄고, 뒤 벽을 따라 늘어선 줄 조명도 끈다
+      else if (l.row) Object.assign(u, { uRow: [l.row.gap, l.row.high, l.row.off], uRowX: hx, uRowCut: l.row.edge.map((d) => Math.cos(rad(d))).reverse(), uRowK: l.row.power / l.power });
       return u;
     }
     // 창: 벽의 점 (x, y) 에서 해 쪽으로 간 선이 창 벽 (x = X) 과 만나는 자리 (z, y). 벽에 떨어질 그림(patch)에서 거꾸로 창의 자리를 구한다
@@ -300,7 +325,7 @@ window.GALLERY_ROOM = (() => {
   //  뒤 벽의 창: 해가 벽 너머에 있어 빛이 바닥에 길게 눕는다 (창이 하나면 방 가운데 쪽으로). 창이 없는 공간이면 null (보이지 않는 창의 빛)
   function sunPath(l, sel, hx, hy) {
     const sp = find('space', sel.space), th = sp.thick || .45, s0 = unit(l.sun), e0 = Math.asin(s0[1]), sgn = Math.sign(s0[0]) || -1, aps = [];
-    for (const o of sp.open || []) if (o && o[4] >= 2) aps.push({ o, A: o.slice(0, 4), B: [0, 0, -th, o[5]], C: [0, 1, o[4], 0] });
+    for (const o of sp.open || []) if (o && o[4] >= 2) aps.push({ o, A: o.slice(0, 4), B: [0, 0, -th, o[5]], C: [0, 1, o[4], Math.abs(o[6] || 0)] });
     (sp.sides || []).forEach((o, i) => {
       if (!o || o[4] < 2) return;
       const sg = i ? 1 : -1;
@@ -345,8 +370,8 @@ window.GALLERY_ROOM = (() => {
   function lightX(l, at) {
     const n = l.kind < 2 ? Math.min(XMAX, at.length) : 0, lamp = [], axis = [];
     for (let i = 0; i < XMAX; i++) {
-      const [x, y] = at[i] || [0, 1.5], z = (l.lampH - y) * Math.tan(rad(l.aim));
-      lamp.push(x, l.lampH, z); axis.push(...unit([0, y - l.lampH, -z]));
+      const q = aimAt(l, at[i] || [0, 1.5]);
+      lamp.push(...q.lamp); axis.push(...q.axis);
     }
     return { uXLamp: { v: lamp, n: 3 }, uXAxis: { v: axis, n: 3 }, uXN: { int: n }, uXK: .3 * Math.sqrt(4 / Math.max(4, n)), uXBeam: rad(l.beam * 1.45) };
   }
@@ -422,13 +447,15 @@ vec3 paneReal(vec3 P) {
     if (m <= 0.0) continue;
     vec2 cid = vec2(0.0), cs = vec2(1.0);
     if (c.z < 2.5) {                                   // 유리창
-      m *= 1.0 - smoothstep(-e, e, openSd(qG, r, b.w, g) + 0.1);
+      m *= 1.0 - smoothstep(-e, e, openSd(qG, r, b.w, g) + (c.w > 0.0 ? 0.04 : 0.1));
       float wd = r.z - r.x, top = b.w > 0.5 && b.w < 1.5 ? r.w - 0.5 * wd : r.w;
-      float nx = max(2.0, floor(wd / 0.5 + 0.5)), ny = max(2.0, floor((top - r.y) / 0.62 + 0.5));
+      bool big = c.w > 0.0;                              // 통유리: 칸 폭 c.w, 가로 살 없이 (gallery.js 의 winSd 와 같게)
+      float nx = big ? max(1.0, floor(wd / c.w + 0.5)) : max(2.0, floor(wd / 0.5 + 0.5)), ny = big ? 1.0 : max(2.0, floor((top - r.y) / 0.62 + 0.5));
       cs = vec2(wd / nx, (top - r.y) / ny);
       vec2 cq = (qG - r.xy) / cs;
-      float dv = abs(fract(cq.x + 0.5) - 0.5) * cs.x, dh = qG.y < top + 0.02 ? abs(fract(cq.y + 0.5) - 0.5) * cs.y : 9.0;
-      m *= smoothstep(0.013 - e, 0.013 + e, min(dv, dh)) * 0.9;
+      float dv = abs(fract(cq.x + 0.5) - 0.5) * cs.x, dh = !big && qG.y < top + 0.02 ? abs(fract(cq.y + 0.5) - 0.5) * cs.y : 9.0;
+      float mw = big ? 0.02 : 0.013;                    // 통유리 멀리언 앞면 4cm
+      m *= smoothstep(mw - e, mw + e, min(dv, dh)) * 0.9;
       cid = floor(cq);
     } else if (c.z > 3.5) {                            // 천창
       vec2 gq = (qG - r.xy) / 1.06, f = abs(fract(gq) - 0.5);
@@ -484,6 +511,6 @@ vec3 lightAt(vec3 P, out vec3 L) {
 }
 `;
 
-  const panoOf = (sel) => SKY[skyId(sel)].pano;
+  const panoOf = (sel) => skyOf(sel).pano;
   return { ...parts, parts, find, pick, panoOf, lamp, SLIDE, pct2, dimmed, paintRGB, lightWall, lightU, lightX, skyId, spaceU, glsl, PIN_MAX };
 })();

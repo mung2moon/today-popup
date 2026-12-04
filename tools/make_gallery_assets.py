@@ -5,7 +5,7 @@
 # - 액자: 메트로폴리탄 미술관 Open Access(CC0)의 실제 옛 액자 사진. 배경과 안쪽을 오려 내고,
 #   흑백 사진은 밝기를 금박(또는 흑단) 색으로 옮긴다. 사진의 조명 기울기는 걷어 낸다 (배경이 위에서 다시 비춘다).
 #   흔한 커버 비율(1:1, 3:2, 16:9)은 같은 액자의 장식 띠를 한 주기씩 이어 붙여 넓힌 판을 따로 만든다
-import io, json, os, urllib.request
+import sys, io, json, os, urllib.request
 import numpy as np
 from PIL import Image, ImageFilter
 from scipy import ndimage as ndi
@@ -386,6 +386,8 @@ def frames():
 # 8192×2048 JPEG 로. 화면에서 1.5배 남짓 늘어나 보인다 (2K 전체는 6배). 방의 빛 단위로 바꾸는 배율은 gallery-room.js 의 SKY 에 (k)
 # 유명한 곳으로 (2026-11-25): 새벽 베네치아 산마르코 소광장의 해돋이, 낮 로마 콜로세움, 노을 베네치아 석호의 해넘이, 밤 바티칸 성 베드로 광장
 PANOS = {'dawn': 'venice_sunrise', 'day': 'colosseum', 'dusk': 'venice_sunset', 'night': 'st_peters_square_night'}
+# 전망창(2층의 통유리 방) 창밖: 높은 곳에서 찍은 나무·바다·도시·밤 호수 (2026-12-02 사용자 허락을 받아 받음). sky-hi-<이름>.jpg
+PANOS_HI = {'dawn': 'treetop_balcony', 'day': 'illovo_beach_balcony', 'dusk': 'sunset_jhbcentral', 'night': 'qwantani_night'}
 PANO_BAND = (55, -35)   # 위·아래 끝 (도)
 
 def pano_layers(band):
@@ -420,24 +422,26 @@ def pano_layers(band):
     u8 = lambda a: Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype(np.uint8))
     return u8(fill), u8(mask)
 
-def panoramas():
+def panoramas(panos=None, prefix='sky'):
     Image.MAX_IMAGE_PIXELS = None
-    for name, asset in PANOS.items():
+    for name, asset in (panos or PANOS).items():
         f = json.loads(get(f'https://api.polyhaven.com/files/{asset}'))['tonemapped']
         im = Image.open(cached(f'{asset}_tonemapped.jpg', f['url'])).convert('RGB')
         w, h = im.size
         y0, y1 = round(h * (90 - PANO_BAND[0]) / 180), round(h * (90 - PANO_BAND[1]) / 180)
         band = im.crop((0, y0, w, y1)).resize((8192, 2048), Image.LANCZOS)
-        band.save(os.path.join(ROOT, f'sky-{name}.jpg'), quality=86, optimize=True)
+        band.save(os.path.join(ROOT, f'{prefix}-{name}.jpg'), quality=86, optimize=True)
         fill, mask = pano_layers(band.resize((4096, 1024), Image.LANCZOS))
-        fill.save(os.path.join(ROOT, f'sky-{name}-fill.jpg'), quality=86, optimize=True)
-        mask.save(os.path.join(ROOT, f'sky-{name}-mask.jpg'), quality=90, optimize=True)
+        fill.save(os.path.join(ROOT, f'{prefix}-{name}-fill.jpg'), quality=86, optimize=True)
+        mask.save(os.path.join(ROOT, f'{prefix}-{name}-mask.jpg'), quality=90, optimize=True)
         sky = np.asarray(band.crop((0, 0, 8192, round(2048 * 50 / 90))), np.float32) / 255   # 하늘 띠 (5° 위까지)
         lum = (sky ** 2.2) @ np.array([.2126, .7152, .0722], np.float32)
         print(name, 'median sky lin', round(float(np.median(lum)), 4))
 
 if __name__ == '__main__':
     os.makedirs(ROOT, exist_ok=True)
+    if sys.argv[1:] == ['hi']:                 # 전망창 창밖만 다시: python tools/make_gallery_assets.py hi
+        panoramas(PANOS_HI, 'sky-hi'); sys.exit()
     textures()
     materials()
     frames()
