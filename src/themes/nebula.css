@@ -1,0 +1,19 @@
+/*
+ * NEBULA: Webb 망원경의 성운 사진이 천천히 흐르는 배경 (배경은 wall 의 nebula.js). 배경만 쓰는 테마 — Satellite 와 같은 짜임.
+ * 판·날개·더 보기·숨기기 손잡이를 모두 감추고, 설정은 화면 오른쪽 위 구석 손잡이(corner.html)로 열고,
+ * 닫으면 창이 다시 사라진다 (app.js WALL_ONLY).
+ */
+[data-theme="nebula"] { background: transparent; }
+[data-theme="nebula"] body { background: transparent; }
+
+[data-theme="nebula"] .stage { width: 800px; }
+[data-theme="nebula"] .panel-wrap { height: 150px; transform: none !important; opacity: 1 !important; transition: none !important; }
+[data-theme="nebula"] .panel,
+[data-theme="nebula"] .wing,
+[data-theme="nebula"] .handle-row,
+[data-theme="nebula"] .totop,
+[data-theme="nebula"] .more,
+[data-theme="nebula"] .hotzone,
+[data-theme="nebula"] .tuck:not(.gear) { display: none !important; }
+[data-theme="nebula"] .tuck.gear { opacity: 0 !important; pointer-events: none; }   /* 설정 서랍이 나오는 자리로만 쓴다 */
+[data-theme="nebula"] .settings { color-scheme: dark; }

@@ -1,0 +1,7 @@
+Nebula 테마 배경 사진 (2026-12-01 추가)
+
+cliffs.jpg — "Cosmic Cliffs" in the Carina Nebula (NGC 3324), James Webb Space Telescope NIRCam
+  받은 곳: NASA Scientific Visualization Studio, https://svs.gsfc.nasa.gov/31285/
+  받은 파일: eta-carina-cliffs-webb-STScI-01G8GX1KMWX2XA4PK2EWM7KE3R-hw_resolution.png (3840x2224, 10.2 MB)
+  바꾼 것: PNG → JPEG (화질 92). 크기·색은 그대로
+  출처 표기: NASA, ESA, CSA, STScI

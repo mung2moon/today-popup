@@ -17,6 +17,11 @@ if (tauri) {
   tauri.event.listen('wall-visible', (e) => document.body.classList.toggle('paused', !e.payload));
   tauri.event.listen('wall-battery', (e) => document.body.classList.toggle('battery', e.payload));
   tauri.event.emit('wall-ready');               // 늦게 떴으면 지금 상태를 다시 받는다
+  // 배터리인지는 브라우저에도 묻는다: 위 알림은 바뀔 때만 와서, 이 창이 늦게 뜨면 처음 상태를 놓친다 (Satellite 절전 '배터리일 때'가 안 켜졌다)
+  navigator.getBattery?.().then((bt) => {
+    const set = () => document.body.classList.toggle('battery', !bt.charging);
+    set(); bt.addEventListener('chargingchange', set);
+  }).catch(() => {});
 } else {
   const q = new URLSearchParams(location.search);
   apply({ theme: q.get('theme') || 'court', open: q.get('open') !== '0' });

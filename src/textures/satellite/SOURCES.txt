@@ -7,3 +7,27 @@ earth.jpg      — "Whole world - land and oceans 12000" (Blue Marble), NASA/God
   은하수 (sky_gaia1): "Deep Star Maps 2020 – Milkyway 2020 64k gal", NASA/Goddard SVS (Ernie Wright 외), Gaia DR2 자료 ESA/Gaia/DPAC 포함 — 출처 표기 조건
   먼 은하들 (sky_m87): "Hubble Ultra Deep Field 2014 (HS201427a)", NASA, ESA, H. Teplitz·M. Rafelski 외 — 퍼블릭 도메인
   M87 제트, 짝별, 가까운 별은 셰이더로 그림. blackhole.webp 는 더 쓰지 않음 (셰이더 블랙홀로 바뀜)
+
+앞쪽 고해상도 조각 (skyhi_gaia1.jpg, 8192x4096, 경도 +-100 / 위도 +-50) - 2026-12-01 추가
+  "Deep Star Maps 2020 - milkyway_2020_16k_gal.exr" (16384x8192), NASA/Goddard Space Flight Center Scientific Visualization Studio,
+  Gaia DR2: ESA/Gaia/DPAC. https://svs.gsfc.nasa.gov/4851/ 에서 받아 tools/exr_cache.py + tools/make_skyhi.py 로 만듦
+  (sky_gaia1.jpg 와 자리를 맞추려 가로로 약 18도 밀고, 색 곡선도 그 사진에 맞춤. 출처 표기 조건)
+
+지구·토성 고리 (2026-12-01 추가). 모두 NASA 자료, assets.science.nasa.gov 에서 받음
+  earth_6k.jpg (6144x3072)    - Blue Marble Next Generation w/ Topography and Bathymetry, July 2004
+                                (world.topo.bathy.200407.3x21600x10800.jpg). NASA Earth Observatory / Reto Stockli. 크기만 줄임
+  earth_night.jpg (4096x2048) - Black Marble 2016 (BlackMarble_2016_3km.jpg). NASA Earth Observatory / Joshua Stevens, Suomi NPP VIIRS 자료 (Miguel Roman, NASA GSFC).
+                                짙은 남색 바탕을 빼고 불빛의 밝기만 남김 (흑백)
+  ring_profile.png (8192x1)   - 카시니가 고리를 가로질러 찍은 두 장에서 뽑은 반지름 방향 곡선 (tools/make_ring_profile.py):
+                                PIA11142 'A Full Sweep of Saturn's Rings' (햇빛 받은 면, 색) + PIA08389 'Expanse of Ice' (받지 않은 면, 불투명도 어림).
+                                NASA/JPL/Space Science Institute. 가로 = 반지름 73,000~142,000 km
+  구름·중성자별은 사진 없이 셰이더로 그림. neutron.jpg 는 더 쓰지 않음 (3D 로 바뀜)
+
+토성 몸통 (2026-12-02 추가)
+  saturn.jpg (4096x2048)      - "8k_saturn.jpg", Solar System Scope (https://www.solarsystemscope.com/textures/), CC BY 4.0 - 출처 표기 조건.
+                                NASA 자료(카시니 등)를 바탕으로 만든 줄무늬 지도. 받은 그대로 씀
+
+지구 고화질 (2026-12-02 추가). 위와 같은 NASA 원본 두 개를 다시 받아 tools/make_earth_hi.py 로 만듦
+  earth_16k.bc1 (16384x8192)  - 낮 지도. Blue Marble Next Generation (world.topo.bathy.200407.3x21600x10800.jpg) 를 줄여
+                                GPU 압축 형식(BC1)과 밉맵으로 담음. 해상도 '높음' 이상에서 씀 (지원하지 않는 PC 는 earth_6k.jpg)
+  earth_night.jpg (8192x4096) - 밤 불빛을 두 배 크기로 다시 만듦 (가공 방법은 그대로)

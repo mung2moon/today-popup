@@ -47,7 +47,22 @@
     return [a[0] - o[0], a[1] - o[1], b[0] - o[0], b[1] - o[1], o[0], o[1]];
   }
   const layer = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return [c, c.getContext('2d')]; };
-  const free = (...cs) => cs.forEach((c) => { c.width = c.height = 0; });     // 큰 캔버스는 다 쓰면 바로 메모리를 돌려준다
+  const free = (...cs) => cs.forEach((c) => { c.close ? c.close() : (c.width = c.height = 0); });     // 큰 캔버스는 다 쓰면 바로 메모리를 돌려준다 (보관해 둔 바닥은 ImageBitmap)
+  // 바닥 그림 보관 (IndexedDB 에 PNG 한 장): 바닥을 새로 만들면 화면이 1초쯤 멈추므로, 한 번 만든 것을 두었다가 다음에는 읽기만 한다
+  const GROUND_VER = 1;              // 바닥 그리는 법을 바꾸면 올린다 (예전 보관본을 버린다)
+  const cache = (mode, fn) => new Promise((ok) => {
+    try {
+      const r = indexedDB.open('court-cache', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('kv');
+      r.onerror = () => ok(null);
+      r.onsuccess = () => {
+        const tx = r.result.transaction('kv', mode), q = fn(tx.objectStore('kv'));
+        tx.oncomplete = () => { r.result.close(); ok(q?.result ?? null); };
+        tx.onerror = tx.onabort = () => { r.result.close(); ok(null); };
+      };
+    } catch { ok(null); }
+  });
+  const tick = () => new Promise((r) => setTimeout(r));   // 무거운 단계 사이에 화면이 한 번 그려질 틈
   function noise(w, h, lo, hi) {
     const c = document.createElement('canvas'); c.width = w; c.height = h;
     const x = c.getContext('2d'), d = x.createImageData(w, h);
@@ -196,7 +211,7 @@
   }
 
   // --- 한 장 그리기 ----------------------------------------------------------------------------
-  function render(now) {
+  async function render(now) {   // 무거운 단계 사이마다 한 번씩 쉬어(tick) 화면이 길게 멈추지 않게 한다
     const sun = courtSun(now), { dayK, golden } = sun, nightK = 1 - dayK, dev = sun.dev * CT.sweep / 55;
     HM = CT.digitH; DEPTH = CT.digitDepth;
     // 해 그림자는 해가 낮아질수록(아침·늦은 오후) 길어지고, 일몰 직전까지 진하게 남는다. 조명 그림자는 해 그림자가 거의 사라진 뒤에 나타난다
@@ -228,6 +243,7 @@
     ctx.drawImage(ground, 0, 0);
     drawProps(ctx, dayK > .5 ? [-sx, -sy] : [0, -1]);
 
+    await tick();
     // 2) 그림자: 한 장에 모아 그린 뒤(겹친 곳이 두 번 어두워지지 않게) 곱하기로 얹는다
     let off;   // (x, y, 높이) → 그 점의 그림자가 바닥에서 밀려나는 양
     const shadow = (mapFor, color, alpha, blur) => {
@@ -302,6 +318,7 @@
       free(ac);
     }
 
+    await tick();
     // 4) 네트: 위에서 보면 그물 띠 + 흰 띠. 그물은 바람에 살짝 처지고(좌우 몇 cm), 흰 띠는 군데군데 바래고, 가운데 끈과 둥근 기둥 머리
     const ny = CH / 2 + .9, sag = (y) => (1 - (y / ny) ** 2) * (.018 + .02 * sin(y * .8 + 1.3) + .008 * sin(y * 2.7 + .4));
     const tapeZ = (y) => mix(.914, 1.07, (y / ny) ** 2);
@@ -353,8 +370,22 @@
       d.fillStyle = fg; d.fillText(g.ch, 0, -g.desc);
     }
     d.setTransform(1, 0, 0, 1, 0, 0);
+    await tick();
     // 미장 벽 결 + 고운 알갱이. 겹치기 모드는 빈 곳에도 칠하므로 글자 모양으로 다시 오린다
-    const [mc, mk] = layer(); mk.drawImage(dc, 0, 0);
+    // 결을 입히는 일은 숫자가 있는 네모 안에서만 한다 (화면 전체에 겹치기 칠을 하면 1분마다 0.7초쯤 멈춘다. 네모 밖은 어차피 다시 오려 내 비는 곳)
+    let bx0 = W, by0 = H, bx1 = 0, by1 = 0;
+    for (const g of glyphs) for (const t of [0, 1]) {
+      const M = affine((a, b) => [...at(g, a * m, DEPTH * t), -b * m]);
+      for (const a of [-cap * .2, g.w + cap * .2]) for (const b of [-(cap * 1.3 + g.desc), cap * .2]) {
+        const x = M[0] * a + M[2] * b + M[4], y = M[1] * a + M[3] * b + M[5];
+        bx0 = Math.min(bx0, x); bx1 = Math.max(bx1, x); by0 = Math.min(by0, y); by1 = Math.max(by1, y);
+      }
+    }
+    const padB = 24 * DPR;
+    bx0 = Math.max(0, Math.floor(bx0 - padB)); by0 = Math.max(0, Math.floor(by0 - padB));
+    const bw = Math.max(1, Math.min(W, Math.ceil(bx1 + padB)) - bx0), bh = Math.max(1, Math.min(H, Math.ceil(by1 + padB)) - by0);
+    const [mc, mk] = layer(); mk.drawImage(dc, bx0, by0, bw, bh, bx0, by0, bw, bh);
+    d.save(); d.beginPath(); d.rect(bx0, by0, bw, bh); d.clip();
     if (TEX.stone) {
       const p = d.createPattern(TEX.stone, 'repeat'); p.setTransform(new DOMMatrix().scale(3 * S / TEX.stone.width));
       d.globalCompositeOperation = 'overlay'; d.globalAlpha = .9; d.fillStyle = p; d.fillRect(0, 0, W, H);
@@ -367,6 +398,7 @@
     d.globalAlpha = 1; d.globalCompositeOperation = 'destination-in'; d.drawImage(mc, 0, 0);
     d.globalCompositeOperation = 'destination-out'; d.fillStyle = d.createPattern(chipTile, 'repeat'); d.fillRect(0, 0, W, H);
     d.globalCompositeOperation = 'source-over';
+    d.restore();
     free(mc);
     ctx.filter = `blur(${.45 * DPR}px)`; ctx.drawImage(dc, 0, 0); ctx.filter = 'none';   // 사진 속 물체처럼 가장자리가 아주 살짝 무르게
     if (nightK > 0) {   // 조명을 받은 숫자 얼굴이 렌즈에서 살짝 번진다
@@ -375,6 +407,7 @@
     }
     free(dc);
 
+    await tick();
     // 6) 렌즈: 옅은 빛 기운(공기)을 얹어 부드럽게 + 가장자리는 살짝만 어둡게 + 고운 필름 결
     ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = 1;
     ctx.fillStyle = dayK > .5 ? `rgba(255,236,214,${CT.haze})` : `rgba(200,180,230,${CT.haze * .85})`; ctx.fillRect(0, 0, W, H);
@@ -384,7 +417,9 @@
     ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = CT.grain; ctx.fillStyle = ctx.createPattern(grainTile, 'repeat'); ctx.fillRect(0, 0, W, H);
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     // 채도: 낮은 조금, 밤(늘 황혼)은 더 많이 올린다
+    await tick();
     const [vc, v] = layer(); v.filter = `saturate(${mix(CT.satNight, CT.satDay, dayK).toFixed(3)})`; v.drawImage(cv, 0, 0); free(cv);
+    await tick();
     const out = keystone(vc); free(vc);
     return out;
   }
@@ -420,14 +455,25 @@
         if (ground) free(ground);
         DPR = dpr; W = w; H = h;
         ({ S, CX, CY, TILT } = courtCamera(W, H, CT));                    // 코트를 화면 가운데에 (court-cam.js)
-        await Promise.all([document.fonts.load(FONT), ...['clay', 'hard', 'clay_wide', 'hard_wide', 'stone'].map(loadTex)]);
-        ground = buildGround(); lastKey = key;
+        ground = null;
+        const gkey = `v${GROUND_VER} ${key}`;
+        const [, , kept] = await Promise.all([document.fonts.load(FONT), loadTex('stone'), cache('readonly', (s) => s.get(gkey))]);
+        if (kept) try { ground = await createImageBitmap(kept); } catch {}
+        if (!ground) {
+          await Promise.all(['clay', 'hard', 'clay_wide', 'hard_wide'].map(loadTex));
+          ground = buildGround();
+          ground.toBlob((b) => b && cache('readwrite', (s) => { s.clear(); return s.put(b, gkey); }), 'image/png');   // 한 장만 둔다
+          await tick();
+        }
+        lastKey = key;
       }
       let now = new Date();
       const fixedTime = CT.time || urlTime;
       if (fixedTime) { const [hh, mm] = fixedTime.split(':').map(Number); now = new Date(now.setHours(hh, mm)); }
-      const cv = render(now);
-      show(cv); sendLight(cv);
+      // 읽고 그리는 사이에 테마가 바뀌었으면 (바닥을 놓아주었으면) 그리지 않고 버린다. 그새 다시 돌아왔으면 아래 dirty 가 다시 그린다
+      const cv = active() && ground ? await render(now) : null;
+      if (cv && active() && ground) { show(cv); await tick(); sendLight(cv); }
+      else { if (cv) free(cv); if (!active() && ground) { free(ground); ground = null; } }
     } finally { busy = false; }
     if (dirty) draw();
     else if (!CT.time && !urlTime) timer = setTimeout(draw, 60000 - (Date.now() % 60000) + 50);
