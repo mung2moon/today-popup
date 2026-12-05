@@ -6,7 +6,9 @@
 //   커서가 움직이면 뒤의 물(배경)이 그 자리에서 잔물결로 일렁인다.
 // - 배경: textures/glass/bg.jpg 가 있으면 그 사진, 없으면 임시 무늬 (사진은 나중에 넣기로 함, 2026-12-05 사용자)
 // - 가볍게: 평소 1초에 30장, 커서가 움직이는 동안 60장, 배터리면 15장, 바탕화면이 가려지면 멈춘다. 다른 테마로 가면 GPU 자원을 돌려준다
-// - 설정 Glass 꾸미기: looks.glass.clock ('24' | '12'). 미리보기 wall.html?theme=glass&clock=12
+// - 유리 두 가지 (looks.glass.style): thick = 두껍고 투명한 입체 유리 (윗면은 그대로 비치고 둥근 베벨에서만 휨, 바닥에 무지개 코스틱),
+//   thin = 첫 시안 (안쪽이 흐린 얇은 유리). 커밋 7858393 이 thin 만 있던 때
+// - 설정 Glass 꾸미기: looks.glass.clock ('24' | '12'), style. 미리보기 wall.html?theme=glass&clock=12&style=thin
 (() => {
   const root = document.documentElement, host = document.querySelector('.scene.glass');
   const tauri = window.__TAURI__, q = new URLSearchParams(location.search);
@@ -15,8 +17,8 @@
   const FPS = 30, MOVE_FPS = 60, BATTERY_FPS = 15;
   const FONT = '"Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif';
 
-  const pick = (l, base = {}) => { const v = { ...base, ...(l || {}) }; return { clock: v.clock === '12' ? '12' : '24' }; };
-  let want = pick({ clock: q.get('clock') });
+  const pick = (l, base = {}) => { const v = { ...base, ...(l || {}) }; return { clock: v.clock === '12' ? '12' : '24', style: v.style === 'thin' ? 'thin' : 'thick' }; };
+  let want = pick({ clock: q.get('clock'), style: q.get('style') });
 
   const VS = `#version 300 es
 in vec2 p; void main() { gl_Position = vec4(p, 0., 1.); }`;
@@ -33,6 +35,7 @@ uniform float uTime;
 uniform sampler2D uText, uBg;
 uniform vec2 uBgRes;
 uniform float uHasBg;
+uniform float uThick;       // 1 = 두꺼운 유리 (사진 같은 입체), 0 = 얇은 유리 (첫 시안)
 
 float sdBox(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
 
@@ -88,9 +91,26 @@ void main() {
   float aa = 1.2 * uS;
 
   vec3 bg = water(p, 0.);
-  // 알약 밑 그림자: 아래로 조금 내려 옅게
-  float sh = sdBox(p - c + vec2(0., 10. * uS), hb, R);
-  bg *= 1. - .28 * exp(-max(sh, 0.) / (26. * uS)) * smoothstep(-20. * uS, 0., sh);
+  if (uThick > .5) {
+    // 두꺼운 유리의 그림자: 오른쪽 아래로, 넓고 옅게
+    float sh = sdBox(p - c - vec2(6., -12.) * uS, hb, R);
+    bg *= 1. - .2 * exp(-max(sh, 0.) / (24. * uS)) * smoothstep(-30. * uS, 0., sh);
+    // 유리를 지나 모인 빛(코스틱): 왼쪽 위에서 온 빛이 오른쪽 아래 바닥에 무지개 띠로 맺힌다
+    vec2 oc = vec2(16., -18.) * uS;
+    vec2 q = p - c - oc;
+    vec2 nc = normalize(q / hb);
+    // 아래쪽 가장자리 전체를 따라 맺히고, 빛이 비스듬히 오는 오른쪽 끝에서 더 세다
+    float side = smoothstep(-.15, .55, dot(nc, vec2(0., -1.))) * (.55 + .45 * smoothstep(-.6, .9, nc.x))
+               + .6 * pow(smoothstep(.2, .95, dot(nc, normalize(vec2(1., -1.)))), 2.);
+    float sq = sdBox(q, hb, R);
+    vec3 band = vec3(exp(-pow((sq + 4. * uS) / (11. * uS), 2.)), exp(-pow((sq + 10. * uS) / (11. * uS), 2.)), exp(-pow((sq + 16. * uS) / (11. * uS), 2.)));
+    band = mix(vec3(dot(band, vec3(.333))), band, .65);                                  // 무지개는 옅게, 흰빛에 섞어
+    bg += band * side * .32 + side * .05 * smoothstep(0., -30. * uS, sq);
+  } else {
+    // 알약 밑 그림자: 아래로 조금 내려 옅게
+    float sh = sdBox(p - c + vec2(0., 10. * uS), hb, R);
+    bg *= 1. - .28 * exp(-max(sh, 0.) / (26. * uS)) * smoothstep(-20. * uS, 0., sh);
+  }
 
   if (sd > aa) { o = vec4(bg, 1.); return; }
 
@@ -98,6 +118,47 @@ void main() {
   vec2 e = vec2(1., 0.);
   vec2 n = normalize(vec2(sdBox(p - c + e, hb, R) - sdBox(p - c - e, hb, R), sdBox(p - c + e.yx, hb, R) - sdBox(p - c - e.yx, hb, R)) + 1e-5);
   float depth = max(-sd, 0.);
+  vec2 toM = uMouse.xy - p;
+  float mDist = length(toM) / uS;
+  vec2 tuv = (p - (c - hb)) / (2. * hb);
+  float t = texture(uText, tuv).a;
+  float ts = texture(uText, tuv + vec2(0., 2.5 * uS) / (2. * hb)).a;
+
+  if (uThick > .5) {
+    // 두꺼운 유리: 윗면은 평평해 거의 그대로 비치고, 둥근 가장자리(베벨)에서만 크게 휜다
+    float bev = hb.y * .42;
+    float x = clamp(depth / bev, 0., 1.);
+    float u = 1. - x;
+    float sl = min(u / sqrt(max(1. - u * u, 1e-3)), 6.);   // 둥근 베벨의 기울기 (가장자리에서 가파르다)
+    vec2 off = -n * sl / 6. * bev * .8 + (p - c) * -.035;   // 두께만큼 살짝 확대돼 보인다 (유리 뒤 커서가 어긋나 보이게)
+    vec3 col;
+    col.r = behind(p + off * 1.00, 0.).r;
+    col.g = behind(p + off * 1.16, 0.).g;
+    col.b = behind(p + off * 1.32, 0.).b;
+    vec3 N = normalize(vec3(n * sl * .45, 1.));
+    float fr = pow(1. - N.z, 2.);                         // 비스듬할수록 반사가 세다
+    col = mix(col, vec3(.97, .98, 1.), .04 + fr * .55);
+    // 빛: 왼쪽 위의 해, 그리고 커서 쪽 빛
+    vec3 L1 = normalize(vec3(-.45, .65, .6));
+    float spec = pow(max(dot(reflect(-L1, N), vec3(0., 0., 1.)), 0.), 40.) * 1.1;
+    vec3 L2 = normalize(vec3(normalize(toM + 1e-3) * .75, .65));
+    spec += pow(max(dot(reflect(-L2, N), vec3(0., 0., 1.)), 0.), 30.) * exp(-mDist / 300.) * .9 * uMouse.z;
+    col += spec;
+    float yy = (p.y - c.y) / hb.y;
+    // 위쪽에 비친 바깥 조명 (천장의 넓은 조명이 비친 띠): 알약 안쪽 위에 좁은 알약 모양, 위는 밝고 아래로 갈수록 옅어지다 끝이 또렷하다
+    vec2 hbx = vec2(hb.x - hb.y * .5, hb.y * .3);
+    float hl = sdBox(p - c - vec2(0., hb.y * .5), hbx, hbx.y);
+    float hv = clamp((p.y - (c.y + hb.y * .2)) / (hb.y * .6), 0., 1.);
+    col += smoothstep(1.5 * uS, -1.5 * uS, hl) * (.03 + .42 * hv * hv) * smoothstep(0., 6. * uS, -hl + 3. * uS);
+    col += .3 * exp(-pow((depth - bev * .92) / (1.4 * uS), 2.)) * smoothstep(.1, -.6, yy);   // 아래쪽 안에 비친 테두리 선
+    col *= 1. - .3 * exp(-depth / (1.1 * uS));                                                // 바깥 윤곽의 가는 어두운 선
+    col += exp(-depth / (1.8 * uS)) * (pow(max(dot(n, normalize(vec2(-.4, 1.))), 0.), 2.) * .7 + .12);
+    col = mix(col, col * .72, ts * .45);
+    col = mix(col, vec3(.99), t);
+    o = vec4(mix(bg, col, smoothstep(aa, -aa, sd)), 1.);
+    return;
+  }
+
   float bevel = hb.y * .62;
   float k = 1. - clamp(depth / bevel, 0., 1.);
   float bend = k * k * k;                          // 가장자리일수록 크게 휜다
@@ -115,8 +176,6 @@ void main() {
   col = mix(col, vec3(.85, .9, 1.), .07) * (1. - .18 * bend);
   // 테두리 빛줄기: 위·왼쪽 위에서 오는 빛 + 커서 쪽
   vec2 L = normalize(vec2(-.5, 1.));
-  vec2 toM = uMouse.xy - p;
-  float mDist = length(toM) / uS;
   float rim = exp(-depth / (2.2 * uS));
   float spec = pow(max(dot(n, L), 0.), 3.) * .55 + .12;
   spec += pow(max(dot(n, normalize(toM + 1e-3)), 0.), 6.) * exp(-mDist / 260.) * .9 * uMouse.z;
@@ -124,9 +183,6 @@ void main() {
   col += exp(-depth / (14. * uS)) * .05;          // 테두리 안쪽의 옅은 빛
 
   // 시계 글자 (유리 위에 얹힌 흰 글자와 아주 옅은 그림자)
-  vec2 tuv = (p - (c - hb)) / (2. * hb);
-  float t = texture(uText, tuv).a;
-  float ts = texture(uText, tuv + vec2(0., 2.5 * uS) / (2. * hb)).a;
   col = mix(col, col * .7, ts * .5);
   col = mix(col, vec3(.98, .98, 1.), t);
 
@@ -172,7 +228,7 @@ void main() {
     const loc = gl.getAttribLocation(prog, 'p');
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    for (const k of ['uRes', 'uS', 'uBox', 'uMouse', 'uVel', 'uTime', 'uText', 'uBg', 'uBgRes', 'uHasBg']) U[k] = gl.getUniformLocation(prog, k);
+    for (const k of ['uRes', 'uS', 'uBox', 'uMouse', 'uVel', 'uTime', 'uText', 'uBg', 'uBgRes', 'uHasBg', 'uThick']) U[k] = gl.getUniformLocation(prog, k);
     texT = makeTex(); texB = makeTex();
     loadBg();
     resize();
@@ -247,6 +303,7 @@ void main() {
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texB); gl.uniform1i(U.uBg, 1);
     gl.uniform2f(U.uBgRes, bgRes[0], bgRes[1]);
     gl.uniform1f(U.uHasBg, hasBg);
+    gl.uniform1f(U.uThick, want.style === 'thick' ? 1 : 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 

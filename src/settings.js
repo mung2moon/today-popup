@@ -28,7 +28,7 @@ const LOOK0 = {
   court: { sun: 'real' },
   nebula: { pic: 'cliffs', motion: 'slow' },
   rain: { pic: 'city', amount: 'normal' },
-  glass: { clock: '24' },
+  glass: { clock: '24', style: 'thick' },
 };
 const look = (t) => ({ ...LOOK0[t], ...(cfg.looks?.[t] || {}) });
 let lookPick = null;                                       // 돌아가며 쓸 때 꾸미려고 고른 테마
@@ -189,7 +189,8 @@ function rainBody(L) {
       <small class="note">빗방울은 셰이더 "Heartfelt"(BigWings, CC BY-NC-SA 3.0)를 옮긴 것입니다. 사진은 Poly Haven (CC0). 바탕화면이 가려지면 멈추고, 배터리로 쓸 때는 1초에 15장만 그립니다.</small>`;
 }
 function glassBody(L) {
-  return `<div class="s-card">${row('시계', '유리 알약 속 시각', seg('시계', 'data-look="clock"', [['24', '24시간'], ['12', '12시간']], L.clock))}</div>
+  return `<div class="s-card">${row('유리', '두껍게는 투명한 입체 유리, 얇게는 안이 흐린 유리', seg('유리', 'data-look="style"', [['thick', '두껍게'], ['thin', '얇게']], L.style))}
+      ${row('시계', '유리 알약 속 시각', seg('시계', 'data-look="clock"', [['24', '24시간'], ['12', '12시간']], L.clock))}</div>
       <small class="note">커서가 유리 위를 지나가면 유리 속에서 휘어 보이고, 뒤의 물이 일렁입니다. 배경 사진은 아직 임시 무늬입니다.</small>`;
 }
 function satelliteBody(L) {
