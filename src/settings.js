@@ -14,7 +14,7 @@ const SET_W = 560, SET_GAP = 16;
 function settingsWidth() { return setOpen ? SET_W + 2 * SET_GAP : 0; }
 function settingsHeight() { return setOpen ? screen.availHeight : 0; }
 
-const THEME_NAMES = [['court', 'Court'], ['gallery', 'Gallery'], ['satellite', 'Satellite'], ['nebula', 'Nebula'], ['', '돌아가며']];
+const THEME_NAMES = [['court', 'Court'], ['gallery', 'Gallery'], ['satellite', 'Satellite'], ['nebula', 'Nebula'], ['rain', 'Rain'], ['glass', 'Glass'], ['', '돌아가며']];
 const NAME = Object.fromEntries(THEME_NAMES);
 const ROOM = window.GALLERY_ROOM;
 // 쓸 액자를 고르는 칸의 이름: 메트로폴리탄 미술관 소장 기록의 연대 (gallery.js 의 FRAME_DATE 와 같다). 목록은 열 때 frames.json 에서 읽는다
@@ -27,6 +27,8 @@ const LOOK0 = {
   satellite: { bg: 'rings', craft: 'cassini', hole: 'm87', dist: 0, distR: 0, distE: 0, fps: 30, res: 'high', saver: 'off', grain: 'on' },
   court: { sun: 'real' },
   nebula: { pic: 'cliffs', motion: 'slow' },
+  rain: { pic: 'city', amount: 'normal' },
+  glass: { clock: '24' },
 };
 const look = (t) => ({ ...LOOK0[t], ...(cfg.looks?.[t] || {}) });
 let lookPick = null;                                       // 돌아가며 쓸 때 꾸미려고 고른 테마
@@ -179,6 +181,17 @@ function nebulaBody(L) {
       [['off', '멈춤'], ['slow', '느리게'], ['normal', '보통']], L.motion), ' stack')}</div>
       <small class="note">Webb 망원경이 찍은 용골자리 성운의 '우주 절벽' (NASA, ESA, CSA, STScI). 바탕화면이 가려지면 멈추고, 배터리로 쓸 때는 더 드물게 움직입니다.</small>`;
 }
+function rainBody(L) {
+  return `<div class="s-card">${row('창밖', '김 서린 유리 너머로 흐리게 보이는 풍경', seg('창밖', 'data-look="pic"',
+      [['city', '도시의 노을'], ['forest', '숲 골짜기'], ['sea', '바다']], L.pic), ' stack')}
+      ${row('비', '창에 맺히는 빗방울의 양', seg('비', 'data-look="amount"',
+      [['light', '보슬비'], ['normal', '비'], ['heavy', '폭우']], L.amount), ' stack')}</div>
+      <small class="note">빗방울은 셰이더 "Heartfelt"(BigWings, CC BY-NC-SA 3.0)를 옮긴 것입니다. 사진은 Poly Haven (CC0). 바탕화면이 가려지면 멈추고, 배터리로 쓸 때는 1초에 15장만 그립니다.</small>`;
+}
+function glassBody(L) {
+  return `<div class="s-card">${row('시계', '유리 알약 속 시각', seg('시계', 'data-look="clock"', [['24', '24시간'], ['12', '12시간']], L.clock))}</div>
+      <small class="note">커서가 유리 위를 지나가면 유리 속에서 휘어 보이고, 뒤의 물이 일렁입니다. 배경 사진은 아직 임시 무늬입니다.</small>`;
+}
 function satelliteBody(L) {
   // 블랙홀·거리 줄(only-bh·only-rings·only-earth)은 그 배경일 때만 보인다: 카드의 data-bg 를 보고 settings.css 가 감춘다 (배경을 고르면 아래 누름 처리에서 data-bg 를 바꾼다)
   // 중성자별은 잠시 꺼 두었다 (2026-12-02, 모양이 마음에 들지 않아서. satellite.js 의 OFF 와 함께 되살린다). 예전에 골라 둔 값이면 토성으로 보인다
@@ -202,7 +215,7 @@ function satelliteBody(L) {
       ${row('필름 결', '옛 필름 사진처럼 화면에 자글거리는 알갱이', seg('필름 결', 'data-look="grain"', [['on', '켬'], ['off', '끔']], L.grain))}</div>
       <small class="note">고르면 뒤의 배경이 바로 바뀝니다.</small>`;
 }
-const LOOK_BODY = { court: courtBody, nebula: nebulaBody, gallery: () => galleryBody(), satellite: satelliteBody };
+const LOOK_BODY = { court: courtBody, nebula: nebulaBody, rain: rainBody, glass: glassBody, gallery: () => galleryBody(), satellite: satelliteBody };
 function lookBody(t) { return LOOK_BODY[t] ? LOOK_BODY[t](look(t)) : ''; }
 function lookHtml() {
   const t = lookTheme();

@@ -1,0 +1,19 @@
+/*
+ * GLASS: 물빛 위 리퀴드 글래스 시계 (배경은 wall 의 glass.js). 배경만 쓰는 테마 — Satellite 와 같은 짜임.
+ * 판·날개·더 보기·숨기기 손잡이를 모두 감추고, 설정은 화면 오른쪽 위 구석 손잡이(corner.html)로 열고,
+ * 닫으면 창이 다시 사라진다 (app.js WALL_ONLY).
+ */
+[data-theme="glass"] { background: transparent; }
+[data-theme="glass"] body { background: transparent; }
+
+[data-theme="glass"] .stage { width: 800px; }
+[data-theme="glass"] .panel-wrap { height: 150px; transform: none !important; opacity: 1 !important; transition: none !important; }
+[data-theme="glass"] .panel,
+[data-theme="glass"] .wing,
+[data-theme="glass"] .handle-row,
+[data-theme="glass"] .totop,
+[data-theme="glass"] .more,
+[data-theme="glass"] .hotzone,
+[data-theme="glass"] .tuck:not(.gear) { display: none !important; }
+[data-theme="glass"] .tuck.gear { opacity: 0 !important; pointer-events: none; }   /* 설정 서랍이 나오는 자리로만 쓴다 */
+[data-theme="glass"] .settings { color-scheme: dark; }

@@ -1,0 +1,10 @@
+Rain 테마 창밖 사진 (2026-12-05 추가). tools/make_rain_assets.py 가 Gallery 의 높은 곳 파노라마에서 16:9 로 잘라 만든다.
+원본은 모두 Poly Haven (https://polyhaven.com), CC0.
+
+city.jpg   — sunset_jhbcentral (요하네스버그 옥상의 노을)     ← textures/gallery/sky-hi-dusk.jpg
+forest.jpg — treetop_balcony (나무 위 테라스에서 본 숲 골짜기) ← textures/gallery/sky-hi-dawn.jpg
+sea.jpg    — illovo_beach_balcony (바닷가 발코니에서 본 바다)  ← textures/gallery/sky-hi-day.jpg
+
+빗방울 셰이더 (rain.js 안): "Heartfelt" by Martijn Steinrucken aka BigWings, 2017
+https://www.shadertoy.com/view/ltffzl — CC BY-NC-SA 3.0 (비상업, 출처 표시, 같은 조건으로 공유)
+참고: Lively Wallpaper "Rain" (https://github.com/rocksdanister/rain) 이 같은 셰이더를 쓴다

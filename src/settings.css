@@ -52,6 +52,24 @@
 }
 [data-theme="nebula"] .settings h2 { font-weight: 500; font-size: 20px; letter-spacing: .04em; text-transform: uppercase; }
 [data-theme="nebula"] .s-head h3 { font-weight: 500; font-size: 16px; letter-spacing: .04em; text-transform: uppercase; }
+/* Rain: 비 오는 창. 젖은 유리의 회청색과 창밖 노을빛 한 점 */
+[data-theme="rain"] {
+  --set-bg: #111417; --set-ink: #e9edf0; --set-sub: rgba(233, 237, 240, .58); --set-line: rgba(233, 237, 240, .1);
+  --set-card: rgba(170, 195, 215, .06); --set-card-edge: inset 0 0 0 1px rgba(170, 195, 215, .13);
+  --set-field: rgba(0, 0, 0, .3); --set-well: rgba(210, 225, 240, .07);
+  --set-acc: #e8a87c; --set-acc-ink: #1a110b; --set-ring: #e8a87c; --set-ring-ink: #1a110b;
+  --set-r: 30px; --set-r-card: 22px; --set-tile: 18px;
+  --set-shadow: inset 0 1px 0 rgba(190, 210, 230, .18), 0 26px 52px -18px rgba(0, 0, 0, .75);
+}
+/* Glass: 물빛과 유리. 물의 짙은 파랑, 유리 테두리의 흰빛 */
+[data-theme="glass"] {
+  --set-bg: #0f1a2a; --set-ink: #eef4fb; --set-sub: rgba(238, 244, 251, .6); --set-line: rgba(238, 244, 251, .11);
+  --set-card: rgba(160, 200, 255, .07); --set-card-edge: inset 0 0 0 1px rgba(200, 225, 255, .16);
+  --set-field: rgba(0, 0, 0, .3); --set-well: rgba(210, 230, 255, .08);
+  --set-acc: #cfe3ff; --set-acc-ink: #0d1726; --set-ring: #cfe3ff; --set-ring-ink: #0d1726;
+  --set-r: 30px; --set-r-card: 22px; --set-tile: 18px;
+  --set-shadow: inset 0 1px 0 rgba(220, 235, 255, .22), 0 26px 52px -18px rgba(0, 0, 0, .75);
+}
 /* Gallery: 미술관. 타일은 아치 벽감, 고른 것은 액자 금빛 */
 [data-theme="gallery"] {
   --set-bg: var(--gl-solid); --set-ink: var(--gl-ink); --set-sub: var(--gl-sub); --set-line: var(--gl-hair);
@@ -210,11 +228,13 @@
 /* 테마 타일의 그림 */
 .t-cycle i { background: conic-gradient(from 200deg, #e9eef6, #c9b8f5, #dcf35b, #63d79b, #f6dc1f, #ff8a00, #1677ff, #e9eef6); }
 /* 테마 타일: 그 테마에서 가장 보기 좋은 장면을 찍은 사진 (themes/thumbs/*.jpg, 320×320. 2026-12-01 에 그라디언트 그림에서 바꿈).
-   Court 늦은 오후의 긴 그림자 · Gallery 노을빛 창가와 걸린 그림 · Satellite M87* 와 카시니 · Nebula 우주 절벽 */
+   Court 늦은 오후의 긴 그림자 · Gallery 노을빛 창가와 걸린 그림 · Satellite M87* 와 카시니 · Nebula 우주 절벽 · Rain 빗방울 너머 도시의 노을 */
 .t-court i { background: #b8543f url(themes/thumbs/court.jpg) center / cover no-repeat; }
 .t-gallery i { background: #161513 url(themes/thumbs/gallery.jpg) center / cover no-repeat; }
 .t-satellite i { background: #050404 url(themes/thumbs/satellite.jpg) center / cover no-repeat; }
 .t-nebula i { background: #16307a url(themes/thumbs/nebula.jpg) center / cover no-repeat; }
+.t-glass i { background: #1c3a63 url(themes/thumbs/glass.jpg) center / cover no-repeat; }
+.t-rain i { background: #2a3038 url(themes/thumbs/rain.jpg) center / cover no-repeat; }
 
 
 /* Gallery 전시실: 이름 — 고르는 알약들 한 줄씩. 견본은 재질 그림·색·빛 모양 */

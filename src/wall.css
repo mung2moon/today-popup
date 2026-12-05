@@ -18,7 +18,7 @@ body { font-family: 'Outfit', sans-serif; -webkit-font-smoothing: antialiased; u
 .paused *, .paused *::before, .paused *::after { animation-play-state: paused !important; }
 
 .scene { position: fixed; inset: 0; opacity: 0; visibility: hidden; transition: opacity .8s var(--ease-out), visibility 0s .8s; }
-[data-theme="court"] .scene.court, [data-theme="gallery"] .scene.gallery, [data-theme="satellite"] .scene.satellite, [data-theme="nebula"] .scene.nebula { opacity: 1; visibility: visible; transition: opacity .8s var(--ease-out); }
+[data-theme="court"] .scene.court, [data-theme="gallery"] .scene.gallery, [data-theme="satellite"] .scene.satellite, [data-theme="nebula"] .scene.nebula, [data-theme="rain"] .scene.rain, [data-theme="glass"] .scene.glass { opacity: 1; visibility: visible; transition: opacity .8s var(--ease-out); }
 
 /* --- Court: 캔버스 그림 (court.js). 1분마다 새 그림이 위에 겹쳐 서서히 나타난다. --- */
 [data-theme="court"] body { background: #6e3a2f; }
@@ -64,3 +64,13 @@ body { font-family: 'Outfit', sans-serif; -webkit-font-smoothing: antialiased; u
 .scene.nebula img.on { opacity: 1; }
 /* 가장자리를 아주 살짝 어둡게 (아이콘·작업 표시줄 글씨가 밝은 구름 위에서도 읽히게) */
 .scene.nebula::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse 120% 100% at 50% 45%, transparent 55%, rgba(4, 5, 12, .38)); pointer-events: none; }
+
+/* Rain: 비 오는 창문 (rain.js). 캔버스 하나가 화면을 덮는다. 그리는 크기는 CSS 픽셀 (물방울이 부드러워 기기 픽셀까지 필요 없다) */
+[data-theme="rain"] body { background: #0d0f12; }
+.scene.rain { overflow: hidden; }
+.scene.rain canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+
+/* Glass: 물빛 위 유리 알약 시계 (glass.js). 캔버스 하나가 화면을 덮는다 (기기 픽셀, 최대 2배 — 유리 테두리가 가늘어서) */
+[data-theme="glass"] body { background: #0e1a2c; }
+.scene.glass { overflow: hidden; }
+.scene.glass canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }

@@ -338,7 +338,7 @@ window.__TAURI__.event?.listen('wall-ready', tellWall);
 // 처음에는 배경 창을 만든 뒤에 만든다 (창 둘을 한꺼번에 만들면 가끔 시작하지 못했다)
 const BARE = ['gallery', 'court'];             // 판 없이 배경 위에 직접 그리는 테마
 // 위젯 없이 배경과 시계만 쓰는 테마 (README '앞으로 테마 만드는 원칙'). 평소엔 창을 거의 없애고, 설정을 열 때만 키운다
-const WALL_ONLY = ['satellite', 'nebula'];  // Satellite: 배경을 먼저 만들고 기능은 그 배경에 맞춰 나중에 (README '테마는 서로 독립')
+const WALL_ONLY = ['satellite', 'nebula', 'rain', 'glass'];  // Satellite: 배경을 먼저 만들고 기능은 그 배경에 맞춰 나중에 (README '테마는 서로 독립')
 const wallOnly = () => WALL_ONLY.includes(document.documentElement.dataset.theme);
 // 설정을 닫은 뒤 settings.js 가 부른다: 배경만 쓰는 테마면 다시 숨고 true (창 크기는 hide 가 정한다)
 window.afterSettings = () => {
@@ -561,7 +561,7 @@ more.addEventListener('click', (e) => {
 // --- 테마 -------------------------------------------------------------------
 
 // 잠금을 풀 때마다 다음 테마로. 주소에 ?theme=이름 을 붙이면 그 테마로 고정 (미리보기용)
-const THEMES = ['court', 'gallery', 'satellite', 'nebula'];   // Livery 121·Viola 는 2026-11-28 사용자 요청으로 지움
+const THEMES = ['court', 'gallery', 'satellite', 'nebula', 'rain', 'glass'];   // Livery 121·Viola 는 2026-11-28 사용자 요청으로 지움
 // 테마 이름 → 실제로 그릴 테마와 장면
 const resolveTheme = (t) => ({ theme: t, scene: null });
 function setTheme({ theme, scene }) {

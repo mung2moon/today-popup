@@ -1,0 +1,19 @@
+/*
+ * RAIN: 비 오는 날 창문 (배경은 wall 의 rain.js). 배경만 쓰는 테마 — Satellite 와 같은 짜임.
+ * 판·날개·더 보기·숨기기 손잡이를 모두 감추고, 설정은 화면 오른쪽 위 구석 손잡이(corner.html)로 열고,
+ * 닫으면 창이 다시 사라진다 (app.js WALL_ONLY).
+ */
+[data-theme="rain"] { background: transparent; }
+[data-theme="rain"] body { background: transparent; }
+
+[data-theme="rain"] .stage { width: 800px; }
+[data-theme="rain"] .panel-wrap { height: 150px; transform: none !important; opacity: 1 !important; transition: none !important; }
+[data-theme="rain"] .panel,
+[data-theme="rain"] .wing,
+[data-theme="rain"] .handle-row,
+[data-theme="rain"] .totop,
+[data-theme="rain"] .more,
+[data-theme="rain"] .hotzone,
+[data-theme="rain"] .tuck:not(.gear) { display: none !important; }
+[data-theme="rain"] .tuck.gear { opacity: 0 !important; pointer-events: none; }   /* 설정 서랍이 나오는 자리로만 쓴다 */
+[data-theme="rain"] .settings { color-scheme: dark; }

@@ -272,3 +272,34 @@ unsafe extern "system" fn mouse_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LRESU
     }
     CallNextHookEx(None, code, wp, lp)
 }
+
+// --- Glass: 마우스 자리를 배경 창으로 ------------------------------------------------------
+// 배경 창은 아이콘 목록 뒤에 있어 마우스 움직임을 받지 못한다. Glass 테마가 켜져 있는 동안만 스레드 하나가
+// 1초에 60번 커서 자리를 읽어, 바뀌었을 때만 알린다 (화면 픽셀). 훅이 아니라서 마우스 입력을 늦추지 않는다
+static POINTER: OnceLock<Box<dyn Fn(i32, i32) + Send + Sync>> = OnceLock::new();
+static POINTER_GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+pub fn on_pointer(f: impl Fn(i32, i32) + Send + Sync + 'static) {
+    let _ = POINTER.set(Box::new(f));
+}
+
+/// 켜면 커서를 읽는 스레드를 띄우고, 끄면 (또는 다시 켜면) 이전 스레드는 다음 차례에 스스로 끝난다
+pub fn watch_pointer(on: bool) {
+    let gen = POINTER_GEN.fetch_add(1, Ordering::SeqCst) + 1;
+    if !on {
+        return;
+    }
+    std::thread::spawn(move || {
+        let mut last = POINT { x: i32::MIN, y: i32::MIN };
+        while POINTER_GEN.load(Ordering::SeqCst) == gen {
+            let mut p = POINT::default();
+            if unsafe { GetCursorPos(&mut p) }.is_ok() && (p.x != last.x || p.y != last.y) {
+                last = p;
+                if let Some(f) = POINTER.get() {
+                    f(p.x, p.y);
+                }
+            }
+            std::thread::sleep(std::time::Duration::from_millis(16));
+        }
+    });
+}
